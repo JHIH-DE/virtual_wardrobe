@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,7 +39,6 @@ import '../../widgets/common/images/fullscreen_image_viewer.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/confirm_dialog.dart';
 import '../../widgets/common/overlays/auto_save_prompts.dart';
-import '../../widgets/common/overlays/app_snack_bar.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
 import '../../widgets/common/overlays/feedback_overlay.dart';
 import '../../widgets/common/overlays/inline_error_text.dart';
@@ -51,6 +52,7 @@ import '../../widgets/garment/closet_match_sheet.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
 import '../../widgets/garment/garment_image.dart';
 import '../../widgets/garment/garment_share_sheet.dart';
+import '../settings/my_outfit_profile_page.dart';
 import 'create_outfit_page.dart';
 import 'garment_outfits_page.dart';
 
@@ -1299,8 +1301,14 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
           processedImagePath: result.processedImagePath,
         ),
       );
-      if (result.flatLayStatus == FlatLayStatus.insufficientPoints) {
-        showAppSnackBar(context, _l10n.flatLayInsufficientPoints);
+      // Only the add-clothing flow offers a flat-lay; here the original stays.
+      final flatLayToken = result.flatLayToken;
+      if (flatLayToken != null) {
+        unawaited(
+          GarmentService()
+              .discardFlatLay(flatLayToken)
+              .catchError((Object e) => debugLog('discardFlatLay failed: $e')),
+        );
       }
     } on AuthExpiredException {
       if (!mounted) return;
@@ -1582,6 +1590,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       if (!mounted) return;
       final byId = {for (final g in closet) g.id: g};
       final garments = [for (final g in ideaGarments) ?byId[g.garmentId]];
+      if (!await ensureVirtualModelReady(context, ref)) return;
+      if (!mounted) return;
       await Navigator.push(
         context,
         MaterialPageRoute(

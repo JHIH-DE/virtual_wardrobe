@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uwearis/core/providers/daily_outfit_provider.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
+import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/core/providers/trips_provider.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/outfit_group.dart';
+import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/trip.dart';
+import 'package:uwearis/data/user_profile.dart';
 
 // Provider fakes whose build() serves a fixed list instead of fetching:
 // `garmentsProvider.overrideWith(() => SeededGarmentsNotifier(closet))`.
@@ -74,4 +77,21 @@ class SeededTripsNotifier extends TripsNotifier {
 
   @override
   Future<List<Trip>> build() async => seed;
+}
+
+/// A profile that already has a virtual model, so a flow behind
+/// `ensureVirtualModelReady` (anything that ends in a try-on) goes on.
+class SeededProfileNotifier extends ProfileNotifier {
+  SeededProfileNotifier([this.data = withVirtualModel]);
+
+  static const withVirtualModel = ProfileData(
+    profile: UserProfile(name: 'Test User'),
+    bodyRefUrl: 'https://example.com/body.jpg',
+    baseModelUrl: 'https://example.com/base-model.jpg',
+  );
+
+  final ProfileData data;
+
+  @override
+  Future<ProfileData> build() async => data;
 }

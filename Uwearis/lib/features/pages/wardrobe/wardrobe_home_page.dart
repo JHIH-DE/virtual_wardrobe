@@ -40,12 +40,14 @@ import '../../widgets/common/images/refreshable_network_image.dart';
 import '../../widgets/common/labeled_divider.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
 import '../../widgets/common/overlays/error_state_widget.dart';
+import '../../widgets/common/overlays/feedback_overlay.dart';
 import '../../widgets/common/wardrobe_nav_bar.dart';
 import '../../widgets/garment/garment_card.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
 import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/trip/trip_card.dart';
 import '../settings/my_outfit_profile_page.dart';
+import '../settings/reference_photos_page.dart';
 import '../settings/personal_details_page.dart';
 import 'create_outfit_page.dart';
 import 'garment_details_page.dart';
@@ -137,8 +139,7 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
         (profile.location?.isNotEmpty ?? false);
   }
 
-  bool get _hasProfilePhoto => _profileData?.hasFaceReference ?? false;
-  bool get _hasFullBodyPhoto => _profileData?.hasBodyReference ?? false;
+  bool get _hasVirtualModel => _profileData?.hasBaseModel ?? false;
 
   List<Garment> get _closetGarments =>
       (_trustedValue(garmentsProvider) ?? const <Garment>[]).active;
@@ -166,8 +167,7 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
       return !_hasRequiredCloset || (!_hasCreatedOutfit && !_hasAnyTrip);
     }
     return !_hasAboutYou ||
-        !_hasProfilePhoto ||
-        !_hasFullBodyPhoto ||
+        !_hasVirtualModel ||
         !_hasRequiredCloset ||
         !_hasCreatedOutfit;
   }
@@ -352,14 +352,13 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
         children: [
           HomeGettingStartedView(
             hasAboutYou: _hasAboutYou,
-            hasProfilePhoto: _hasProfilePhoto,
-            hasFullBodyPhoto: _hasFullBodyPhoto,
+            hasVirtualModel: _hasVirtualModel,
             hasTop: _hasTop,
             hasBottom: _hasBottom,
             hasShoes: _hasShoes,
             hasCreatedOutfit: _hasCreatedOutfit,
             onGetStarted: _openPersonalDetailsForOnboarding,
-            onSetUpVirtualModel: _openMyOutfitProfile,
+            onSetUpVirtualModel: _openAddVirtualModel,
             onAddClothing: _addGarment,
             onCreateOutfit: _openAddOutfit,
           ),
@@ -368,7 +367,7 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
     ),
   ];
 
-  /// PersonalDetailsPage continues on to MyOutfitProfilePage in onboarding mode.
+  /// In onboarding mode PersonalDetailsPage's Done returns here.
   void _openPersonalDetailsForOnboarding() {
     Navigator.push(
       context,
@@ -378,10 +377,12 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
     );
   }
 
-  void _openMyOutfitProfile() {
+  void _openAddVirtualModel() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const MyOutfitProfilePage()),
+      MaterialPageRoute(
+        builder: (_) => const ReferencePhotosPage(isAdding: true),
+      ),
     );
   }
 
@@ -406,10 +407,17 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
     setState(() => _openingAddOutfit = false);
     switch (failure) {
       case null:
-        Navigator.push(
+        if (!await ensureVirtualModelReady(context, ref)) return;
+        if (!mounted) return;
+        final saved = await Navigator.push<bool>(
           context,
-          MaterialPageRoute(builder: (_) => const CreateOutfitPage()),
+          MaterialPageRoute(
+            builder: (_) => const CreateOutfitPage(returnAfterSave: true),
+          ),
         );
+        if (saved == true && mounted) {
+          showFeedbackOverlay(context, message: _l10n.outfitSaved);
+        }
       case AuthExpiredException():
         await AuthExpiredHandler.handle(context);
       case SessionChangedException():

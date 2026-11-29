@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:uwearis/core/services/garment_service.dart';
 import 'package:uwearis/data/image_edit_result.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
@@ -12,6 +14,7 @@ import 'package:uwearis/features/widgets/garment/garment_upload_helper.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
+import '../helpers/points_fixture.dart';
 import '../helpers/widget_harness.dart';
 
 /// Real file I/O (the multipart upload) only advances outside fake async,
@@ -205,6 +208,220 @@ void main() {
         expect(value, isNull);
         expect(find.text('Analyze'), findsOneWidget);
       }, () => failingOnce(requests));
+    });
+  });
+
+  group('flat-lay offer (worn photo)', () {
+    setUp(() {
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => Directory.systemTemp.path,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    });
+
+    // A 1x1 transparent PNG: what /flat-lay sends back.
+    const flatLayPng =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+    MockClient backend(
+      List<String> calls, {
+      int balance = 40,
+      http.Response Function()? flatLay,
+    }) {
+      return MockClient((request) async {
+        final path = request.url.path;
+        calls.add('${request.method} ${path.split('/api/v1').last}');
+        if (path.endsWith('/analyze-instant')) {
+          return jsonResponse(
+            envelope({
+              'metadata': {'category': 'Top', 'sub_category': 'Tee'},
+              'processed_image_base64': '',
+              'is_worn_on_person': true,
+              'flat_lay_available': true,
+              'flat_lay_token': 'tok',
+            }),
+          );
+        }
+        if (path.endsWith('/points')) {
+          return jsonResponse(
+            envelope(
+              pointsSummaryJson(
+                balance: balance,
+                costs: const {'flat_lay': 15},
+              ),
+            ),
+          );
+        }
+        if (path.endsWith('/flat-lay/tok') && request.method == 'POST') {
+          return flatLay?.call() ??
+              jsonResponse(envelope({'processed_image_base64': flatLayPng}));
+        }
+        if (path.endsWith('/flat-lay/tok') && request.method == 'DELETE') {
+          return jsonResponse(envelope(null));
+        }
+        return jsonResponse(envelope({}));
+      });
+    }
+
+    Future<ImageEditResult?> settle(
+      WidgetTester tester,
+      Future<ImageEditResult?> result, [
+      List<String> calls = const [],
+    ]) async {
+      ImageEditResult? value;
+      var done = false;
+      unawaited(
+        result.then((r) {
+          value = r;
+          done = true;
+        }),
+      );
+      for (var i = 0; i < 20 && !done; i++) {
+        await driveIo(tester);
+        // Fires the 409 retry's delay, a fake-clock timer.
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(done, isTrue, reason: 'calls: $calls');
+      return value;
+    }
+
+    testWidgets('asks with the cost and balance; Create returns the flat-lay '
+        'instead of the original cut-out', (tester) async {
+      final calls = <String>[];
+      await http.runWithClient(() async {
+        final result = await harness(tester)();
+        await driveIo(tester);
+        expect(find.text('Create a Flat-Lay Photo?'), findsOneWidget);
+        expect(
+          find.textContaining('It uses 15 points (you have 40)'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Create for 15 Points'));
+        await tester.pump();
+        final value = await settle(tester, result);
+
+        expect(calls, contains('POST /garments/flat-lay/tok'));
+        expect(calls, isNot(contains('DELETE /garments/flat-lay/tok')));
+        expect(value?.imagePath, isNot(photo.path));
+        expect(value?.imagePath, endsWith('.webp'));
+        expect(value?.analysisData?['sub_category'], 'Tee');
+        expect(find.text('Analyze'), findsOneWidget);
+      }, () => backend(calls));
+    });
+
+    testWidgets('Use Original Photo drops the kept photo and charges nothing', (
+      tester,
+    ) async {
+      final calls = <String>[];
+      await http.runWithClient(() async {
+        final result = await harness(tester)();
+        await driveIo(tester);
+        await tester.tap(find.text('Use Original Photo'));
+        await tester.pump();
+        final value = await settle(tester, result);
+
+        expect(value?.imagePath, photo.path);
+        expect(calls, contains('DELETE /garments/flat-lay/tok'));
+        expect(calls, isNot(contains('POST /garments/flat-lay/tok')));
+      }, () => backend(calls));
+    });
+
+    testWidgets('not enough points: explains, keeps the original, never asks '
+        'to create', (tester) async {
+      final calls = <String>[];
+      await http.runWithClient(() async {
+        final result = await harness(tester)();
+        await driveIo(tester);
+        expect(
+          find.textContaining('needs 15 points and you have 5'),
+          findsOneWidget,
+        );
+        expect(find.text('Create for 15 Points'), findsNothing);
+
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pump();
+        final value = await settle(tester, result);
+
+        expect(value?.imagePath, photo.path);
+        expect(calls, contains('DELETE /garments/flat-lay/tok'));
+        expect(calls, isNot(contains('POST /garments/flat-lay/tok')));
+      }, () => backend(calls, balance: 5));
+    });
+
+    testWidgets('a 409 in progress is retried with the same token until the '
+        'flat-lay arrives', (tester) async {
+      final calls = <String>[];
+      var flatLayAttempts = 0;
+      final previousDelay = GarmentService.flatLayRetryDelay;
+      GarmentService.flatLayRetryDelay = Duration.zero;
+      addTearDown(() => GarmentService.flatLayRetryDelay = previousDelay);
+      await http.runWithClient(
+        () async {
+          final result = await harness(tester)();
+          await driveIo(tester);
+          await tester.tap(find.text('Create for 15 Points'));
+          await tester.pump();
+          final value = await settle(tester, result, calls);
+
+          expect(
+            calls.where((c) => c == 'POST /garments/flat-lay/tok'),
+            hasLength(2),
+          );
+          expect(value?.imagePath, endsWith('.webp'));
+        },
+        () => backend(
+          calls,
+          flatLay: () => ++flatLayAttempts == 1
+              ? jsonResponse({
+                  'success': false,
+                  'message': 'busy',
+                  'data': null,
+                  'error_code': 'FLAT_LAY_IN_PROGRESS',
+                }, status: 409)
+              : jsonResponse(envelope({'processed_image_base64': flatLayPng})),
+        ),
+      );
+    });
+
+    testWidgets('a failed flat-lay says the points were refunded and keeps '
+        'the original', (tester) async {
+      final calls = <String>[];
+      await http.runWithClient(
+        () async {
+          final result = await harness(tester)();
+          await driveIo(tester);
+          await tester.tap(find.text('Create for 15 Points'));
+          await tester.pump();
+          await driveIo(tester);
+          expect(
+            find.text(
+              "Couldn't create the flat-lay. Your points were refunded, so "
+              'the original photo will be used.',
+            ),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+          await tester.pump();
+          final value = await settle(tester, result);
+
+          expect(value?.imagePath, photo.path);
+          expect(calls, contains('DELETE /garments/flat-lay/tok'));
+        },
+        () => backend(
+          calls,
+          flatLay: () => jsonResponse({
+            'success': false,
+            'message': 'failed',
+            'data': null,
+            'error_code': 'FLAT_LAY_FAILED',
+          }, status: 500),
+        ),
+      );
     });
   });
 }

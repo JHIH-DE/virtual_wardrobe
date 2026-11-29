@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/http.dart';
+import 'package:meta/meta.dart';
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,40 +16,23 @@ import '../config/app_config.dart';
 import '../utils/analytics.dart';
 import '../utils/debug_log.dart';
 import '../utils/signed_url.dart';
+import 'api_exception.dart';
 import 'base_service.dart';
 import 'points_service.dart';
-
-/// analyze-instant's `flat_lay_status`: whether a garment photographed on a
-/// person was turned into a flat-lay image (a separately charged step).
-enum FlatLayStatus {
-  notNeeded('not_needed'),
-  generated('generated'),
-
-  /// Not enough points; the preview is the original photo, background removed.
-  insufficientPoints('insufficient_points'),
-  failed('failed'),
-  skipped('skipped');
-
-  final String apiValue;
-  const FlatLayStatus(this.apiValue);
-
-  static FlatLayStatus fromApiValue(String? value) {
-    for (final status in values) {
-      if (status.apiValue == value) return status;
-    }
-    return notNeeded;
-  }
-}
 
 class AnalyzeGarmentResult {
   final Map<String, dynamic> metadata;
   final String? processedImagePath;
-  final FlatLayStatus flatLayStatus;
+
+  /// Set when the photo is worn and can become a flat-lay (charged): the
+  /// backend kept the photo under this token. Ask the user, then
+  /// [GarmentService.generateFlatLay] or [GarmentService.discardFlatLay].
+  final String? flatLayToken;
 
   const AnalyzeGarmentResult({
     required this.metadata,
     this.processedImagePath,
-    this.flatLayStatus = FlatLayStatus.notNeeded,
+    this.flatLayToken,
   });
 }
 
@@ -370,26 +354,90 @@ class GarmentService with BaseService {
     );
     final metadata = (data['metadata'] as Map<String, dynamic>?) ?? {};
 
-    String? processedImagePath;
-    final base64Str = data['processed_image_base64'] as String?;
-    if (base64Str != null && base64Str.isNotEmpty) {
-      final bytes = base64Decode(base64Str);
-      final tempDir = await getTemporaryDirectory();
-      final file = File(
-        '${tempDir.path}/processed_${DateTime.now().millisecondsSinceEpoch}.webp',
-      );
-      await file.writeAsBytes(bytes);
-      processedImagePath = file.path;
-    }
-
+    final token = data['flat_lay_token'];
     return AnalyzeGarmentResult(
       metadata: metadata,
-      processedImagePath: processedImagePath,
-      flatLayStatus: FlatLayStatus.fromApiValue(
-        data['flat_lay_status'] as String?,
+      processedImagePath: await _writeProcessedImage(
+        data['processed_image_base64'],
       ),
+      flatLayToken: data['flat_lay_available'] == true && token is String
+          ? token
+          : null,
     );
   }
+
+  Future<String?> _writeProcessedImage(Object? base64Str) async {
+    if (base64Str is! String || base64Str.isEmpty) return null;
+    final bytes = base64Decode(base64Str);
+    final tempDir = await getTemporaryDirectory();
+    final file = File(
+      '${tempDir.path}/processed_${DateTime.now().millisecondsSinceEpoch}.webp',
+    );
+    await file.writeAsBytes(bytes);
+    return file.path;
+  }
+
+  /// Turns the photo kept under [token] into a flat-lay (charged) and returns
+  /// the local path of the cut-out. The backend charges a token at most once
+  /// and replays a finished result, so a lost reply (timeout, dropped
+  /// connection) or a 409 `FLAT_LAY_IN_PROGRESS` is retried with the same
+  /// token; anything else is thrown. Bound to the session it started in.
+  Future<String> generateFlatLay(String token) async {
+    debugLog('--- generateFlatLay ---');
+    final ensureSession = sessionGuard();
+    final uri = Uri.parse('$_baseUrl/flat-lay/${Uri.encodeComponent(token)}');
+    final deadline = DateTime.now().add(_flatLayRetryWindow);
+    while (true) {
+      ensureSession();
+      try {
+        final res = await PointsService.charged(
+          feature: ChargedFeature.flatLay,
+          () => withAuth(
+            (token) => http
+                .post(uri, headers: authHeaders(token))
+                // Backend: 60s render + 8s finish; the headroom lets its own
+                // error arrive first.
+                .timeout(const Duration(seconds: 90)),
+          ),
+        );
+        final data = decodeMap(res, op: 'generateFlatLay')['data'];
+        final path = await _writeProcessedImage(
+          data is Map<String, dynamic> ? data['processed_image_base64'] : null,
+        );
+        if (path == null) throw Exception('generateFlatLay: no image');
+        return path;
+      } on ApiException catch (e) {
+        if (e.statusCode != 409 ||
+            e.errorCode != flatLayInProgressErrorCode ||
+            DateTime.now().isAfter(deadline)) {
+          rethrow;
+        }
+        await Future<void>.delayed(flatLayRetryDelay);
+      } on TimeoutException {
+        if (DateTime.now().isAfter(deadline)) rethrow;
+      } on http.ClientException {
+        if (DateTime.now().isAfter(deadline)) rethrow;
+      } on SocketException {
+        if (DateTime.now().isAfter(deadline)) rethrow;
+      }
+    }
+  }
+
+  /// The user kept the original photo: the backend deletes the one it kept.
+  /// Already gone counts as done.
+  Future<void> discardFlatLay(String token) async {
+    debugLog('--- discardFlatLay ---');
+    await deleteIdempotent(
+      Uri.parse('$_baseUrl/flat-lay/${Uri.encodeComponent(token)}'),
+      op: 'discardFlatLay',
+      goneErrorCode: 'FLAT_LAY_REQUEST_NOT_FOUND',
+    );
+  }
+
+  static const flatLayInProgressErrorCode = 'FLAT_LAY_IN_PROGRESS';
+  static const _flatLayRetryWindow = Duration(minutes: 3);
+  @visibleForTesting
+  static Duration flatLayRetryDelay = const Duration(seconds: 3);
 
   /// The fixed sub-category lists, labelled in the profile's locale. By
   /// default filtered by the profile's gender (no skirts or dresses for

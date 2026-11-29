@@ -30,10 +30,10 @@ import '../../widgets/common/overlays/auto_save_prompts.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
 import '../../widgets/common/overlays/loading_overlay.dart';
 import '../../widgets/common/overlays/picker_sheet.dart';
+import '../../widgets/common/overlays/save_changes_dialog.dart';
 import '../../widgets/common/profile_avatar.dart';
 import '../common/image_editor_page.dart';
 import '../common/location_picker_page.dart';
-import 'my_outfit_profile_page.dart';
 
 /// Display/input unit only — height/weight are always saved as cm/kg.
 enum _UnitSystem {
@@ -47,8 +47,8 @@ enum _UnitSystem {
 }
 
 class PersonalDetailsPage extends ConsumerStatefulWidget {
-  /// Onboarding's "About You" step: an explicit Continue button instead of
-  /// auto-save, which then pushes [MyOutfitProfilePage].
+  /// Onboarding's "About You" step: an explicit Done button instead of
+  /// auto-save, which returns to Home's getting-started checklist.
   final bool completingOnboarding;
 
   const PersonalDetailsPage({super.key, this.completingOnboarding = false});
@@ -93,7 +93,7 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
   String _initialWeight = '';
   _UnitSystem _initialUnitSystem = _UnitSystem.metric;
 
-  // Settings mode only — onboarding saves on Continue.
+  // Settings mode only — onboarding saves on Done.
   late final AutoSaveController _autoSave = AutoSaveController(
     onSave: _persistProfile,
     onError: (e) => showAutoSaveErrorDialog(
@@ -104,6 +104,7 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
     ),
   );
   bool _leaving = false;
+  bool _finishing = false;
   bool _savingBeforeLeave = false;
 
   final List<String> _genderOptions = [
@@ -142,7 +143,7 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
       _unitSystem != _initialUnitSystem;
 
   /// Deliberately not tied to [_isModified]: fields filled on an earlier
-  /// visit should show Continue immediately.
+  /// visit should show Done immediately.
   bool get _hasRequiredAboutYouFields =>
       _nameCtrl.text.trim().isNotEmpty &&
       _selectedGender != null &&
@@ -153,7 +154,7 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
   void initState() {
     super.initState();
     _loadProfile();
-    // Rebuild on typing so onboarding's Continue gate re-evaluates.
+    // Rebuild on typing so onboarding's Done gate re-evaluates.
     _nameCtrl.addListener(_onFieldChanged);
     _heightCtrl.addListener(_onFieldChanged);
     _weightCtrl.addListener(_onFieldChanged);
@@ -173,7 +174,7 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
     super.dispose();
   }
 
-  /// Onboarding saves only on Continue; otherwise typing is debounced and
+  /// Onboarding saves only on Done; otherwise typing is debounced and
   /// everything else saves immediately.
   void _onEdited({bool typing = false}) {
     if (widget.completingOnboarding) return;
@@ -381,7 +382,7 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
     }
   }
 
-  /// Onboarding's save before Continue. Returns whether it succeeded.
+  /// Onboarding's save before Done. Returns whether it succeeded.
   Future<bool> _saveProfile() async {
     setState(() => _loading = true);
     try {
@@ -408,19 +409,25 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
   }
 
   /// Skips the PATCH when nothing was edited this session.
-  Future<void> _handleContinue() async {
-    if (_isModified && !await _saveProfile()) return;
-    if (!mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const MyOutfitProfilePage()),
-    );
+  Future<void> _handleDone() async {
+    if (_finishing) return;
+    _finishing = true;
+    try {
+      if (_isModified && !await _saveProfile()) return;
+      if (mounted) Navigator.pop(context);
+    } finally {
+      _finishing = false;
+    }
   }
 
   Future<void> _leave() async {
     if (_leaving) return;
     _leaving = true;
     try {
+      if (widget.completingOnboarding) {
+        await _leaveOnboarding();
+        return;
+      }
       final canLeave = await confirmLeaveAfterAutoSave(
         context,
         _autoSave,
@@ -433,6 +440,30 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
     }
   }
 
+  /// Onboarding saves only on Done, so leaving with edits asks first. Save
+  /// goes through Done, which needs the required fields; without them the
+  /// user stays to finish the form.
+  Future<void> _leaveOnboarding() async {
+    if (!_isModified) {
+      Navigator.pop(context);
+      return;
+    }
+    final choice = await showSaveChangesDialog(
+      context,
+      title: _l10n.unsavedChangesTitle,
+      body: _l10n.unsavedChangesBody,
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case SaveChangesChoice.save:
+        if (_hasRequiredAboutYouFields) await _handleDone();
+      case SaveChangesChoice.discard:
+        Navigator.pop(context);
+      case SaveChangesChoice.cancel:
+        break;
+    }
+  }
+
   AppToolBar _buildAppBar() {
     return AppToolBar(title: _l10n.personalDetails, onBack: _leave);
   }
@@ -442,7 +473,9 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
     return ListenableBuilder(
       listenable: _autoSave,
       builder: (context, child) => PopScope(
-        canPop: !_autoSave.hasPendingChanges,
+        canPop: widget.completingOnboarding
+            ? !_isModified
+            : !_autoSave.hasPendingChanges,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _leave();
         },
@@ -454,8 +487,8 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
         appBar: _buildAppBar(),
         bottomNavigationBar: widget.completingOnboarding
             ? BottomActionButton(
-                label: _l10n.continueLabel,
-                onPressed: _handleContinue,
+                label: _l10n.doneLabel,
+                onPressed: _handleDone,
                 isLoading: _loading,
                 enabled: _hasRequiredAboutYouFields,
               )

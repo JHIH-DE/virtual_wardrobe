@@ -524,7 +524,9 @@ final _entries = <_Entry>[
     open: (tester, root) =>
         _pushPage(tester, root, const ReferencePhotosPage()),
     trigger: (tester) async {
-      await tester.tap(find.text('Generate Virtual Model'));
+      await tester.tap(find.text('Generate for Free'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Generate for Free').last);
       await tester.pump();
       await tester.pump();
     },

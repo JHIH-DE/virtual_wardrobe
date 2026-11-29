@@ -856,7 +856,7 @@ void main() {
           await tester.pump();
 
           expect(find.byType(AppImage), findsNothing);
-          expect(find.text(_l10n.addPhotoAction), findsWidgets);
+          expect(find.text(_l10n.add), findsWidgets);
 
           // No committed URL: the editor opens without a download step.
           await tester.tap(
@@ -887,7 +887,7 @@ void main() {
           );
           expect(container.read(profileProvider).value!.bodyRefUrl, isNull);
           expect(find.byType(AppImage), findsNothing);
-          expect(find.text(_l10n.addPhotoAction), findsWidgets);
+          expect(find.text(_l10n.add), findsWidgets);
         });
       },
     );
@@ -934,30 +934,39 @@ void main() {
           profile: UserProfile(name: 'Test User'),
           faceRefUrl: 'https://example.com/face.jpg',
         ),
-        generate: () async => fail('must not generate'),
+        generate: (_) async => fail('must not generate'),
       );
       expect(generateButton, findsNothing);
-      expect(find.text(_l10n.virtualModelGenerateNewAction), findsNothing);
+      expect(find.text(_l10n.virtualModelGenerateFreeAction), findsNothing);
     });
 
-    testWidgets('generates right away without a confirmation, commits the '
-        'new model, then returns to the previous page with no success '
-        'dialog', (tester) async {
-      var calls = 0;
+    testWidgets('a free generation confirms first (it starts the cooldown), '
+        'commits the new model, then returns to the previous page with no '
+        'success dialog', (tester) async {
+      final modes = <BaseModelGenerationMode>[];
       await pushPage(
         tester,
         // '' not a real URL: a real fetch needs a sqflite factory.
-        generate: () async {
-          calls++;
-          return const UploadedImage(url: '');
+        generate: (mode) async {
+          modes.add(mode);
+          return const GeneratedBaseModel(image: UploadedImage(url: ''));
         },
       );
-      expect(find.text(_l10n.virtualModelGenerateNewAction), findsOneWidget);
+      final button = find.text(_l10n.virtualModelGenerateFreeAction);
+      expect(button, findsOneWidget);
 
-      await tester.tap(find.text(_l10n.virtualModelGenerateNewAction));
+      await tester.tap(button);
       await tester.pumpAndSettle();
-      expect(find.text(_l10n.virtualModelGenerateConfirmTitle), findsNothing);
-      expect(calls, 1);
+      expect(find.text(_l10n.virtualModelGenerateConfirmTitle), findsOneWidget);
+      expect(
+        find.textContaining(_l10n.virtualModelGenerateFreeConfirmBody),
+        findsOneWidget,
+      );
+      expect(modes, isEmpty);
+
+      await tester.tap(button.last);
+      await tester.pumpAndSettle();
+      expect(modes, [BaseModelGenerationMode.free]);
       // No "Done" dialog: straight back to the previous page.
       expect(find.byType(Dialog), findsNothing);
       expect(find.byType(ReferencePhotosPage), findsNothing);
@@ -968,25 +977,31 @@ void main() {
       expect(find.text('open'), findsOneWidget);
     });
 
-    testWidgets('a double tap still generates only once', (tester) async {
+    testWidgets('a double tap opens one confirmation and generates once', (
+      tester,
+    ) async {
       var calls = 0;
-      final pending = Completer<UploadedImage>();
+      final pending = Completer<GeneratedBaseModel>();
       await pushPage(
         tester,
-        generate: () {
+        generate: (_) {
           calls++;
           return pending.future;
         },
       );
 
-      final button = find.text(_l10n.virtualModelGenerateNewAction);
+      final button = find.text(_l10n.virtualModelGenerateFreeAction);
       await tester.tap(button);
-      await tester.tap(button, warnIfMissed: false);
+      await tester.tap(button.first, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n.virtualModelGenerateConfirmTitle), findsOneWidget);
+
+      await tester.tap(button.last);
       await tester.pump();
       expect(calls, 1);
       expect(find.byType(LoadingOverlay), findsOneWidget);
 
-      pending.complete(const UploadedImage(url: ''));
+      pending.complete(const GeneratedBaseModel(image: UploadedImage(url: '')));
       await tester.pumpAndSettle();
       expect(calls, 1);
     });
@@ -994,9 +1009,12 @@ void main() {
     testWidgets('a failed generation shows an error and stays on the page', (
       tester,
     ) async {
-      await pushPage(tester, generate: () async => throw Exception('boom'));
+      await pushPage(tester, generate: (_) async => throw Exception('boom'));
 
-      await tester.tap(find.text(_l10n.virtualModelGenerateNewAction));
+      final button = find.text(_l10n.virtualModelGenerateFreeAction);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button.last);
       await tester.pumpAndSettle();
 
       expect(find.text(_l10n.virtualModelGenerateFailed), findsOneWidget);
@@ -1007,6 +1025,33 @@ void main() {
         tester.element(find.byType(ReferencePhotosPage)),
       );
       expect(container.read(profileProvider).value!.baseModelUrl, isNull);
+    });
+
+    testWidgets('during the cooldown a notice says how many days until the '
+        'free generation and that it uses points until then', (tester) async {
+      final opensAt = DateTime.now().add(const Duration(days: 2, hours: 5));
+      await pushPage(
+        tester,
+        data: _FakeProfileNotifier._complete.copyWith(
+          baseModelFreeAvailableAt: opensAt,
+        ),
+        generate: (_) async => fail('must not generate'),
+      );
+
+      expect(
+        find.text(
+          'Free generation in 3 days (${baseModelFreeDateLabel(_l10n, opensAt)})',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(_l10n.virtualModelPointsUntilFreeHint), findsOneWidget);
+    });
+
+    testWidgets('no notice while the free generation is available', (
+      tester,
+    ) async {
+      await pushPage(tester, generate: (_) async => fail('must not generate'));
+      expect(find.text(_l10n.virtualModelPointsUntilFreeHint), findsNothing);
     });
   });
 
@@ -1030,7 +1075,7 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.byType(ReferencePhotosPage)),
         );
-        final label = find.text(l10n.virtualModelGenerateNewAction);
+        final label = find.text(l10n.virtualModelGenerateFreeAction);
         expect(label, findsOneWidget);
         expect(isTruncated(tester, label), isFalse);
         expectNoBrokenWords(tester, label);

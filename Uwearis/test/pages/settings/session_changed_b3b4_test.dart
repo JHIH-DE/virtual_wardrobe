@@ -14,7 +14,6 @@ import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/user_profile.dart';
 import 'package:uwearis/features/pages/common/image_editor_page.dart';
 import 'package:uwearis/features/pages/common/login_page.dart';
-import 'package:uwearis/features/pages/settings/my_outfit_profile_page.dart';
 import 'package:uwearis/features/pages/settings/personal_details_page.dart';
 import 'package:uwearis/features/pages/settings/reference_photos_page.dart';
 import 'package:uwearis/features/widgets/common/images/app_spinner.dart';
@@ -147,21 +146,24 @@ bool _isPatchOf(http.Request r, String field) {
 
 final _entries = <_Entry>[
   _Entry(
-    name: 'PersonalDetailsPage._saveProfile (onboarding Continue)',
+    name: 'PersonalDetailsPage._saveProfile (onboarding Done)',
     page: const PersonalDetailsPage(completingOnboarding: true),
     profile: _aboutYou,
     trigger: (tester) async {
       await tester.enterText(find.byType(TextField).first, 'New name');
       await tester.pump();
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Done'));
       await tester.pump();
     },
     isOwnRequest: (r) => _isPatchOf(r, 'name'),
     okReply: () => jsonResponse(envelope({'name': 'New name'})),
     failure: find.text("Couldn't save your profile. Please try again."),
     unchanged: (tester, _) {
-      expect(find.byType(MyOutfitProfilePage), findsNothing, reason: 'next');
-      expect(find.byType(PersonalDetailsPage), findsOneWidget);
+      expect(
+        find.byType(PersonalDetailsPage),
+        findsOneWidget,
+        reason: 'not popped',
+      );
     },
   ),
   _Entry(

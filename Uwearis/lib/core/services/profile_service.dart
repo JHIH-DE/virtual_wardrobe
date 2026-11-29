@@ -51,8 +51,14 @@ class ProfileService with BaseService {
       bodyRefCacheKey: data['body_reference_cache_key']?.toString(),
       faceRefCacheKey: data['face_reference_cache_key']?.toString(),
       baseModelCacheKey: data['base_model_cache_key']?.toString(),
+      baseModelFreeAvailableAt: _parseTime(
+        data['base_model_free_available_at'],
+      ),
     );
   }
+
+  static DateTime? _parseTime(Object? value) =>
+      value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
 
   // ---- signed-URL upload flow, shared by avatar / body-ref / face-ref ----
 
@@ -132,18 +138,19 @@ class ProfileService with BaseService {
     await deleteIdempotent(Uri.parse(baseUrl), op: op);
   }
 
-  /// Also deletes the existing base model on the backend, since it was
-  /// generated from this photo — callers should clear `baseModelUrl` too.
+  /// The existing base model is kept: try-on requires one.
   Future<void> deleteBodyRef() => _deleteRef(_bodyRefUrl, op: 'deleteBodyRef');
 
-  /// Same base-model side effect as [deleteBodyRef].
+  /// Keeps the base model, like [deleteBodyRef].
   Future<void> deleteFaceRef() => _deleteRef(_faceRefUrl, op: 'deleteFaceRef');
 
   /// Generates from the body reference (required) and face reference
   /// (optional); uploads don't trigger it. A failure keeps the previous
-  /// model.
-  Future<UploadedImage> generateBaseModel() async {
-    debugLog('--- generateBaseModel ---');
+  /// model and refunds whichever [mode] paid for it.
+  Future<GeneratedBaseModel> generateBaseModel({
+    required BaseModelGenerationMode mode,
+  }) async {
+    debugLog('--- generateBaseModel: mode=${mode.apiValue} ---');
     final res = await PointsService.charged(
       feature: ChargedFeature.baseModel,
       () => withAuth(
@@ -151,6 +158,7 @@ class ProfileService with BaseService {
             .post(
               Uri.parse('$_baseModelUrl/generate'),
               headers: authHeaders(token),
+              body: jsonEncode({'mode': mode.apiValue}),
             )
             .timeout(_generateTimeout),
       ),
@@ -161,9 +169,12 @@ class ProfileService with BaseService {
       throw Exception('generateBaseModel: response missing object_url');
     }
     Analytics.baseModelCreated();
-    return UploadedImage(
-      url: url,
-      cacheKey: data['object_cache_key']?.toString(),
+    return GeneratedBaseModel(
+      image: UploadedImage(
+        url: url,
+        cacheKey: data['object_cache_key']?.toString(),
+      ),
+      freeAvailableAt: _parseTime(data['free_available_at']),
     );
   }
 

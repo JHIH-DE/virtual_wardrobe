@@ -249,11 +249,11 @@ class _ChipGroup extends StatelessWidget {
   }
 }
 
-/// Justifies a row edge-to-edge once it's mostly full; sparser rows stay
-/// left-aligned. Row breaks come from a real [Wrap] layout pass (measured
-/// post-frame), not predicted widths, so a justified row can't overflow.
-/// The [TextPainter] estimate is only used for widest-first ordering and the
-/// rough fill ratio.
+/// Lays chips out in rows, widest first, filling each row with the widest
+/// chip that still fits before starting the next. A row is justified
+/// edge-to-edge once it's mostly full; sparser rows stay left-aligned.
+/// Widths are measured from a real layout pass (post-frame), so they follow
+/// the font and text scale and a row can't overflow.
 class _JustifiedChips extends StatefulWidget {
   final List<String> options;
   final String Function(String option) labelOf;
@@ -283,24 +283,33 @@ class _JustifiedChipsState extends State<_JustifiedChips> {
 
   static const _justifyFillRatio = 0.62;
 
-  late List<String> _orderedOptions;
   final Map<String, GlobalKey> _keys = {};
-  List<List<String>>? _rows;
-
-  double _availableWidth = 0;
+  Map<String, double>? _widths;
+  TextScaler? _textScaler;
 
   @override
   void initState() {
     super.initState();
-    _prepareOrder();
+    _resetKeys();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scaler = MediaQuery.textScalerOf(context);
+    if (scaler != _textScaler) {
+      _textScaler = scaler;
+      _remeasure();
+    }
   }
 
   @override
   void didUpdateWidget(covariant _JustifiedChips oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_sameOptions(oldWidget.options, widget.options)) {
-      _rows = null;
-      _prepareOrder();
+    if (!_sameOptions(oldWidget.options, widget.options) ||
+        oldWidget.pinFirst != widget.pinFirst) {
+      _resetKeys();
+      _remeasure();
     }
   }
 
@@ -312,61 +321,56 @@ class _JustifiedChipsState extends State<_JustifiedChips> {
     return true;
   }
 
-  void _prepareOrder() {
-    _orderedOptions = _orderOptions(widget.options);
+  void _resetKeys() {
     _keys
       ..clear()
-      ..addEntries(_orderedOptions.map((o) => MapEntry(o, GlobalKey())));
+      ..addEntries(widget.options.map((o) => MapEntry(o, GlobalKey())));
+  }
+
+  void _remeasure() {
+    _widths = null;
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
-  double _estimateWidth(String label) {
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: AppTextStyle.semibold14),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    // + chip horizontal padding (12 * 2) + border (1 * 2).
-    return painter.width + 26;
-  }
-
-  List<String> _orderOptions(List<String> options) {
-    if (widget.pinFirst && options.isNotEmpty) {
-      return [options.first, ..._sortWidestFirst(options.skip(1))];
-    }
-    return _sortWidestFirst(options);
-  }
-
-  List<String> _sortWidestFirst(Iterable<String> options) {
-    return [...options]..sort(
-      (a, b) => _estimateWidth(
-        widget.labelOf(b),
-      ).compareTo(_estimateWidth(widget.labelOf(a))),
-    );
-  }
-
   void _measure() {
-    if (!mounted) return;
-    final rowY = <String, double>{};
-    for (final opt in _orderedOptions) {
+    if (!mounted || _widths != null) return;
+    final widths = <String, double>{};
+    for (final opt in widget.options) {
       final renderObject = _keys[opt]?.currentContext?.findRenderObject();
       if (renderObject is! RenderBox || !renderObject.hasSize) return;
-      rowY[opt] = renderObject.localToGlobal(Offset.zero).dy;
+      widths[opt] = renderObject.size.width;
     }
+    setState(() => _widths = widths);
+  }
+
+  List<List<String>> _layoutRows(Map<String, double> widths, double maxWidth) {
+    double widthOf(String o) => widths[o]!.clamp(0, maxWidth).toDouble();
+
+    final options = widget.options;
+    final pinned = widget.pinFirst && options.isNotEmpty;
+    final remaining = [...(pinned ? options.skip(1) : options)]
+      ..sort((a, b) => widthOf(b).compareTo(widthOf(a)));
 
     final rows = <List<String>>[];
-    double? currentY;
-    for (final opt in _orderedOptions) {
-      final y = rowY[opt]!;
-      if (currentY == null || (y - currentY).abs() > 0.5) {
-        rows.add([opt]);
-        currentY = y;
-      } else {
-        rows.last.add(opt);
+    var row = <String>[if (pinned) options.first];
+    var used = pinned ? widthOf(options.first) : 0.0;
+    while (remaining.isNotEmpty) {
+      final gap = row.isEmpty ? 0.0 : _spacing;
+      final i = remaining.indexWhere(
+        (o) => used + gap + widthOf(o) <= maxWidth,
+      );
+      if (i == -1) {
+        rows.add(row);
+        row = [];
+        used = 0;
+        continue;
       }
+      final opt = remaining.removeAt(i);
+      row.add(opt);
+      used += gap + widthOf(opt);
     }
-
-    if (!mounted) return;
-    setState(() => _rows = rows);
+    if (row.isNotEmpty) rows.add(row);
+    return rows;
   }
 
   Widget _buildChip(String opt) {
@@ -383,19 +387,24 @@ class _JustifiedChipsState extends State<_JustifiedChips> {
     );
   }
 
-  bool _shouldJustify(List<String> rowOptions) {
-    if (rowOptions.length < 2 || _availableWidth <= 0) return false;
+  bool _shouldJustify(
+    List<String> rowOptions,
+    Map<String, double> widths,
+    double maxWidth,
+  ) {
+    if (rowOptions.length < 2) return false;
     final natural =
-        rowOptions.fold<double>(
-          0,
-          (w, o) => w + _estimateWidth(widget.labelOf(o)),
-        ) +
+        rowOptions.fold<double>(0, (w, o) => w + widths[o]!) +
         (rowOptions.length - 1) * _spacing;
-    return natural >= _availableWidth * _justifyFillRatio;
+    return natural >= maxWidth * _justifyFillRatio;
   }
 
-  Widget _buildRow(List<String> rowOptions) {
-    if (_shouldJustify(rowOptions)) {
+  Widget _buildRow(
+    List<String> rowOptions,
+    Map<String, double> widths,
+    double maxWidth,
+  ) {
+    if (_shouldJustify(rowOptions, widths, maxWidth)) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: rowOptions.map(_buildChip).toList(),
@@ -416,21 +425,22 @@ class _JustifiedChipsState extends State<_JustifiedChips> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        _availableWidth = constraints.maxWidth;
-        final rows = _rows;
-        if (rows == null) {
+        final widths = _widths;
+        if (widths == null) {
           return Wrap(
             spacing: _spacing,
             runSpacing: _runSpacing,
-            children: _orderedOptions.map(_buildChip).toList(),
+            children: widget.options.map(_buildChip).toList(),
           );
         }
+        final maxWidth = constraints.maxWidth;
+        final rows = _layoutRows(widths, maxWidth);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var r = 0; r < rows.length; r++) ...[
               if (r != 0) const SizedBox(height: _runSpacing),
-              _buildRow(rows[r]),
+              _buildRow(rows[r], widths, maxWidth),
             ],
           ],
         );

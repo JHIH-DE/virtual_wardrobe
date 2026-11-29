@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
+import 'package:uwearis/data/profile_data.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
@@ -79,18 +80,26 @@ void main() {
       });
     });
 
-    test('setBaseModelUrl reflects a just-completed generateBaseModel '
-        'result in place — there is no GET for this value, so this is the '
-        'only way it ever reaches state', () {
+    test('setGeneratedBaseModel puts a just-generated model and its new '
+        'free-generation cooldown into state without a re-fetch', () {
       return withProfile(_profile(), (c) async {
         expect(c.read(profileProvider).value!.baseModelUrl, isNull);
+        final freeAt = DateTime(2026, 12, 5, 15, 30);
         c
             .read(profileProvider.notifier)
-            .setBaseModelUrl('https://example.com/base-model.jpg', null);
-        expect(
-          c.read(profileProvider).value!.baseModelUrl,
-          'https://example.com/base-model.jpg',
-        );
+            .setGeneratedBaseModel(
+              GeneratedBaseModel(
+                image: const UploadedImage(
+                  url: 'https://example.com/base-model.jpg',
+                ),
+                freeAvailableAt: freeAt,
+              ),
+            );
+        final data = c.read(profileProvider).value!;
+        expect(data.baseModelUrl, 'https://example.com/base-model.jpg');
+        expect(data.baseModelFreeAvailableAt, freeAt);
+        expect(data.isFreeGenerationAvailable(DateTime(2026, 12, 5)), false);
+        expect(data.isFreeGenerationAvailable(freeAt), true);
       });
     });
 

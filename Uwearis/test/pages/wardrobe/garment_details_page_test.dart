@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -34,6 +35,7 @@ import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../../helpers/fake_auth.dart';
 import '../../helpers/mock_http.dart';
+import '../../helpers/seeded_notifiers.dart';
 import '../../helpers/text_scale_harness.dart';
 import '../../helpers/widget_harness.dart';
 
@@ -2036,7 +2038,11 @@ void main() {
         objectName: '',
         imageUrl: '',
       );
-      await pumpApp(tester, GarmentDetailsPage(initialGarment: garment));
+      await pumpApp(
+        tester,
+        GarmentDetailsPage(initialGarment: garment),
+        overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
+      );
       await tester.pump();
       await tester.pump();
 

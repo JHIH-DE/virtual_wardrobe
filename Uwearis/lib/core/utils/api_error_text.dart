@@ -35,6 +35,10 @@ const insufficientPointsErrorCode = 'INSUFFICIENT_POINTS';
 /// nothing was charged.
 const backgroundNotFoundErrorCode = 'BACKGROUND_NOT_FOUND';
 
+/// 409 from base-model generate: the free generation is cooling down;
+/// nothing was charged.
+const baseModelFreeCooldownErrorCode = 'BASE_MODEL_FREE_COOLDOWN';
+
 bool isInsufficientPoints(Object error) =>
     error is ApiException && error.errorCode == insufficientPointsErrorCode;
 
@@ -57,6 +61,10 @@ String? sharedErrorCodeMessage(AppLocalizations l10n, String? errorCode) {
       return l10n.errorInvalidGarmentAdjustment;
     case backgroundNotFoundErrorCode:
       return l10n.errorBackgroundNotFound;
+    case 'BASE_MODEL_REQUIRED':
+      return l10n.virtualModelRequiredForTryOn;
+    case baseModelFreeCooldownErrorCode:
+      return l10n.virtualModelFreeCooldownError;
     case insufficientPointsErrorCode:
       // Only promise a grant the backend says is coming; unknown (no
       // balance read yet) counts as none.

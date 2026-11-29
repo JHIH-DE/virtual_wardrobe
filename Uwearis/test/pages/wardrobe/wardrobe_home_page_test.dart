@@ -23,6 +23,8 @@ import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/trip.dart';
 import 'package:uwearis/data/user_profile.dart';
 import 'package:uwearis/features/pages/common/login_page.dart';
+import 'package:uwearis/features/pages/settings/my_outfit_profile_page.dart';
+import 'package:uwearis/features/pages/settings/reference_photos_page.dart';
 import 'package:uwearis/features/pages/wardrobe/today_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_home_page.dart';
 import 'package:uwearis/features/widgets/common/carousel_dots_indicator.dart';
@@ -421,7 +423,7 @@ void main() {
 
       expect(find.text('Thursday, Sep 17'), findsNothing);
       expect(find.text('Your first outfit\nstarts here'), findsOneWidget);
-      expect(find.text('My Virtual Model'), findsOneWidget);
+      expect(find.text('Add Virtual Model'), findsOneWidget);
       expect(find.text('Get Started'), findsOneWidget);
       expect(find.text("Today's Outfit"), findsNothing);
       expect(find.text('Recently Added'), findsNothing);
@@ -429,7 +431,7 @@ void main() {
   );
 
   testWidgets(
-    'reference photos done but an empty closet shows My Virtual Model '
+    'reference photos done but an empty closet shows Add Virtual Model '
     'checked and the CTA already reading Next (About You is done)',
     (tester) async {
       final dailyOutfit = _FakeDailyOutfitNotifier(const []);
@@ -444,11 +446,41 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('My Virtual Model'), findsOneWidget);
+      expect(find.text('Add Virtual Model'), findsOneWidget);
       expect(find.text('Next'), findsOneWidget);
       expect(find.text('Get Started'), findsNothing);
     },
   );
+
+  testWidgets('with no generated virtual model, Next opens Add Virtual Model '
+      '(the reference photos page), not My Outfit Profile', (tester) async {
+    final dailyOutfit = _FakeDailyOutfitNotifier(const []);
+    await pumpApp(
+      tester,
+      WardrobeHomePage(now: () => DateTime(2026, 9, 17, 10)),
+      overrides: overridesWith(
+        dailyOutfit,
+        garments: _FakeGarmentsNotifier(garments: const []),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Up next: Add Virtual Model'), findsOneWidget);
+    await tester.ensureVisible(find.text('Next'));
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReferencePhotosPage), findsOneWidget);
+    expect(find.byType(MyOutfitProfilePage), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ReferencePhotosPage),
+        matching: find.text('Add Virtual Model'),
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets(
     'a closet covering only two of the three required categories (Top + '
@@ -569,7 +601,7 @@ void main() {
       // A trip alone doesn't satisfy the closet requirement, so Getting
       // Started still shows, from the top.
       expect(find.text('Your first outfit\nstarts here'), findsOneWidget);
-      expect(find.text('My Virtual Model'), findsOneWidget);
+      expect(find.text('Add Virtual Model'), findsOneWidget);
     },
   );
 

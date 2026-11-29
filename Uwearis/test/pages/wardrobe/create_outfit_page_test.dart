@@ -2295,6 +2295,100 @@ void main() {
     },
   );
 
+  testWidgets(
+    'returnAfterSave (Home\'s checklist): saving the new outfit pops true '
+    'straight back instead of staying on Create Outfit',
+    (tester) async {
+      useTallSurface(tester);
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (request.method == 'POST' && path.endsWith('/outfit')) {
+          return jsonResponse(envelope({'group_id': 42}));
+        }
+        if (request.method == 'POST' && path.endsWith('/generate')) {
+          return jsonResponse(
+            envelope({
+              'outfit_id': 99,
+              'group_id': 42,
+              'result_image_url': 'https://img.example/outfit.png',
+              'garment_ids': [1, 2, 3],
+            }),
+          );
+        }
+        if (request.method == 'GET' && path.endsWith('/outfit/42')) {
+          return jsonResponse(
+            envelope({
+              'outfits': [
+                {
+                  'outfit_id': 99,
+                  'group_id': 42,
+                  'result_image_url': 'https://img.example/outfit.png',
+                  'garment_ids': [1, 2, 3],
+                },
+              ],
+              'cover_outfit_id': 99,
+              'name': null,
+            }),
+          );
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+
+      bool? result;
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                result = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CreateOutfitPage(
+                      initialGarments: closet,
+                      returnAfterSave: true,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('home'),
+            ),
+          ),
+          overrides: closetOverride(closet),
+        );
+        await tester.tap(find.text('home'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        await tester.tap(
+          find.widgetWithText(BottomActionButton, 'Create Outfit'),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.byType(OutfitDetailsPage), findsOneWidget);
+        await tester.tap(find.byType(ActionDiscButton).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.widgetWithText(ElevatedButton, 'Save'),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.byType(CreateOutfitPage), findsNothing);
+        expect(find.text('home'), findsOneWidget);
+        expect(result, isTrue);
+        expect(find.text('Outfit Saved'), findsNothing);
+      }, () => client);
+    },
+  );
+
   group('tops (up to two, no fixed top / mid layer)', () {
     final tee = _garment(
       id: 11,

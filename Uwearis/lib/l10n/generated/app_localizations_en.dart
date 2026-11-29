@@ -24,7 +24,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePhotoTitle => 'Profile Photo';
 
   @override
-  String get myVirtualModelTitle => 'My Virtual Model';
+  String get addVirtualModelTitle => 'Add Virtual Model';
+
+  @override
+  String get editVirtualModelTitle => 'Edit Virtual Model';
 
   @override
   String get myVirtualModelDescription =>
@@ -61,9 +64,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bodyMeasurementsLabel => 'Body Measurements';
-
-  @override
-  String get addPhotoAction => 'Add photo';
 
   @override
   String get profileSaveFailed =>
@@ -152,7 +152,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get virtualModelGenerateAction => 'Generate';
 
   @override
-  String get virtualModelAddPhotosAction => 'Add';
+  String get add => 'Add';
+
+  @override
+  String get virtualModelGenerateFreeAction => 'Generate for Free';
+
+  @override
+  String virtualModelGeneratePointsAction(int count) {
+    return 'Generate for $count Points';
+  }
+
+  @override
+  String virtualModelNextFreeHint(int days, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return 'Free generation in $_temp0 ($date)';
+  }
+
+  @override
+  String get virtualModelPointsUntilFreeHint =>
+      'Generating before then uses points.';
+
+  @override
+  String get virtualModelGenerateFreeConfirmBody =>
+      'This one is free. After that, the next free generation opens 7 days later.';
+
+  @override
+  String virtualModelGeneratePointsConfirmTitle(int count) {
+    return 'Use $count points?';
+  }
+
+  @override
+  String virtualModelGeneratePointsConfirmBody(
+    String date,
+    int count,
+    int balance,
+  ) {
+    return 'Your next free generation is $date. Generate now for $count points? You have $balance.';
+  }
+
+  @override
+  String get virtualModelGenerateNotEnoughPointsTitle => 'Not enough points';
+
+  @override
+  String virtualModelGenerateNotEnoughPointsBody(
+    int count,
+    int balance,
+    String date,
+  ) {
+    return 'Generating now takes $count points and you have $balance. Your next free generation is $date.';
+  }
+
+  @override
+  String get virtualModelFreeCooldownError =>
+      'Your free generation isn\'t available yet. Try again when it opens, or use points.';
+
+  @override
+  String get virtualModelRequiredTitle => 'Create your virtual model first';
+
+  @override
+  String get virtualModelRequiredBody =>
+      'Virtual try-on dresses your virtual model. Set it up in My Outfit Profile, then come back to create outfits.';
+
+  @override
+  String get virtualModelRequiredAction => 'Set Up';
+
+  @override
+  String get virtualModelRequiredForTryOn =>
+      'Create your virtual model in My Outfit Profile before using virtual try-on.';
 
   @override
   String get virtualModelGenerateNewAction => 'Generate Virtual Model';
@@ -827,7 +898,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get confirm => 'Confirm';
 
   @override
-  String get addLocation => 'Add Destination';
+  String get addDestination => 'Add Destination';
 
   @override
   String get camera => 'Camera';
@@ -1596,10 +1667,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gettingStartedNextButton => 'Next';
 
   @override
-  String get gettingStartedAboutYouLabel => 'About You';
+  String get gettingStartedAboutYouLabel => 'Tell Us About You';
 
   @override
-  String get continueLabel => 'Continue';
+  String get gettingStartedAddGarmentsLabel => 'Add Garments';
+
+  @override
+  String gettingStartedGarmentsProgress(int count, int total) {
+    return '$count/$total added';
+  }
+
+  @override
+  String gettingStartedUpNext(String step) {
+    return 'Up next: $step';
+  }
+
+  @override
+  String get doneLabel => 'Done';
 
   @override
   String get googleLoginNotConfiguredIOS =>
@@ -1855,7 +1939,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get findMoreOutfits => 'Add AI Outfits';
+  String get addAiOutfits => 'Add AI Outfits';
 
   @override
   String get refreshSuggestionsTitle => 'Refresh AI picks?';
@@ -2175,8 +2259,43 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get flatLayInsufficientPoints =>
-      'Not enough points to make a flat-lay photo, so the original photo is used.';
+  String get flatLayOfferTitle => 'Create a Flat-Lay Photo?';
+
+  @override
+  String flatLayOfferBody(int cost, int balance) {
+    return 'This looks like the item being worn. A flat-lay shows just this item on its own, so it looks cleaner in your closet and works better for try-on. It uses $cost points (you have $balance).';
+  }
+
+  @override
+  String get flatLayOfferBodyNoBalance =>
+      'This looks like the item being worn. A flat-lay shows just this item on its own, so it looks cleaner in your closet and works better for try-on. It uses points.';
+
+  @override
+  String flatLayNotEnoughPointsBody(int cost, int balance) {
+    return 'A flat-lay would show just this item, but it needs $cost points and you have $balance. The original photo will be used.';
+  }
+
+  @override
+  String flatLayCreateAction(int cost) {
+    return 'Create for $cost Points';
+  }
+
+  @override
+  String get flatLayCreateActionNoCost => 'Create Flat-Lay';
+
+  @override
+  String get flatLayUseOriginalAction => 'Use Original Photo';
+
+  @override
+  String get creatingFlatLayEllipsis => 'Creating Flat-Lay…';
+
+  @override
+  String get flatLayFailed =>
+      'Couldn\'t create the flat-lay. Your points were refunded, so the original photo will be used.';
+
+  @override
+  String get flatLayNotCreated =>
+      'Couldn\'t create the flat-lay right now, so the original photo will be used.';
 
   @override
   String get tripAiInsufficientPoints =>

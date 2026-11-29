@@ -103,7 +103,11 @@ class _PhotoSlot {
 /// The face and full-body reference photos behind the virtual model, opened
 /// from the Edit button on My Outfit Profile's model preview.
 class ReferencePhotosPage extends ConsumerStatefulWidget {
-  const ReferencePhotosPage({super.key});
+  /// Opened from My Outfit Profile's Add (no full-body photo yet) rather than
+  /// its Edit; only the title differs.
+  final bool isAdding;
+
+  const ReferencePhotosPage({super.key, this.isAdding = false});
 
   @override
   ConsumerState<ReferencePhotosPage> createState() =>
@@ -330,7 +334,11 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
   }
 
   AppToolBar _buildAppBar() {
-    return AppToolBar(title: _l10n.edit);
+    return AppToolBar(
+      title: widget.isAdding
+          ? _l10n.addVirtualModelTitle
+          : _l10n.editVirtualModelTitle,
+    );
   }
 
   /// Needs a full-body photo that's actually loading, and no photo change
@@ -344,11 +352,20 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
       !_bodySlot.busy &&
       !baseModelBusy;
 
-  /// Straight back to My Outfit Profile, where the new model is shown.
+  /// Straight back to whichever page opened this one (My Outfit Profile or
+  /// Home's checklist), where the new model is reflected.
   Future<void> _generateNewModel() async {
-    // Tapping this page's dedicated button is the confirmation.
-    final succeeded = await generateBaseModel(confirm: false);
+    final succeeded = await generateBaseModel();
     if (succeeded && mounted) Navigator.maybePop(context);
+  }
+
+  /// When the free generation is cooling down, when it opens again.
+  DateTime? _freeGenerationOpensAt(ProfileData? data) {
+    final at = data?.baseModelFreeAvailableAt;
+    if (at == null || data!.isFreeGenerationAvailable(DateTime.now())) {
+      return null;
+    }
+    return at;
   }
 
   @override
@@ -363,7 +380,13 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
           appBar: _buildAppBar(),
           bottomNavigationBar: BottomActionButton(
             key: const ValueKey('generateNewModelAction'),
-            label: _l10n.virtualModelGenerateNewAction,
+            label: profileData == null
+                ? _l10n.virtualModelGenerateNewAction
+                : baseModelGenerateLabel(
+                    _l10n,
+                    profileData,
+                    fallback: _l10n.virtualModelGenerateNewAction,
+                  ),
             enabled: showsGenerate,
             onPressed: _generateNewModel,
           ),
@@ -391,6 +414,11 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
                   _buildReferenceCardFor(ReferencePhotoKind.face, profileData),
                   const SizedBox(height: AppDimens.cardSpacing),
                   _buildReferenceCardFor(ReferencePhotoKind.body, profileData),
+                  if (_freeGenerationOpensAt(profileData)
+                      case final freeAt?) ...[
+                    const SizedBox(height: AppDimens.cardSpacing),
+                    _FreeGenerationNotice(opensAt: freeAt),
+                  ],
                 ],
               ),
             ),
@@ -532,7 +560,7 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
           : (isFace ? _l10n.facePhotoGuidance : _l10n.fullBodyPhotoGuidance),
       actionLabel: failed
           ? _l10n.reuploadPhotoAction
-          : (url != null ? _l10n.edit : _l10n.addPhotoAction),
+          : (url != null ? _l10n.edit : _l10n.add),
     );
   }
 
@@ -540,4 +568,49 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
   /// a URL; treat it as "no photo".
   String? _resolvedUrl(String? url) =>
       (url == null || url.isEmpty || url == 'string') ? null : url;
+}
+
+/// Shown while the free generation is cooling down: how long until it opens,
+/// and that generating before then is paid.
+class _FreeGenerationNotice extends StatelessWidget {
+  final DateTime opensAt;
+
+  const _FreeGenerationNotice({required this.opensAt});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AppCardShell(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.schedule_outlined,
+            size: 22,
+            color: AppColors.accent,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  baseModelNextFreeHint(l10n, opensAt, DateTime.now()),
+                  style: AppTextStyle.medium14,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  l10n.virtualModelPointsUntilFreeHint,
+                  style: AppTextStyle.regular13.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

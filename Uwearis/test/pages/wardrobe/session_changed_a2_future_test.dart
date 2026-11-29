@@ -82,6 +82,7 @@ class _FakeProfile extends ProfileNotifier {
     ),
     bodyRefUrl: 'https://example.com/body.jpg',
     faceRefUrl: 'https://example.com/face.jpg',
+    baseModelUrl: 'https://example.com/base-model.jpg',
   );
 }
 

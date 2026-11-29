@@ -83,14 +83,18 @@ class ProfileNotifier extends AsyncNotifier<ProfileData> {
   }
 
   /// Not a [refresh], for the same reason as [setBodyRefUrl].
-  void setBaseModelUrl(String url, String? cacheKey) {
+  void setGeneratedBaseModel(GeneratedBaseModel generated) {
     final current = state.value;
     if (current == null) return;
+    final cacheKey = generated.image.cacheKey;
+    final freeAt = generated.freeAvailableAt;
     state = AsyncData(
       current.copyWith(
-        baseModelUrl: url,
+        baseModelUrl: generated.image.url,
         baseModelCacheKey: cacheKey,
         clearBaseModelCacheKey: cacheKey == null,
+        baseModelFreeAvailableAt: freeAt,
+        clearBaseModelFreeAvailableAt: freeAt == null,
       ),
     );
   }

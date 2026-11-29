@@ -20,6 +20,7 @@ import '../../../data/garment.dart';
 import '../../../data/outfit.dart';
 import '../../../data/trip_outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../settings/my_outfit_profile_page.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/accent_pill_button.dart';
@@ -96,6 +97,7 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
   /// it in place (same outfit id, so its image cache is bumped). The saved
   /// outfit it came from is never re-rendered.
   Future<void> _tryOn(TripOutfit outfit) async {
+    if (!await ensureVirtualModelReady(context, ref) || !mounted) return;
     await runCollectionAction(
       fallback: _l10n.failedToGenerateOutfit,
       request: () async {

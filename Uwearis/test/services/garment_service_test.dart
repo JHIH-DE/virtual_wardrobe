@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/config/app_config.dart';
+import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/core/services/garment_service.dart';
 import 'package:uwearis/data/bag_details.dart';
@@ -1085,6 +1086,100 @@ void main() {
       expect(captured.url.toString(), '$_base/analyze-instant');
       expect(result.metadata, {'color': 'navy'});
       expect(result.processedImagePath, isNull);
+      expect(result.flatLayToken, isNull);
+    });
+
+    test('a worn photo carries the flat-lay token', () async {
+      final tempFile = await _writeTempJpeg();
+      addTearDown(() => tempFile.delete());
+      final client = MockClient(
+        (request) async => _jsonResponse(
+          _envelope({
+            'metadata': {'category': 'Top'},
+            'flat_lay_available': true,
+            'flat_lay_token': 'tok-1',
+          }),
+        ),
+      );
+
+      final result = await http.runWithClient(
+        () => GarmentService().analyzeGarment(tempFile.path),
+        () => client,
+      );
+      expect(result.flatLayToken, 'tok-1');
+    });
+  });
+
+  group('flat-lay', () {
+    test('a lost reply is resent with the same token', () async {
+      final requests = <http.Request>[];
+      var attempts = 0;
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (++attempts == 1) throw http.ClientException('connection reset');
+        return _jsonResponse(_envelope({'processed_image_base64': ''}));
+      });
+
+      // An empty image is an error, but only after the resend.
+      await expectLater(
+        http.runWithClient(
+          () => GarmentService().generateFlatLay('tok-2'),
+          () => client,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(requests.map((r) => '${r.method} ${r.url}'), [
+        'POST $_base/flat-lay/tok-2',
+        'POST $_base/flat-lay/tok-2',
+      ]);
+    });
+
+    test('a failure other than in-progress is not resent', () async {
+      var attempts = 0;
+      final client = MockClient((request) async {
+        attempts++;
+        return _jsonResponse({
+          'success': false,
+          'message': 'failed',
+          'data': null,
+          'error_code': 'FLAT_LAY_FAILED',
+        }, status: 500);
+      });
+
+      await expectLater(
+        http.runWithClient(
+          () => GarmentService().generateFlatLay('tok-3'),
+          () => client,
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.errorCode,
+            'errorCode',
+            'FLAT_LAY_FAILED',
+          ),
+        ),
+      );
+      expect(attempts, 1);
+    });
+
+    test('discard deletes the token; already gone counts as done', () async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        return _jsonResponse({
+          'success': false,
+          'message': 'gone',
+          'data': null,
+          'error_code': 'FLAT_LAY_REQUEST_NOT_FOUND',
+        }, status: 404);
+      });
+
+      await http.runWithClient(
+        () => GarmentService().discardFlatLay('tok-4'),
+        () => client,
+      );
+      expect(requests.single.method, 'DELETE');
+      expect(requests.single.url.toString(), '$_base/flat-lay/tok-4');
     });
   });
 

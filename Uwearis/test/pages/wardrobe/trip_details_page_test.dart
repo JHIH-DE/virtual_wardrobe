@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/features/widgets/trip/trip_legs_editor.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:http/http.dart' as http;
@@ -32,6 +33,7 @@ import 'package:uwearis/features/widgets/trip/trip_outfit_tile.dart';
 import '../../helpers/points_fixture.dart';
 import '../../helpers/fake_auth.dart';
 import '../../helpers/mock_http.dart';
+import '../../helpers/seeded_notifiers.dart';
 import '../../helpers/widget_harness.dart';
 
 Trip _trip({List<TripLeg>? legs}) => Trip(
@@ -140,7 +142,10 @@ Future<void> pumpDetails(
   return pumpApp(
     tester,
     TripDetailsPage(trip: trip ?? _trip()),
-    overrides: [tripDetailProvider.overrideWithBuild((_, _) => detail)],
+    overrides: [
+      tripDetailProvider.overrideWithBuild((_, _) => detail),
+      profileProvider.overrideWith(SeededProfileNotifier.new),
+    ],
   );
 }
 

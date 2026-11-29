@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:uwearis/app/wardrobe_shell.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
+import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/core/providers/trips_provider.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/data/location_result.dart';
@@ -22,6 +23,7 @@ import 'package:uwearis/features/widgets/trip/trip_create_dialog.dart';
 
 import '../../helpers/mock_http.dart';
 import '../../helpers/scripted_auth_storage.dart';
+import '../../helpers/seeded_notifiers.dart';
 import '../../helpers/widget_harness.dart';
 
 // A2-Nav: openAddOutfit and handleCreateTrip close their LoadingOverlay
@@ -148,6 +150,7 @@ void main() {
     await pumpApp(
       tester,
       asHome ? base : const Scaffold(body: Text('Root')),
+      overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
       retry: (_, _) => null,
     );
     if (!asHome) {

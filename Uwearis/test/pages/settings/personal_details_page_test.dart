@@ -12,9 +12,9 @@ import 'package:uwearis/data/image_edit_result.dart';
 import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/user_profile.dart';
 import 'package:uwearis/features/pages/common/image_editor_page.dart';
-import 'package:uwearis/features/pages/settings/my_outfit_profile_page.dart';
 import 'package:uwearis/features/pages/settings/personal_details_page.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart';
+import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/profile_avatar.dart';
 import 'package:uwearis/l10n/generated/app_localizations_en.dart';
 
@@ -288,7 +288,7 @@ void main() {
     }, backend);
   });
 
-  testWidgets('onboarding keeps Continue and does not auto-save edits', (
+  testWidgets('onboarding shows Done and does not auto-save edits', (
     tester,
   ) async {
     await http.runWithClient(() async {
@@ -298,7 +298,7 @@ void main() {
         find.byKey(const ValueKey('bottomActionButton-visible')),
         findsOneWidget,
       );
-      expect(find.text(_l10n.continueLabel), findsOneWidget);
+      expect(find.text(_l10n.doneLabel), findsOneWidget);
 
       await tester.enterText(find.text('70'), '72');
       await tester.tap(find.text(_l10n.unitImperialLabel));
@@ -307,17 +307,117 @@ void main() {
     }, backend);
   });
 
-  testWidgets('onboarding Continue goes on to My Outfit Profile, where the '
-      'photos and virtual model are set up', (tester) async {
+  testWidgets('onboarding Done saves the edits and returns to the page that '
+      'opened it (Home\'s checklist)', (tester) async {
+    useTallSurface(tester);
     await http.runWithClient(() async {
-      await pumpAccount(tester, completingOnboarding: true);
+      await pumpApp(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    const PersonalDetailsPage(completingOnboarding: true),
+              ),
+            ),
+            child: const Text('home'),
+          ),
+        ),
+        overrides: [profileProvider.overrideWith(() => _FakeProfileNotifier())],
+      );
+      await tester.tap(find.text('home'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalDetailsPage), findsOneWidget);
 
-      await tester.tap(find.text(_l10n.continueLabel));
+      await tester.enterText(find.text('70'), '72');
+      await tester.tap(find.text(_l10n.doneLabel));
       await tester.pumpAndSettle();
 
-      expect(find.byType(MyOutfitProfilePage), findsOneWidget);
-      expect(find.text(_l10n.virtualModelAddPhotosAction), findsOneWidget);
+      expect(patches, hasLength(1));
+      expect(find.byType(PersonalDetailsPage), findsNothing);
+      expect(find.text('home'), findsOneWidget);
     }, backend);
+  });
+
+  group('onboarding back with unsaved edits', () {
+    Future<void> pushOnboarding(WidgetTester tester) async {
+      useTallSurface(tester);
+      await pumpApp(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    const PersonalDetailsPage(completingOnboarding: true),
+              ),
+            ),
+            child: const Text('home'),
+          ),
+        ),
+        overrides: [profileProvider.overrideWith(() => _FakeProfileNotifier())],
+      );
+      await tester.tap(find.text('home'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapBack(WidgetTester tester) async {
+      await tester.tap(find.byType(ActionDiscButton).first);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('no edits: back leaves without asking', (tester) async {
+      await http.runWithClient(() async {
+        await pushOnboarding(tester);
+        await tapBack(tester);
+        expect(find.byType(PersonalDetailsPage), findsNothing);
+        expect(find.text(_l10n.unsavedChangesTitle), findsNothing);
+      }, backend);
+    });
+
+    testWidgets('Cancel stays, Don\'t Save leaves without a PATCH', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        await pushOnboarding(tester);
+        await tester.enterText(find.text('70'), '72');
+        await tester.pump();
+
+        await tapBack(tester);
+        expect(find.text(_l10n.unsavedChangesTitle), findsOneWidget);
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(PersonalDetailsPage), findsOneWidget);
+
+        await tapBack(tester);
+        await tester.tap(find.text(_l10n.dontSave));
+        await tester.pumpAndSettle();
+        expect(find.byType(PersonalDetailsPage), findsNothing);
+        expect(patches, isEmpty);
+      }, backend);
+    });
+
+    testWidgets('Save saves like Done and returns', (tester) async {
+      await http.runWithClient(() async {
+        await pushOnboarding(tester);
+        await tester.enterText(find.text('70'), '72');
+        await tester.pump();
+
+        await tapBack(tester);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppDialog),
+            matching: find.text(_l10n.save),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(patches, hasLength(1));
+        expect(find.byType(PersonalDetailsPage), findsNothing);
+      }, backend);
+    });
   });
 
   testWidgets('picking a gender from the sheet saves it right away', (

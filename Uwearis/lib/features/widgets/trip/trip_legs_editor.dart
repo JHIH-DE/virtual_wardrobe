@@ -88,7 +88,7 @@ class _TripLegsEditorState extends State<TripLegsEditor> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Material(
-      color: AppColors.surface,
+      color: AppColors.pageBackground,
       borderRadius: BorderRadius.circular(AppDimens.cardRadius),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -161,7 +161,7 @@ class _TripLegsEditorState extends State<TripLegsEditor> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  l10n.addLocation,
+                  l10n.addDestination,
                   style: AppTextStyle.medium14.copyWith(
                     color: AppColors.textSecondary,
                   ),

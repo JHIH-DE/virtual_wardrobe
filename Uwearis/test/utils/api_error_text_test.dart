@@ -94,6 +94,22 @@ void main() {
       expect(message, l10n.fullBodyPhotoNotFound);
     });
 
+    test('maps the two base model codes to their shared messages', () {
+      String messageFor(String code) => apiErrorMessage(
+        l10n,
+        ApiException(statusCode: 400, errorCode: code, message: 'x'),
+        fallback: l10n.failedToGenerateOutfit,
+      );
+      expect(
+        messageFor('BASE_MODEL_REQUIRED'),
+        l10n.virtualModelRequiredForTryOn,
+      );
+      expect(
+        messageFor('BASE_MODEL_FREE_COOLDOWN'),
+        l10n.virtualModelFreeCooldownError,
+      );
+    });
+
     test('maps FILE_NOT_FOUND to a generic, GCS-agnostic message', () {
       const error = ApiException(
         statusCode: 404,

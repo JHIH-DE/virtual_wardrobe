@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -31,8 +32,8 @@ import 'package:uwearis/features/widgets/common/labeled_divider.dart';
 import '../../helpers/points_fixture.dart';
 import '../../helpers/fake_auth.dart';
 import '../../helpers/mock_http.dart';
-import '../../helpers/widget_harness.dart';
 import '../../helpers/seeded_notifiers.dart';
+import '../../helpers/widget_harness.dart';
 
 /// Secure storage whose reads wait on [hold] while it is set — a slow
 /// keychain, as on a device.
@@ -907,7 +908,11 @@ void main() {
     (tester) async {
       await http.runWithClient(() async {
         useTallSurface(tester);
-        await pumpApp(tester, OutfitDetailsPage(outfit: _outfit(groupId: 704)));
+        await pumpApp(
+          tester,
+          OutfitDetailsPage(outfit: _outfit(groupId: 704)),
+          overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
+        );
         await tester.pump();
         await tester.pump();
 
@@ -986,6 +991,7 @@ void main() {
           OutfitDetailsPage(
             outfit: _outfit(groupId: groupId, garmentIds: [751]),
           ),
+          overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
         );
         await tester.pump();
         await tester.pump();
@@ -1504,7 +1510,11 @@ void main() {
         return jsonResponse(envelope({'items': []}));
       });
       await http.runWithClient(() async {
-        await pumpApp(tester, OutfitDetailsPage(outfit: _outfit()));
+        await pumpApp(
+          tester,
+          OutfitDetailsPage(outfit: _outfit()),
+          overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
+        );
         await tester.pump();
         await tester.pump();
         await tester.tap(find.byIcon(Icons.refresh).first);
@@ -1548,7 +1558,11 @@ void main() {
 
     Future<void> openAndRegenerate(WidgetTester tester) async {
       useTallSurface(tester);
-      await pumpApp(tester, OutfitDetailsPage(outfit: _outfit()));
+      await pumpApp(
+        tester,
+        OutfitDetailsPage(outfit: _outfit()),
+        overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
+      );
       await tester.pump();
       await tester.pump();
       await tester.tap(find.byIcon(Icons.refresh).first);
@@ -1662,7 +1676,11 @@ void main() {
 
       Future<void> openPage(WidgetTester tester) async {
         useTallSurface(tester);
-        await pumpApp(tester, OutfitDetailsPage(outfit: _outfit()));
+        await pumpApp(
+          tester,
+          OutfitDetailsPage(outfit: _outfit()),
+          overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
+        );
         await tester.pump();
         await tester.pump();
       }
@@ -1956,6 +1974,7 @@ void main() {
       await pumpApp(
         tester,
         OutfitDetailsPage(outfit: _outfit(groupId: groupId)),
+        overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
       );
       await tester.pump();
       await tester.pump();
@@ -2067,7 +2086,11 @@ void main() {
 
     Future<void> startRegenerate(WidgetTester tester) async {
       useTallSurface(tester);
-      await pumpApp(tester, OutfitDetailsPage(outfit: _outfit()));
+      await pumpApp(
+        tester,
+        OutfitDetailsPage(outfit: _outfit()),
+        overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
+      );
       await tester.pump();
       await tester.pump();
       await tester.tap(find.byIcon(Icons.refresh).first);

@@ -22,6 +22,7 @@ import '../../widgets/common/cards/generated_image_card.dart';
 import '../../widgets/common/fields/number_stepper.dart';
 import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/overlays/auto_save_prompts.dart';
+import '../../widgets/common/overlays/confirm_dialog.dart';
 import '../../widgets/common/overlays/error_state_widget.dart';
 import '../../widgets/common/overlays/loading_overlay.dart';
 import 'reference_photos_page.dart';
@@ -32,6 +33,40 @@ final fetchFreshBaseModelUrlProvider = Provider<Future<String?> Function()>(
   (ref) =>
       () => ProfileService().getBaseModel(),
 );
+
+/// Run before any flow that ends in a try-on: the backend refuses one
+/// without a base model, so offer to set it up instead of letting the user
+/// build an outfit first. True when the flow may go on. A profile that
+/// can't be read lets it go on — the backend still refuses, with its own
+/// message.
+Future<bool> ensureVirtualModelReady(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final ProfileData data;
+  try {
+    data = await ref.read(profileProvider.future);
+  } catch (e) {
+    debugLog('ensureVirtualModelReady: profile unavailable: $e');
+    return true;
+  }
+  if (data.hasBaseModel) return true;
+  if (!context.mounted) return false;
+  final l10n = AppLocalizations.of(context);
+  final setUp = await showConfirmDialog(
+    context,
+    title: l10n.virtualModelRequiredTitle,
+    body: l10n.virtualModelRequiredBody,
+    confirmLabel: l10n.virtualModelRequiredAction,
+  );
+  if (setUp && context.mounted) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const MyOutfitProfilePage()),
+    );
+  }
+  return false;
+}
 
 /// The virtual model and the temperature offset: one entry point, but
 /// separate data, saving and errors — neither section triggers the other.
@@ -152,12 +187,14 @@ class _MyOutfitProfilePageState extends ConsumerState<MyOutfitProfilePage>
     }
   }
 
-  void _openReferencePhotos() {
+  void _openReferencePhotos({bool isAdding = false}) {
     // ReferencePhotosPage commits to profileProvider itself, so the preview
     // here is already current on return.
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const ReferencePhotosPage()),
+      MaterialPageRoute(
+        builder: (_) => ReferencePhotosPage(isAdding: isAdding),
+      ),
     );
   }
 
@@ -249,14 +286,18 @@ class _MyOutfitProfilePageState extends ConsumerState<MyOutfitProfilePage>
       onUrlRefreshed: (oldUrl, freshUrl) => ref
           .read(profileProvider.notifier)
           .setBaseModelUrlIfCurrent(oldUrl, freshUrl),
-      onGenerate: hasBodyRef ? generateBaseModel : _openReferencePhotos,
+      onGenerate: hasBodyRef
+          ? generateBaseModel
+          : () => _openReferencePhotos(isAdding: true),
       generateEnabled: !hasBodyRef || !baseModelBusy,
-      generateMessage: hasBodyRef
-          ? null
-          : _l10n.virtualModelGenerateRequiresBodyRefHint,
+      generateMessage: _generateMessage(data),
       generateLabel: hasBodyRef
-          ? _l10n.virtualModelGenerateAction
-          : _l10n.virtualModelAddPhotosAction,
+          ? baseModelGenerateLabel(
+              _l10n,
+              data,
+              fallback: _l10n.virtualModelGenerateAction,
+            )
+          : _l10n.add,
       cornerAction: hasBodyRef || baseModelUrl != null
           ? AccentPillButton(
               key: const ValueKey('editPhotosAction'),
@@ -265,6 +306,16 @@ class _MyOutfitProfilePageState extends ConsumerState<MyOutfitProfilePage>
             )
           : null,
     );
+  }
+
+  String? _generateMessage(ProfileData data) {
+    if (!data.hasBodyReference) {
+      return _l10n.virtualModelGenerateRequiresBodyRefHint;
+    }
+    final freeAt = data.baseModelFreeAvailableAt;
+    final now = DateTime.now();
+    if (freeAt == null || data.isFreeGenerationAvailable(now)) return null;
+    return baseModelNextFreeHint(_l10n, freeAt, now);
   }
 
   static const double _stepperLabelGap = 8;

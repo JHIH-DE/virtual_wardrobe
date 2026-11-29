@@ -97,6 +97,10 @@ class CreateOutfitPage extends ConsumerStatefulWidget {
   /// the user changes it.
   final int? initialBackgroundId;
 
+  /// Home's getting-started checklist: once the new outfit is saved, pop
+  /// `true` straight back to it instead of staying here to create another.
+  final bool returnAfterSave;
+
   const CreateOutfitPage({
     super.key,
     this.initialGarments = const [],
@@ -104,6 +108,7 @@ class CreateOutfitPage extends ConsumerStatefulWidget {
     this.initialMatchALookImagePath,
     this.targetGroupId,
     this.initialBackgroundId,
+    this.returnAfterSave = false,
   });
 
   @override
@@ -567,6 +572,10 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     if (!mounted) return;
     resetTryOnState();
     if (saved == true) {
+      if (widget.returnAfterSave) {
+        Navigator.pop(context, true);
+        return;
+      }
       showFeedbackOverlay(context, message: _l10n.outfitSaved);
     }
   }

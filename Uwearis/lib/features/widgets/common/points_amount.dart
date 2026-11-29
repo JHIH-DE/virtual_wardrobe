@@ -61,7 +61,9 @@ class PointsAmount extends StatelessWidget {
     double iconScale = 1,
   }) {
     final l10n = AppLocalizations.of(context);
-    final digits = _digitSize(context, fontSize);
+    // Unscaled: a laid-out WidgetSpan is scaled by the text scaler itself
+    // (unlike placeholderDimensions, which a TextPainter takes as given).
+    final digits = fontSize * _digitHeight;
     final size = digits * iconScale;
     return TextSpan(
       children: [

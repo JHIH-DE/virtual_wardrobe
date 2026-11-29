@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:uwearis/features/widgets/common/explore_nav_bar.dart';
 import 'package:uwearis/features/widgets/common/nav_bar_tab.dart';
 import 'package:uwearis/features/widgets/common/wardrobe_nav_bar.dart';
@@ -115,6 +116,22 @@ void _expectCreditsOnLabelLine(WidgetTester tester) {
   expect(rect.center.dx, moreOrLessEquals(bar.center.dx, epsilon: 2.5));
   expect(rect.top, greaterThan(tester.getRect(find.byIcon(Icons.add)).bottom));
   _expectInsideStadium(tester, bar, credits);
+
+  // A coin scaled twice by the text size widens the line past its slot, and
+  // the paragraph then clips the coin's top and bottom.
+  final coin = tester.getRect(
+    find.descendant(of: credits, matching: find.byType(SvgPicture)),
+  );
+  final scale = MediaQuery.textScalerOf(tester.element(credits)).scale(1);
+  expect(
+    coin.height,
+    moreOrLessEquals(
+      NavBarTab.labelStyle.fontSize! * 0.73 * 1.5 * scale,
+      epsilon: 0.5,
+    ),
+  );
+  expect(rect.inflate(0.5).contains(coin.topLeft), isTrue);
+  expect(rect.inflate(0.5).contains(coin.bottomRight), isTrue);
 
   final label = find.descendant(
     of: find.byType(NavBarTab).first,

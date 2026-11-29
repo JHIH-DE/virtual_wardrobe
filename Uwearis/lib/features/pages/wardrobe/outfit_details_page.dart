@@ -26,6 +26,7 @@ import '../../../data/garment.dart';
 import '../../../data/outfit.dart';
 import '../../../data/outfit_group.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../settings/my_outfit_profile_page.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/accent_pill_button.dart';
@@ -396,6 +397,11 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   Future<void> _openCreateAnotherVersion() async {
     if (_isAddingVersion || _atVersionLimit) return;
     setState(() => _isAddingVersion = true);
+    if (!await ensureVirtualModelReady(context, ref)) {
+      if (mounted) setState(() => _isAddingVersion = false);
+      return;
+    }
+    if (!mounted) return;
     final outfit = await Navigator.push<Outfit>(
       context,
       MaterialPageRoute(
@@ -640,6 +646,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   }
 
   Future<void> _confirmAndRegenerate() async {
+    if (!await ensureVirtualModelReady(context, ref) || !mounted) return;
     final target = _current;
     final retryingUnknown = _regenerateKeyOutfitId == target.id;
 

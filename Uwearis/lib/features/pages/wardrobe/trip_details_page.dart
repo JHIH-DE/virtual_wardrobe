@@ -520,7 +520,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
                   if (showsStatus)
                     const AppDivider(spacing: AppDimens.sectionSpacing),
                   ActionButton(
-                    label: _l10n.findMoreOutfits,
+                    label: _l10n.addAiOutfits,
                     onPressed: locked
                         ? null
                         : () => _generateOutfits(TripOutfitGenerateMode.more),

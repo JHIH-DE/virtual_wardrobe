@@ -129,11 +129,17 @@ abstract class AppLocalizations {
   /// **'Profile Photo'**
   String get profilePhotoTitle;
 
-  /// No description provided for @myVirtualModelTitle.
+  /// No description provided for @addVirtualModelTitle.
   ///
   /// In en, this message translates to:
-  /// **'My Virtual Model'**
-  String get myVirtualModelTitle;
+  /// **'Add Virtual Model'**
+  String get addVirtualModelTitle;
+
+  /// No description provided for @editVirtualModelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Virtual Model'**
+  String get editVirtualModelTitle;
 
   /// No description provided for @myVirtualModelDescription.
   ///
@@ -200,12 +206,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Body Measurements'**
   String get bodyMeasurementsLabel;
-
-  /// No description provided for @addPhotoAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Add photo'**
-  String get addPhotoAction;
 
   /// No description provided for @profileSaveFailed.
   ///
@@ -351,11 +351,103 @@ abstract class AppLocalizations {
   /// **'Generate'**
   String get virtualModelGenerateAction;
 
-  /// No description provided for @virtualModelAddPhotosAction.
+  /// No description provided for @add.
   ///
   /// In en, this message translates to:
   /// **'Add'**
-  String get virtualModelAddPhotosAction;
+  String get add;
+
+  /// No description provided for @virtualModelGenerateFreeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate for Free'**
+  String get virtualModelGenerateFreeAction;
+
+  /// No description provided for @virtualModelGeneratePointsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate for {count} Points'**
+  String virtualModelGeneratePointsAction(int count);
+
+  /// No description provided for @virtualModelNextFreeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Free generation in {days, plural, =1{1 day} other{{days} days}} ({date})'**
+  String virtualModelNextFreeHint(int days, String date);
+
+  /// No description provided for @virtualModelPointsUntilFreeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating before then uses points.'**
+  String get virtualModelPointsUntilFreeHint;
+
+  /// No description provided for @virtualModelGenerateFreeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This one is free. After that, the next free generation opens 7 days later.'**
+  String get virtualModelGenerateFreeConfirmBody;
+
+  /// No description provided for @virtualModelGeneratePointsConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {count} points?'**
+  String virtualModelGeneratePointsConfirmTitle(int count);
+
+  /// No description provided for @virtualModelGeneratePointsConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your next free generation is {date}. Generate now for {count} points? You have {balance}.'**
+  String virtualModelGeneratePointsConfirmBody(
+    String date,
+    int count,
+    int balance,
+  );
+
+  /// No description provided for @virtualModelGenerateNotEnoughPointsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough points'**
+  String get virtualModelGenerateNotEnoughPointsTitle;
+
+  /// No description provided for @virtualModelGenerateNotEnoughPointsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating now takes {count} points and you have {balance}. Your next free generation is {date}.'**
+  String virtualModelGenerateNotEnoughPointsBody(
+    int count,
+    int balance,
+    String date,
+  );
+
+  /// No description provided for @virtualModelFreeCooldownError.
+  ///
+  /// In en, this message translates to:
+  /// **'Your free generation isn\'t available yet. Try again when it opens, or use points.'**
+  String get virtualModelFreeCooldownError;
+
+  /// No description provided for @virtualModelRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your virtual model first'**
+  String get virtualModelRequiredTitle;
+
+  /// No description provided for @virtualModelRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual try-on dresses your virtual model. Set it up in My Outfit Profile, then come back to create outfits.'**
+  String get virtualModelRequiredBody;
+
+  /// No description provided for @virtualModelRequiredAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Up'**
+  String get virtualModelRequiredAction;
+
+  /// No description provided for @virtualModelRequiredForTryOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your virtual model in My Outfit Profile before using virtual try-on.'**
+  String get virtualModelRequiredForTryOn;
 
   /// No description provided for @virtualModelGenerateNewAction.
   ///
@@ -1593,11 +1685,11 @@ abstract class AppLocalizations {
   /// **'Confirm'**
   String get confirm;
 
-  /// No description provided for @addLocation.
+  /// No description provided for @addDestination.
   ///
   /// In en, this message translates to:
   /// **'Add Destination'**
-  String get addLocation;
+  String get addDestination;
 
   /// No description provided for @camera.
   ///
@@ -3084,14 +3176,32 @@ abstract class AppLocalizations {
   /// No description provided for @gettingStartedAboutYouLabel.
   ///
   /// In en, this message translates to:
-  /// **'About You'**
+  /// **'Tell Us About You'**
   String get gettingStartedAboutYouLabel;
 
-  /// No description provided for @continueLabel.
+  /// No description provided for @gettingStartedAddGarmentsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Continue'**
-  String get continueLabel;
+  /// **'Add Garments'**
+  String get gettingStartedAddGarmentsLabel;
+
+  /// No description provided for @gettingStartedGarmentsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}/{total} added'**
+  String gettingStartedGarmentsProgress(int count, int total);
+
+  /// No description provided for @gettingStartedUpNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Up next: {step}'**
+  String gettingStartedUpNext(String step);
+
+  /// No description provided for @doneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get doneLabel;
 
   /// No description provided for @googleLoginNotConfiguredIOS.
   ///
@@ -3543,11 +3653,11 @@ abstract class AppLocalizations {
   /// **'About {min}–{max} outfits suit a {days}-day trip'**
   String tripOutfitsSuggestedRange(int min, int max, int days);
 
-  /// No description provided for @findMoreOutfits.
+  /// No description provided for @addAiOutfits.
   ///
   /// In en, this message translates to:
   /// **'Add AI Outfits'**
-  String get findMoreOutfits;
+  String get addAiOutfits;
 
   /// No description provided for @refreshSuggestionsTitle.
   ///
@@ -3993,11 +4103,65 @@ abstract class AppLocalizations {
   /// **'You got today\'s {count} points'**
   String pointsDailyGranted(int count);
 
-  /// No description provided for @flatLayInsufficientPoints.
+  /// No description provided for @flatLayOfferTitle.
   ///
   /// In en, this message translates to:
-  /// **'Not enough points to make a flat-lay photo, so the original photo is used.'**
-  String get flatLayInsufficientPoints;
+  /// **'Create a Flat-Lay Photo?'**
+  String get flatLayOfferTitle;
+
+  /// No description provided for @flatLayOfferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This looks like the item being worn. A flat-lay shows just this item on its own, so it looks cleaner in your closet and works better for try-on. It uses {cost} points (you have {balance}).'**
+  String flatLayOfferBody(int cost, int balance);
+
+  /// No description provided for @flatLayOfferBodyNoBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'This looks like the item being worn. A flat-lay shows just this item on its own, so it looks cleaner in your closet and works better for try-on. It uses points.'**
+  String get flatLayOfferBodyNoBalance;
+
+  /// No description provided for @flatLayNotEnoughPointsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A flat-lay would show just this item, but it needs {cost} points and you have {balance}. The original photo will be used.'**
+  String flatLayNotEnoughPointsBody(int cost, int balance);
+
+  /// No description provided for @flatLayCreateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Create for {cost} Points'**
+  String flatLayCreateAction(int cost);
+
+  /// No description provided for @flatLayCreateActionNoCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Flat-Lay'**
+  String get flatLayCreateActionNoCost;
+
+  /// No description provided for @flatLayUseOriginalAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Original Photo'**
+  String get flatLayUseOriginalAction;
+
+  /// No description provided for @creatingFlatLayEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating Flat-Lay…'**
+  String get creatingFlatLayEllipsis;
+
+  /// No description provided for @flatLayFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create the flat-lay. Your points were refunded, so the original photo will be used.'**
+  String get flatLayFailed;
+
+  /// No description provided for @flatLayNotCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create the flat-lay right now, so the original photo will be used.'**
+  String get flatLayNotCreated;
 
   /// No description provided for @tripAiInsufficientPoints.
   ///

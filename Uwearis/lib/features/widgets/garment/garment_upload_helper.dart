@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/points_provider.dart';
+import '../../../core/services/api_exception.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
 import '../../../core/services/garment_service.dart';
@@ -9,11 +12,12 @@ import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/garment.dart';
 import '../../../data/image_edit_result.dart';
+import '../../../data/points.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../pages/wardrobe/garment_details_page.dart';
 import '../common/overlays/ai_consent_dialog.dart';
+import '../common/overlays/app_dialog.dart';
 import '../common/overlays/confirm_dialog.dart';
-import '../common/overlays/app_snack_bar.dart';
 import '../common/overlays/error_dialog.dart';
 import '../common/overlays/feedback_overlay.dart';
 import '../common/overlays/loading_overlay.dart';
@@ -134,12 +138,16 @@ class GarmentUploadHelper {
           cancelled.future,
         ]);
         if (result == null || !settle()) return null;
-        if (result.flatLayStatus == FlatLayStatus.insufficientPoints &&
-            context.mounted) {
-          showAppSnackBar(context, l10n.flatLayInsufficientPoints);
+        var resultPath = result.processedImagePath ?? imagePath;
+        final flatLayToken = result.flatLayToken;
+        if (flatLayToken != null) {
+          if (!context.mounted) return null;
+          final choice = await _offerFlatLay(context, flatLayToken);
+          if (choice == null) return null;
+          resultPath = choice.flatLayPath ?? resultPath;
         }
         return ImageEditResult(
-          imagePath: result.processedImagePath ?? imagePath,
+          imagePath: resultPath,
           analysisData: result.metadata,
         );
       } on AuthExpiredException {
@@ -175,5 +183,109 @@ class GarmentUploadHelper {
         if (retry != true || !context.mounted) return null;
       }
     }
+  }
+
+  /// A worn photo the backend kept under [token]: asks whether to spend points
+  /// on a flat-lay. Returns the flat-lay's local path, or a null path to use
+  /// the original cut-out; null when the flow should stop (session ended or
+  /// expired, already handled). Declining, or any failure, drops the kept photo.
+  static Future<({String? flatLayPath})?> _offerFlatLay(
+    BuildContext context,
+    String token,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    PointsSummary? points;
+    try {
+      points = await ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(pointsProvider.future);
+    } catch (e) {
+      debugLog('GarmentUploadHelper._offerFlatLay points: $e');
+    }
+    if (!context.mounted) return null;
+    final cost = points?.costOf(PointsAction.flatLay);
+    final balance = points?.balance;
+
+    if (cost != null && balance != null && balance < cost) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => AppDialog(
+          title: l10n.flatLayOfferTitle,
+          body: l10n.flatLayNotEnoughPointsBody(cost, balance),
+        ),
+      );
+      discardFlatLayQuietly(token);
+      return (flatLayPath: null);
+    }
+    if (!context.mounted) return null;
+
+    final create = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AppDialog(
+        title: l10n.flatLayOfferTitle,
+        body: cost != null && balance != null
+            ? l10n.flatLayOfferBody(cost, balance)
+            : l10n.flatLayOfferBodyNoBalance,
+        primaryLabel: cost != null
+            ? l10n.flatLayCreateAction(cost)
+            : l10n.flatLayCreateActionNoCost,
+        onPrimary: () => Navigator.pop(ctx, true),
+        secondaryLabel: l10n.flatLayUseOriginalAction,
+        onSecondary: () => Navigator.pop(ctx, false),
+      ),
+    );
+    if (create != true) {
+      discardFlatLayQuietly(token);
+      return (flatLayPath: null);
+    }
+    if (!context.mounted) return null;
+
+    final loading = ModalLoadingOverlay.show(
+      context,
+      label: l10n.creatingFlatLayEllipsis,
+    );
+    try {
+      final path = await GarmentService().generateFlatLay(token);
+      loading.close();
+      return (flatLayPath: path);
+    } on AuthExpiredException {
+      loading.close();
+      if (context.mounted) await AuthExpiredHandler.handle(context);
+      return null;
+    } on SessionChangedException {
+      loading.close();
+      return null;
+    } catch (e) {
+      loading.close();
+      debugLog('GarmentUploadHelper._offerFlatLay: $e');
+      if (context.mounted) {
+        await showErrorDialog(
+          context,
+          message: _flatLayFailureMessage(l10n, e),
+        );
+      }
+      discardFlatLayQuietly(token);
+      return (flatLayPath: null);
+    }
+  }
+
+  static String _flatLayFailureMessage(AppLocalizations l10n, Object e) {
+    if (isInsufficientPoints(e)) {
+      return apiErrorMessage(l10n, e, fallback: l10n.flatLayNotCreated);
+    }
+    if (e is ApiException && e.errorCode == 'FLAT_LAY_FAILED') {
+      return l10n.flatLayFailed;
+    }
+    return l10n.flatLayNotCreated;
+  }
+
+  /// Drops a photo the backend kept for a flat-lay the user won't make.
+  static void discardFlatLayQuietly(String token) {
+    unawaited(
+      GarmentService().discardFlatLay(token).catchError((Object e) {
+        debugLog('GarmentUploadHelper.discardFlatLay: $e');
+      }),
+    );
   }
 }

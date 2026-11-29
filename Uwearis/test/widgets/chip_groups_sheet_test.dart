@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/features/widgets/common/buttons/filter_button.dart';
 import 'package:uwearis/features/widgets/common/fields/selectable_chip.dart';
 
+import '../helpers/text_scale_harness.dart';
 import '../helpers/widget_harness.dart';
 
 void main() {
@@ -127,6 +128,28 @@ void main() {
         rowAlignmentOf(tester, 'Red'),
         isNot(MainAxisAlignment.spaceBetween),
       );
+    });
+
+    testWidgets('the widest chip that still fits fills a row before the next '
+        'row starts', (tester) async {
+      await loadAppFont();
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await openColorSheet(tester, const [
+        'Hoodies & Sweatshirts',
+        'T-shirts & Vests',
+        'Polo shirts',
+        'Shirts',
+      ]);
+
+      double rowOf(String label) => tester.getTopLeft(chipWithText(label)).dy;
+      expect(rowOf('Hoodies & Sweatshirts'), rowOf('All'));
+      expect(rowOf('Polo shirts'), rowOf('All'));
+      expect(rowOf('T-shirts & Vests'), greaterThan(rowOf('All')));
+      expect(rowOf('Shirts'), rowOf('T-shirts & Vests'));
     });
 
     testWidgets('tapping the "All" pill runs the same toggleWithAll logic', (

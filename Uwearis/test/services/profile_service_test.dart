@@ -315,19 +315,28 @@ void main() {
       final client = MockClient((request) async {
         captured = request;
         return _jsonResponse(
-          _envelope({'object_url': 'https://cdn.example.com/base-model.jpg'}),
+          _envelope({
+            'object_url': 'https://cdn.example.com/base-model.jpg',
+            'free_available_at': '2026-12-05T15:30:00+08:00',
+          }),
         );
       });
 
-      final uploaded = await http.runWithClient(
-        () => ProfileService().generateBaseModel(),
+      final generated = await http.runWithClient(
+        () => ProfileService().generateBaseModel(
+          mode: BaseModelGenerationMode.free,
+        ),
         () => client,
       );
 
       expect(captured.method, 'POST');
       expect(captured.url.toString(), '$_base/base-model/generate');
-      expect(captured.body, isEmpty);
-      expect(uploaded.url, 'https://cdn.example.com/base-model.jpg');
+      expect(jsonDecode(captured.body), {'mode': 'free'});
+      expect(generated.image.url, 'https://cdn.example.com/base-model.jpg');
+      expect(
+        generated.freeAvailableAt,
+        DateTime.utc(2026, 12, 5, 7, 30).toLocal(),
+      );
     });
 
     test('throws when the response is missing object_url', () async {
@@ -337,7 +346,9 @@ void main() {
 
       await expectLater(
         http.runWithClient(
-          () => ProfileService().generateBaseModel(),
+          () => ProfileService().generateBaseModel(
+            mode: BaseModelGenerationMode.points,
+          ),
           () => client,
         ),
         throwsA(isA<Exception>()),
@@ -356,7 +367,9 @@ void main() {
 
       await expectLater(
         http.runWithClient(
-          () => ProfileService().generateBaseModel(),
+          () => ProfileService().generateBaseModel(
+            mode: BaseModelGenerationMode.points,
+          ),
           () => client,
         ),
         throwsA(isA<Exception>()),
@@ -378,6 +391,7 @@ void main() {
             'body_reference_object_url': 'https://cdn.example.com/body.jpg',
             'face_reference_object_url': 'https://cdn.example.com/face.jpg',
             'base_model_object_url': 'https://cdn.example.com/base-model.jpg',
+            'base_model_free_available_at': '2026-12-05T15:30:00+08:00',
           }),
         );
       });
@@ -393,6 +407,10 @@ void main() {
       expect(data.bodyRefUrl, 'https://cdn.example.com/body.jpg');
       expect(data.faceRefUrl, 'https://cdn.example.com/face.jpg');
       expect(data.baseModelUrl, 'https://cdn.example.com/base-model.jpg');
+      expect(
+        data.baseModelFreeAvailableAt,
+        DateTime.utc(2026, 12, 5, 7, 30).toLocal(),
+      );
     });
 
     test('tolerates missing reference/base-model urls (all null)', () async {
@@ -408,6 +426,7 @@ void main() {
       expect(data.bodyRefUrl, isNull);
       expect(data.faceRefUrl, isNull);
       expect(data.baseModelUrl, isNull);
+      expect(data.baseModelFreeAvailableAt, isNull);
     });
   });
 

@@ -24,7 +24,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profilePhotoTitle => '個人頭像';
 
   @override
-  String get myVirtualModelTitle => '我的虚拟模特';
+  String get addVirtualModelTitle => '添加虚拟模特';
+
+  @override
+  String get editVirtualModelTitle => '编辑虚拟模特';
 
   @override
   String get myVirtualModelDescription => '新增脸部照片与全身照，建立您的虚拟模特。';
@@ -58,9 +61,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bodyMeasurementsLabel => '身形數據';
-
-  @override
-  String get addPhotoAction => '新增照片';
 
   @override
   String get profileSaveFailed => '无法保存个人资料，请再试一次。';
@@ -137,7 +137,69 @@ class AppLocalizationsZh extends AppLocalizations {
   String get virtualModelGenerateAction => '生成';
 
   @override
-  String get virtualModelAddPhotosAction => '添加';
+  String get add => '添加';
+
+  @override
+  String get virtualModelGenerateFreeAction => '免费生成';
+
+  @override
+  String virtualModelGeneratePointsAction(int count) {
+    return '使用 $count 点生成';
+  }
+
+  @override
+  String virtualModelNextFreeHint(int days, String date) {
+    return '$days 天后可免费生成（$date）';
+  }
+
+  @override
+  String get virtualModelPointsUntilFreeHint => '在那之前生成需使用点数。';
+
+  @override
+  String get virtualModelGenerateFreeConfirmBody => '这次免费。之后要等 7 天才能再免费生成。';
+
+  @override
+  String virtualModelGeneratePointsConfirmTitle(int count) {
+    return '要使用 $count 点吗？';
+  }
+
+  @override
+  String virtualModelGeneratePointsConfirmBody(
+    String date,
+    int count,
+    int balance,
+  ) {
+    return '下次免费生成是 $date。要现在使用 $count 点生成吗？你目前有 $balance 点。';
+  }
+
+  @override
+  String get virtualModelGenerateNotEnoughPointsTitle => '点数不足';
+
+  @override
+  String virtualModelGenerateNotEnoughPointsBody(
+    int count,
+    int balance,
+    String date,
+  ) {
+    return '现在生成需要 $count 点，你目前有 $balance 点。下次免费生成是 $date。';
+  }
+
+  @override
+  String get virtualModelFreeCooldownError => '免费生成还没开放，请等开放后再试，或改用点数生成。';
+
+  @override
+  String get virtualModelRequiredTitle => '请先建立虚拟模特儿';
+
+  @override
+  String get virtualModelRequiredBody =>
+      '虚拟试穿会把衣服穿在你的虚拟模特儿身上。请先到 My Outfit Profile 建立，再回来建立穿搭。';
+
+  @override
+  String get virtualModelRequiredAction => '前往设置';
+
+  @override
+  String get virtualModelRequiredForTryOn =>
+      '请先到 My Outfit Profile 建立虚拟模特儿，才能使用虚拟试穿。';
 
   @override
   String get virtualModelGenerateNewAction => '生成新的合成照';
@@ -781,7 +843,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get confirm => '確認';
 
   @override
-  String get addLocation => '新增目的地';
+  String get addDestination => '新增目的地';
 
   @override
   String get camera => '拍照';
@@ -1532,10 +1594,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gettingStartedNextButton => '下一步';
 
   @override
-  String get gettingStartedAboutYouLabel => '個人資料';
+  String get gettingStartedAboutYouLabel => '填写个人资料';
 
   @override
-  String get continueLabel => '繼續';
+  String get gettingStartedAddGarmentsLabel => '新增衣物';
+
+  @override
+  String gettingStartedGarmentsProgress(int count, int total) {
+    return '已新增 $count/$total';
+  }
+
+  @override
+  String gettingStartedUpNext(String step) {
+    return '接下来：$step';
+  }
+
+  @override
+  String get doneLabel => '完成';
 
   @override
   String get googleLoginNotConfiguredIOS => 'iOS 尚未設定 Google 登入。';
@@ -1778,7 +1853,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get findMoreOutfits => 'AI 新增穿搭';
+  String get addAiOutfits => 'AI 新增穿搭';
 
   @override
   String get refreshSuggestionsTitle => '要更新 AI 推荐吗？';
@@ -2038,7 +2113,41 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get flatLayInsufficientPoints => '点数不足，没有转成平铺图，先使用原图。';
+  String get flatLayOfferTitle => '要生成平铺图吗？';
+
+  @override
+  String flatLayOfferBody(int cost, int balance) {
+    return '这张照片看起来是穿在身上拍的。平铺图只呈现这件单品，放在衣橱里更清楚，试穿效果也更好。需要 $cost 点（你目前有 $balance 点）。';
+  }
+
+  @override
+  String get flatLayOfferBodyNoBalance =>
+      '这张照片看起来是穿在身上拍的。平铺图只呈现这件单品，放在衣橱里更清楚，试穿效果也更好。需要使用点数。';
+
+  @override
+  String flatLayNotEnoughPointsBody(int cost, int balance) {
+    return '生成平铺图需要 $cost 点，你目前有 $balance 点，这次先使用原图。';
+  }
+
+  @override
+  String flatLayCreateAction(int cost) {
+    return '使用 $cost 点生成';
+  }
+
+  @override
+  String get flatLayCreateActionNoCost => '生成平铺图';
+
+  @override
+  String get flatLayUseOriginalAction => '使用原图';
+
+  @override
+  String get creatingFlatLayEllipsis => '生成平铺图中…';
+
+  @override
+  String get flatLayFailed => '平铺图生成失败，点数已退回，先使用原图。';
+
+  @override
+  String get flatLayNotCreated => '目前无法生成平铺图，先使用原图。';
 
   @override
   String get tripAiInsufficientPoints => '已加入你的穿搭，但点数不足，没有进行 AI 搭配。';
@@ -2199,7 +2308,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get profilePhotoTitle => '個人頭像';
 
   @override
-  String get myVirtualModelTitle => '我的虛擬模特兒';
+  String get addVirtualModelTitle => '新增虛擬模特兒';
+
+  @override
+  String get editVirtualModelTitle => '編輯虛擬模特兒';
 
   @override
   String get myVirtualModelDescription => '新增臉部照片與全身照，建立您的虛擬模特兒。';
@@ -2233,9 +2345,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get bodyMeasurementsLabel => '身形數據';
-
-  @override
-  String get addPhotoAction => '新增照片';
 
   @override
   String get profileSaveFailed => '無法儲存個人資料，請再試一次。';
@@ -2312,7 +2421,69 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get virtualModelGenerateAction => '生成';
 
   @override
-  String get virtualModelAddPhotosAction => '新增';
+  String get add => '新增';
+
+  @override
+  String get virtualModelGenerateFreeAction => '免費生成';
+
+  @override
+  String virtualModelGeneratePointsAction(int count) {
+    return '使用 $count 點生成';
+  }
+
+  @override
+  String virtualModelNextFreeHint(int days, String date) {
+    return '$days 天後可免費生成（$date）';
+  }
+
+  @override
+  String get virtualModelPointsUntilFreeHint => '在那之前生成需使用點數。';
+
+  @override
+  String get virtualModelGenerateFreeConfirmBody => '這次免費。之後要等 7 天才能再免費生成。';
+
+  @override
+  String virtualModelGeneratePointsConfirmTitle(int count) {
+    return '要使用 $count 點嗎？';
+  }
+
+  @override
+  String virtualModelGeneratePointsConfirmBody(
+    String date,
+    int count,
+    int balance,
+  ) {
+    return '下次免費生成是 $date。要現在使用 $count 點生成嗎？你目前有 $balance 點。';
+  }
+
+  @override
+  String get virtualModelGenerateNotEnoughPointsTitle => '點數不足';
+
+  @override
+  String virtualModelGenerateNotEnoughPointsBody(
+    int count,
+    int balance,
+    String date,
+  ) {
+    return '現在生成需要 $count 點，你目前有 $balance 點。下次免費生成是 $date。';
+  }
+
+  @override
+  String get virtualModelFreeCooldownError => '免費生成還沒開放，請等開放後再試，或改用點數生成。';
+
+  @override
+  String get virtualModelRequiredTitle => '請先建立虛擬模特兒';
+
+  @override
+  String get virtualModelRequiredBody =>
+      '虛擬試穿會把衣服穿在你的虛擬模特兒身上。請先到 My Outfit Profile 建立，再回來建立穿搭。';
+
+  @override
+  String get virtualModelRequiredAction => '前往設定';
+
+  @override
+  String get virtualModelRequiredForTryOn =>
+      '請先到 My Outfit Profile 建立虛擬模特兒，才能使用虛擬試穿。';
 
   @override
   String get virtualModelGenerateNewAction => '生成新的合成照';
@@ -2956,7 +3127,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get confirm => '確認';
 
   @override
-  String get addLocation => '新增目的地';
+  String get addDestination => '新增目的地';
 
   @override
   String get camera => '拍照';
@@ -3707,10 +3878,23 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get gettingStartedNextButton => '下一步';
 
   @override
-  String get gettingStartedAboutYouLabel => '個人資料';
+  String get gettingStartedAboutYouLabel => '填寫個人資料';
 
   @override
-  String get continueLabel => '繼續';
+  String get gettingStartedAddGarmentsLabel => '新增衣物';
+
+  @override
+  String gettingStartedGarmentsProgress(int count, int total) {
+    return '已新增 $count/$total';
+  }
+
+  @override
+  String gettingStartedUpNext(String step) {
+    return '接下來：$step';
+  }
+
+  @override
+  String get doneLabel => '完成';
 
   @override
   String get googleLoginNotConfiguredIOS => 'iOS 尚未設定 Google 登入。';
@@ -3953,7 +4137,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get findMoreOutfits => 'AI 新增穿搭';
+  String get addAiOutfits => 'AI 新增穿搭';
 
   @override
   String get refreshSuggestionsTitle => '要更新 AI 推薦嗎？';
@@ -4213,7 +4397,41 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get flatLayInsufficientPoints => '點數不足，沒有轉成平放圖，先使用原圖。';
+  String get flatLayOfferTitle => '要產生平放圖嗎？';
+
+  @override
+  String flatLayOfferBody(int cost, int balance) {
+    return '這張照片看起來是穿在身上拍的。平放圖只呈現這件單品，放在衣櫥裡更清楚，試穿效果也更好。需要 $cost 點（你目前有 $balance 點）。';
+  }
+
+  @override
+  String get flatLayOfferBodyNoBalance =>
+      '這張照片看起來是穿在身上拍的。平放圖只呈現這件單品，放在衣櫥裡更清楚，試穿效果也更好。需要使用點數。';
+
+  @override
+  String flatLayNotEnoughPointsBody(int cost, int balance) {
+    return '產生平放圖需要 $cost 點，你目前有 $balance 點，這次先使用原圖。';
+  }
+
+  @override
+  String flatLayCreateAction(int cost) {
+    return '使用 $cost 點產生';
+  }
+
+  @override
+  String get flatLayCreateActionNoCost => '產生平放圖';
+
+  @override
+  String get flatLayUseOriginalAction => '使用原圖';
+
+  @override
+  String get creatingFlatLayEllipsis => '產生平放圖中…';
+
+  @override
+  String get flatLayFailed => '平放圖產生失敗，點數已退回，先使用原圖。';
+
+  @override
+  String get flatLayNotCreated => '目前無法產生平放圖，先使用原圖。';
 
   @override
   String get tripAiInsufficientPoints => '已加入你的穿搭，但點數不足，沒有進行 AI 搭配。';

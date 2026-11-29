@@ -10,6 +10,7 @@ import '../../../data/garment.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/app_divider.dart';
+import '../common/buttons/action_button.dart';
 import '../common/cards/category_tag.dart';
 import '../common/overlays/error_dialog.dart';
 import '../common/overlays/inline_error_text.dart';
@@ -128,31 +129,9 @@ class _GarmentDetailDialogState extends State<GarmentDetailDialog> {
                   message: l10n.garmentRemovedFromClosetNotice,
                   padding: const EdgeInsets.only(bottom: 12),
                 ),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _restoring ? null : _restore,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      disabledBackgroundColor: AppColors.borderSubtle,
-                      minimumSize: const Size(
-                        double.infinity,
-                        AppDimens.minTouchTarget,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      l10n.addBackToCloset,
-                      style: AppTextStyle.medium16.copyWith(
-                        color: _restoring
-                            ? AppColors.hintText
-                            : AppColors.textOnPrimary,
-                      ),
-                    ),
-                  ),
+                ActionButton(
+                  label: l10n.addBackToCloset,
+                  onPressed: _restoring ? null : _restore,
                 ),
               ],
             ],

@@ -469,7 +469,7 @@ class _TripSuitcasePageState extends ConsumerState<TripSuitcasePage> {
 
   Widget _buildBottomBar() {
     return BottomActionButton(
-      label: _hasOutfits ? _l10n.findMoreOutfits : _l10n.planTripOutfits,
+      label: _hasOutfits ? _l10n.addAiOutfits : _l10n.planTripOutfits,
       onPressed: _showsBottomActionButton ? _generatePlan : null,
       isLoading: _generatingPlan,
     );

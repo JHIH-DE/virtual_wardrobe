@@ -8,7 +8,11 @@ import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uwearis/core/providers/points_provider.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
+import 'package:uwearis/core/services/api_exception.dart';
+import 'package:uwearis/core/utils/api_error_text.dart';
+import 'package:uwearis/data/points.dart';
 import 'package:uwearis/core/utils/base_model_generation_mixin.dart';
 import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/user_profile.dart';
@@ -52,7 +56,7 @@ class _FailingProfileNotifier extends ProfileNotifier {
 }
 
 final _generatePill = find.ancestor(
-  of: find.text(_l10n.virtualModelGenerateAction),
+  of: find.text(_l10n.virtualModelGenerateFreeAction),
   matching: find.byType(AccentPillButton),
 );
 
@@ -65,18 +69,39 @@ void _useTallSurface(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+class _FakePointsNotifier extends PointsNotifier {
+  _FakePointsNotifier(this.summary);
+
+  final PointsSummary summary;
+
+  @override
+  Future<PointsSummary> build() async => summary;
+}
+
+PointsSummary _points({required int balance}) => PointsSummary(
+  balance: balance,
+  cap: 30000,
+  dailyGrant: 0,
+  claimedToday: false,
+  nextClaimAt: DateTime(2026, 12, 1),
+  costs: const {'base_model': 20},
+);
+
 Future<void> _pumpPage(
   WidgetTester tester, {
   ProfileNotifier? notifier,
   GenerateBaseModel? generate,
+  PointsSummary? points,
 }) {
   return pumpApp(
     tester,
     const MyOutfitProfilePage(),
     overrides: [
       profileProvider.overrideWith(() => notifier ?? _FakeProfileNotifier()),
+      if (points != null)
+        pointsProvider.overrideWith(() => _FakePointsNotifier(points)),
       generateBaseModelProvider.overrideWithValue(
-        generate ?? () async => fail('generate must not be called'),
+        generate ?? (_) async => fail('generate must not be called'),
       ),
     ],
     retry: (_, _) => null,
@@ -129,7 +154,7 @@ void main() {
             find.text(_l10n.virtualModelGenerateRequiresBodyRefHint),
           );
           final add = find.ancestor(
-            of: find.text(_l10n.virtualModelAddPhotosAction),
+            of: find.text(_l10n.add),
             matching: find.byType(AccentPillButton),
           );
           expect(tester.widget<AccentPillButton>(add).enabled, isTrue);
@@ -145,6 +170,13 @@ void main() {
           await tester.tap(add);
           await tester.pumpAndSettle();
           expect(find.byType(ReferencePhotosPage), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(ReferencePhotosPage),
+              matching: find.text(_l10n.addVirtualModelTitle),
+            ),
+            findsOneWidget,
+          );
         }, () => _profileClient(patches));
         expect(patches, [
           {'temperature_offset_c': 1},
@@ -164,7 +196,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AppToolBar),
-          matching: find.text(_l10n.edit),
+          matching: find.text(_l10n.editVirtualModelTitle),
         ),
         findsOneWidget,
       );
@@ -216,9 +248,9 @@ void main() {
             tester,
             // '' not a real URL: a real fetch needs a sqflite factory the
             // harness lacks.
-            generate: () async {
+            generate: (_) async {
               calls++;
-              return const UploadedImage(url: '');
+              return const GeneratedBaseModel(image: UploadedImage(url: ''));
             },
           );
           await tester.pumpAndSettle();
@@ -231,7 +263,9 @@ void main() {
           );
           expect(calls, 0);
 
-          await tester.tap(find.text(_l10n.virtualModelGenerateAction).last);
+          await tester.tap(
+            find.text(_l10n.virtualModelGenerateFreeAction).last,
+          );
           await tester.pumpAndSettle();
 
           expect(calls, 1);
@@ -248,12 +282,12 @@ void main() {
 
     testWidgets('a failed generation shows an error dialog', (tester) async {
       _useTallSurface(tester);
-      await _pumpPage(tester, generate: () async => throw Exception('boom'));
+      await _pumpPage(tester, generate: (_) async => throw Exception('boom'));
       await tester.pumpAndSettle();
 
       await tester.tap(_generatePill);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(_l10n.virtualModelGenerateAction).last);
+      await tester.tap(find.text(_l10n.virtualModelGenerateFreeAction).last);
       await tester.pumpAndSettle();
 
       expect(find.text(_l10n.virtualModelGenerateFailed), findsOneWidget);
@@ -265,9 +299,9 @@ void main() {
       var calls = 0;
       await _pumpPage(
         tester,
-        generate: () async {
+        generate: (_) async {
           calls++;
-          return const UploadedImage(url: '');
+          return const GeneratedBaseModel(image: UploadedImage(url: ''));
         },
       );
       await tester.pumpAndSettle();
@@ -279,7 +313,7 @@ void main() {
 
       await tester.tap(_generatePill);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(_l10n.virtualModelGenerateAction).last);
+      await tester.tap(find.text(_l10n.virtualModelGenerateFreeAction).last);
       await tester.pumpAndSettle();
       expect(calls, 1);
       expect(cacheKeyOf(), isNot(before));
@@ -453,6 +487,150 @@ void main() {
     });
   });
 
+  group('free generation cooldown', () {
+    final cooling = _FakeProfileNotifier.complete.copyWith(
+      baseModelFreeAvailableAt: DateTime.now().add(const Duration(days: 3)),
+    );
+    final pointsPill = find.ancestor(
+      of: find.text(_l10n.virtualModelGeneratePointsAction(20)),
+      matching: find.byType(AccentPillButton),
+    );
+
+    testWidgets('during the cooldown the pill offers points and the next '
+        'free date; confirming generates with points', (tester) async {
+      _useTallSurface(tester);
+      final modes = <BaseModelGenerationMode>[];
+      await _pumpPage(
+        tester,
+        notifier: _FakeProfileNotifier(data: cooling),
+        points: _points(balance: 50),
+        generate: (mode) async {
+          modes.add(mode);
+          return const GeneratedBaseModel(image: UploadedImage(url: ''));
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(_generatePill, findsNothing);
+      expect(pointsPill, findsOneWidget);
+      expect(
+        find.text(
+          baseModelNextFreeHint(
+            _l10n,
+            cooling.baseModelFreeAvailableAt!,
+            DateTime.now(),
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(pointsPill);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(_l10n.virtualModelGeneratePointsConfirmTitle(20)),
+        findsOneWidget,
+      );
+      expect(modes, isEmpty);
+
+      await tester.tap(
+        find.text(_l10n.virtualModelGeneratePointsAction(20)).last,
+      );
+      await tester.pumpAndSettle();
+      expect(modes, [BaseModelGenerationMode.points]);
+    });
+
+    testWidgets('without enough points it explains and never generates', (
+      tester,
+    ) async {
+      _useTallSurface(tester);
+      await _pumpPage(
+        tester,
+        notifier: _FakeProfileNotifier(data: cooling),
+        points: _points(balance: 10),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(pointsPill);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(_l10n.virtualModelGenerateNotEnoughPointsTitle),
+        findsOneWidget,
+      );
+      expect(
+        find.text(_l10n.virtualModelGeneratePointsConfirmTitle(20)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a free generation refused as cooling down (used on another '
+        'device) shows why', (tester) async {
+      _useTallSurface(tester);
+      await http.runWithClient(() async {
+        await _pumpPage(
+          tester,
+          generate: (_) async => throw const ApiException(
+            statusCode: 409,
+            errorCode: baseModelFreeCooldownErrorCode,
+            message: 'cooling down',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(_generatePill);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(_l10n.virtualModelGenerateFreeAction).last);
+        await tester.pumpAndSettle();
+
+        expect(find.text(_l10n.virtualModelFreeCooldownError), findsOneWidget);
+      }, () => _profileClient([]));
+    });
+  });
+
+  group('ensureVirtualModelReady', () {
+    Future<List<bool>> pumpGate(WidgetTester tester, ProfileData data) async {
+      final results = <bool>[];
+      await pumpApp(
+        tester,
+        Consumer(
+          builder: (context, ref, _) => TextButton(
+            onPressed: () async =>
+                results.add(await ensureVirtualModelReady(context, ref)),
+            child: const Text('create outfit'),
+          ),
+        ),
+        overrides: [
+          profileProvider.overrideWith(() => _FakeProfileNotifier(data: data)),
+        ],
+      );
+      await tester.tap(find.text('create outfit'));
+      await tester.pumpAndSettle();
+      return results;
+    }
+
+    testWidgets('lets the flow go on once a base model exists', (tester) async {
+      final results = await pumpGate(
+        tester,
+        _FakeProfileNotifier.complete.copyWith(
+          baseModelUrl: 'https://example.com/model.jpg',
+        ),
+      );
+      expect(results, [true]);
+      expect(find.byType(Dialog), findsNothing);
+    });
+
+    testWidgets('without a base model it stops the flow and offers to set '
+        'one up in My Outfit Profile', (tester) async {
+      _useTallSurface(tester);
+      final results = await pumpGate(tester, _FakeProfileNotifier.complete);
+      expect(find.text(_l10n.virtualModelRequiredTitle), findsOneWidget);
+
+      await tester.tap(find.text(_l10n.virtualModelRequiredAction));
+      await tester.pumpAndSettle();
+      expect(results, [false]);
+      expect(find.byType(MyOutfitProfilePage), findsOneWidget);
+    });
+  });
+
   group('layout', () {
     setUpAll(loadAppFont);
 
@@ -536,7 +714,7 @@ void main() {
             expect(card.height, closeTo(card.width * 4 / 3, 1));
           } else {
             final generate = find.ancestor(
-              of: find.text(l10n.virtualModelGenerateAction),
+              of: find.text(l10n.virtualModelGenerateFreeAction),
               matching: find.byType(AccentPillButton),
             );
             expect(tester.getRect(generate).overlaps(edit), isFalse);

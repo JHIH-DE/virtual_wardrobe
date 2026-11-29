@@ -20,6 +20,9 @@ class ProfileData {
   final String? faceRefCacheKey;
   final String? baseModelCacheKey;
 
+  /// When the next free base model generation opens; null = free now.
+  final DateTime? baseModelFreeAvailableAt;
+
   const ProfileData({
     required this.profile,
     this.bodyRefUrl,
@@ -28,6 +31,7 @@ class ProfileData {
     this.bodyRefCacheKey,
     this.faceRefCacheKey,
     this.baseModelCacheKey,
+    this.baseModelFreeAvailableAt,
   });
 
   /// A fresh upload passes its cache key even when it's `null` (a backend
@@ -46,6 +50,8 @@ class ProfileData {
     bool clearBodyRefCacheKey = false,
     bool clearFaceRefCacheKey = false,
     bool clearBaseModelCacheKey = false,
+    DateTime? baseModelFreeAvailableAt,
+    bool clearBaseModelFreeAvailableAt = false,
   }) => ProfileData(
     profile: profile ?? this.profile,
     bodyRefUrl: bodyRefUrl ?? this.bodyRefUrl,
@@ -60,6 +66,9 @@ class ProfileData {
     baseModelCacheKey: clearBaseModelCacheKey
         ? null
         : (baseModelCacheKey ?? this.baseModelCacheKey),
+    baseModelFreeAvailableAt: clearBaseModelFreeAvailableAt
+        ? null
+        : (baseModelFreeAvailableAt ?? this.baseModelFreeAvailableAt),
   );
 
   /// The backend's OpenAPI example value "string" sometimes leaks through as
@@ -69,6 +78,34 @@ class ProfileData {
 
   bool get hasFaceReference => isRealPhotoUrl(faceRefUrl);
   bool get hasBodyReference => isRealPhotoUrl(bodyRefUrl);
+
+  /// Try-on renders onto the base model; the backend refuses without one.
+  bool get hasBaseModel => isRealPhotoUrl(baseModelUrl);
+
+  bool isFreeGenerationAvailable(DateTime now) {
+    final at = baseModelFreeAvailableAt;
+    return at == null || !at.isAfter(now);
+  }
+}
+
+/// How `POST /users/me/base-model/generate` is paid for. `free` during the
+/// cooldown is refused (409), never charged.
+enum BaseModelGenerationMode {
+  free('free'),
+  points('points');
+
+  final String apiValue;
+  const BaseModelGenerationMode(this.apiValue);
+}
+
+/// A base model generation's result.
+class GeneratedBaseModel {
+  final UploadedImage image;
+
+  /// The cooldown after this generation; null = free now.
+  final DateTime? freeAvailableAt;
+
+  const GeneratedBaseModel({required this.image, this.freeAvailableAt});
 }
 
 /// An upload/generate `complete` response's `object_url` plus its
