@@ -125,6 +125,7 @@ void main() {
         expect(payload['purchase_date'], '2025-03-14');
         expect(payload['metadata'], {'note': 'x'});
         expect(payload.containsKey('style'), isFalse);
+        expect(payload.containsKey('analysis_token'), isFalse);
       },
     );
 
@@ -153,6 +154,46 @@ void main() {
       final payload = jsonDecode(captured.body) as Map<String, dynamic>;
       expect(payload['sub_category'], 'Shirts');
       expect(payload['style'], 'Overshirt');
+    });
+
+    test('uploadNewGarment hands the analysis token to complete', () async {
+      final tempFile = await _writeTempJpeg();
+      addTearDown(() => tempFile.delete());
+      Map<String, dynamic>? payload;
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/init-upload')) {
+          return _jsonResponse(
+            _envelope({
+              'upload_url': 'https://example.com/put',
+              'object_name': 'g/103.jpg',
+            }),
+          );
+        }
+        if (request.method == 'PUT') return http.Response('', 200);
+        payload = jsonDecode(request.body) as Map<String, dynamic>;
+        return _jsonResponse(_envelope(_garmentJson(103)));
+      });
+
+      await http.runWithClient(
+        () => GarmentService().uploadNewGarment(
+          tempFile.path,
+          analysisToken: 'an-1',
+          describe: (init) => (
+            Garment(
+              name: 'Tee',
+              category: GarmentCategory.top,
+              subCategory: 'T-Shirts',
+              uploadUrl: init.uploadUrl,
+              objectName: init.objectName,
+            ),
+            <String, dynamic>{},
+          ),
+        ),
+        () => client,
+      );
+
+      expect(payload?['object_name'], 'g/103.jpg');
+      expect(payload?['analysis_token'], 'an-1');
     });
   });
 
@@ -1062,6 +1103,100 @@ void main() {
     );
   });
 
+  group('getOriginalPhoto', () {
+    setUp(() => GarmentService().clearGarmentCache());
+
+    test('returns the signed URL from original-photo', () async {
+      late http.Request captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return _jsonResponse(
+          _envelope({
+            'url': 'https://storage.example.com/o.jpg',
+            'cache_key': 'orig-42-v1',
+            'expires_at': DateTime.now()
+                .toUtc()
+                .add(const Duration(minutes: 15))
+                .toIso8601String(),
+          }),
+        );
+      });
+
+      final photo = await http.runWithClient(
+        () => GarmentService().getOriginalPhoto(42),
+        () => client,
+      );
+      expect(captured.method, 'GET');
+      expect(captured.url.toString(), '$_base/42/original-photo');
+      expect(photo.url, 'https://storage.example.com/o.jpg');
+      expect(photo.cacheKey, 'orig-42-v1');
+    });
+
+    test('reuses a still-valid URL until refresh or expiry', () async {
+      var requests = 0;
+      var expiresAt = DateTime.now().toUtc().add(const Duration(minutes: 15));
+      final client = MockClient((request) async {
+        requests++;
+        return _jsonResponse(
+          _envelope({
+            'url': 'https://storage.example.com/o-$requests.jpg',
+            'expires_at': expiresAt.toIso8601String(),
+          }),
+        );
+      });
+
+      await http.runWithClient(() async {
+        final service = GarmentService();
+        expect((await service.getOriginalPhoto(43)).url, endsWith('o-1.jpg'));
+        expect(service.cachedOriginalPhoto(43)?.url, endsWith('o-1.jpg'));
+        expect((await service.getOriginalPhoto(43)).url, endsWith('o-1.jpg'));
+        expect(requests, 1);
+
+        expect(
+          (await service.getOriginalPhoto(43, refresh: true)).url,
+          endsWith('o-2.jpg'),
+        );
+        expect(requests, 2);
+
+        // Within a minute of expiring counts as expired.
+        expiresAt = DateTime.now().toUtc().add(const Duration(seconds: 30));
+        await service.getOriginalPhoto(43, refresh: true);
+        expect(service.cachedOriginalPhoto(43), isNull);
+
+        service.clearGarmentCache();
+        expect(service.cachedOriginalPhoto(43), isNull);
+      }, () => client);
+    });
+
+    test('a garment without an original fails with its error code', () async {
+      final client = MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'success': false,
+            'message': 'no original',
+            'error_code': 'GARMENT_ORIGINAL_NOT_FOUND',
+            'data': null,
+          }),
+          404,
+        ),
+      );
+
+      await expectLater(
+        http.runWithClient(
+          () => GarmentService().getOriginalPhoto(42),
+          () => client,
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.errorCode,
+            'errorCode',
+            'GARMENT_ORIGINAL_NOT_FOUND',
+          ),
+        ),
+      );
+    });
+  });
+
   group('analyzeGarment', () {
     test('sends a multipart request and parses metadata', () async {
       final tempFile = await _writeTempJpeg();
@@ -1087,6 +1222,7 @@ void main() {
       expect(result.metadata, {'color': 'navy'});
       expect(result.processedImagePath, isNull);
       expect(result.flatLayToken, isNull);
+      expect(result.analysisToken, isNull);
     });
 
     test('a worn photo carries the flat-lay token', () async {
@@ -1098,6 +1234,7 @@ void main() {
             'metadata': {'category': 'Top'},
             'flat_lay_available': true,
             'flat_lay_token': 'tok-1',
+            'analysis_token': 'tok-1',
           }),
         ),
       );
@@ -1107,7 +1244,33 @@ void main() {
         () => client,
       );
       expect(result.flatLayToken, 'tok-1');
+      expect(result.analysisToken, 'tok-1');
     });
+
+    test(
+      'a photo that needs no flat-lay still carries its analysis token',
+      () async {
+        final tempFile = await _writeTempJpeg();
+        addTearDown(() => tempFile.delete());
+        final client = MockClient(
+          (request) async => _jsonResponse(
+            _envelope({
+              'metadata': {'category': 'Top'},
+              'flat_lay_available': false,
+              'flat_lay_token': null,
+              'analysis_token': 'an-2',
+            }),
+          ),
+        );
+
+        final result = await http.runWithClient(
+          () => GarmentService().analyzeGarment(tempFile.path),
+          () => client,
+        );
+        expect(result.flatLayToken, isNull);
+        expect(result.analysisToken, 'an-2');
+      },
+    );
   });
 
   group('flat-lay', () {

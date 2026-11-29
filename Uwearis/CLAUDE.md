@@ -75,7 +75,7 @@ Every AI call is charged in points before it runs and refunded server-side on fa
 
 ### Garment image upload
 
-Three-step flow — `initUpload()` → PUT to signed GCS URL → `completeUpload()`, run as one session-bound call by `GarmentService.uploadNewGarment` (Garment Details' add mode calls it; see [Session-bound async flows](#session-bound-flows)). `analyzeGarment()` is a separate multipart POST called during the add-garment flow to pre-fill metadata (category, color, style, versatility score).
+Three-step flow — `initUpload()` → PUT to signed GCS URL → `completeUpload()`, run as one session-bound call by `GarmentService.uploadNewGarment` (Garment Details' add mode calls it; see [Session-bound async flows](#session-bound-flows)). `analyzeGarment()` is a separate multipart POST called during the add-garment flow to pre-fill metadata (category, color, style, versatility score). Its `analysis_token` (null when the upload was already a cut-out) travels with the add flow (`ImageEditResult` → `GarmentDetailsPage.analysisToken`) and goes out with `complete`, so the backend keeps that original photo on the garment (backend-only, never in a response); a re-analysis in add mode never replaces it, and a missing or expired token only means the original isn't kept. Garment Details' View Original Photo (shown only when `Garment.hasOriginalPhoto`) reads it through `GarmentService.getOriginalPhoto` (signed URL cached in memory until `expires_at`, plus the backend's `cache_key`) into `OriginalPhotoCache` — its own disk cache, emptied by `clearSignedInSession` because originals are often photos of the user; never show an original through the shared image cache.
 
 ### Auth expiry
 

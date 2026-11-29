@@ -79,6 +79,7 @@ class GarmentUploadHelper {
             imageUrl: result.imagePath,
           ),
           initialAnalysisData: result.analysisData,
+          analysisToken: result.analysisToken,
         ),
       ),
     );
@@ -149,6 +150,7 @@ class GarmentUploadHelper {
         return ImageEditResult(
           imagePath: resultPath,
           analysisData: result.metadata,
+          analysisToken: result.analysisToken,
         );
       } on AuthExpiredException {
         if (!settle()) return null;
@@ -188,7 +190,9 @@ class GarmentUploadHelper {
   /// A worn photo the backend kept under [token]: asks whether to spend points
   /// on a flat-lay. Returns the flat-lay's local path, or a null path to use
   /// the original cut-out; null when the flow should stop (session ended or
-  /// expired, already handled). Declining, or any failure, drops the kept photo.
+  /// expired, already handled). Declining, or any failure, only ends the
+  /// flat-lay offer: the token is still the analysis token `complete` sends,
+  /// so the original photo is kept either way.
   static Future<({String? flatLayPath})?> _offerFlatLay(
     BuildContext context,
     String token,

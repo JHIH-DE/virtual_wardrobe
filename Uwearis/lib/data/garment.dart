@@ -393,6 +393,11 @@ class Garment {
   /// still references it. See [ActiveGarmentsX.active].
   final bool isDeleted;
 
+  /// The backend kept the photo this garment was first analyzed from (only
+  /// garments saved since 2026-11-29); its URL comes from
+  /// `GarmentService.getOriginalPhoto`.
+  final bool hasOriginalPhoto;
+
   /// Try-on adjustment keys (`zipper`, `hem`, …) the backend allows on this
   /// garment; labels and codes come from `GET /outfit/adjustment-options`.
   final List<String> adjustmentOptions;
@@ -413,6 +418,7 @@ class Garment {
     this.isFavorite = false,
     this.isOwned = true,
     this.isDeleted = false,
+    this.hasOriginalPhoto = false,
     this.adjustmentOptions = const [],
     this.bagDetails,
     this.id,
@@ -457,6 +463,7 @@ class Garment {
     bool? isFavorite,
     bool? isOwned,
     bool? isDeleted,
+    bool? hasOriginalPhoto,
     List<String>? adjustmentOptions,
     BagDetails? bagDetails,
     bool clearId = false,
@@ -504,6 +511,7 @@ class Garment {
       isFavorite: isFavorite ?? this.isFavorite,
       isOwned: isOwned ?? this.isOwned,
       isDeleted: isDeleted ?? this.isDeleted,
+      hasOriginalPhoto: hasOriginalPhoto ?? this.hasOriginalPhoto,
       adjustmentOptions: adjustmentOptions ?? this.adjustmentOptions,
       bagDetails: clearBagDetails ? null : (bagDetails ?? this.bagDetails),
     );
@@ -566,6 +574,7 @@ class Garment {
       isFavorite: (json['is_favorite'] as bool?) ?? false,
       isOwned: (json['is_owned'] as bool?) ?? true,
       isDeleted: (json['is_deleted'] as bool?) ?? false,
+      hasOriginalPhoto: (json['has_original_photo'] as bool?) ?? false,
       adjustmentOptions: switch (json['adjustment_options']) {
         final List<dynamic> keys => keys.whereType<String>().toList(),
         _ => const [],

@@ -13,6 +13,7 @@ import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
 import '../../../core/services/garment_service.dart';
 import '../../../core/utils/api_error_text.dart';
+import '../../../core/utils/original_photo_cache.dart';
 import '../../../core/utils/auto_save_controller.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/signed_url.dart';
@@ -36,6 +37,7 @@ import '../../widgets/common/fields/picker_field.dart';
 import '../../widgets/common/fields/tappable_field_decorator.dart';
 import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/images/fullscreen_image_viewer.dart';
+import '../../widgets/common/images/refreshable_network_image.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/confirm_dialog.dart';
 import '../../widgets/common/overlays/auto_save_prompts.dart';
@@ -56,7 +58,7 @@ import '../settings/my_outfit_profile_page.dart';
 import 'create_outfit_page.dart';
 import 'garment_outfits_page.dart';
 
-enum _GarmentMenuAction { rename, reanalyze, share, delete }
+enum _GarmentMenuAction { rename, viewOriginalPhoto, reanalyze, share, delete }
 
 /// The editable form as shown: text fields as typed (untrimmed), pickers as
 /// picked. Add mode compares it with what the page opened with to gate Add
@@ -83,10 +85,15 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
   final Garment initialGarment;
   final Map<String, dynamic>? initialAnalysisData;
 
+  /// Add mode: the add flow's analysis token, sent with Add to Closet so the
+  /// backend keeps the original photo.
+  final String? analysisToken;
+
   const GarmentDetailsPage({
     super.key,
     required this.initialGarment,
     this.initialAnalysisData,
+    this.analysisToken,
   });
 
   /// Opens an existing garment. Edits auto-save and sync garmentsProvider
@@ -143,6 +150,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   // Covers the confirm dialog and consent prompt, before the overlay shows.
   bool _reanalyzeInFlight = false;
   bool _isReanalyzing = false;
+  bool _openingOriginalPhoto = false;
   // Bumped by a start or a Cancel, so a stale reply can't land.
   int _reanalysisRun = 0;
   int? _id;
@@ -174,6 +182,9 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   int _formality = 0;
   Garment? _editingGarment;
   Map<String, dynamic>? _metaData;
+  // Add mode: from the add flow, or from the analysis this page runs itself
+  // when it opens without one.
+  late String? _analysisToken = widget.analysisToken;
   // ValueNotifiers, not setState fields: the analysis is shown in a modal
   // sheet (its own route) that this page's setState never rebuilds.
   final _closetAnalysis = ValueNotifier<ClosetAnalysis?>(null);
@@ -418,6 +429,9 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       case _GarmentMenuAction.rename:
         _showRenameDialog();
         break;
+      case _GarmentMenuAction.viewOriginalPhoto:
+        _viewOriginalPhoto();
+        break;
       case _GarmentMenuAction.reanalyze:
         _reanalyzeGarment();
         break;
@@ -428,6 +442,65 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         _handleDelete();
         break;
     }
+  }
+
+  Future<void> _viewOriginalPhoto() async {
+    final id = _id;
+    if (id == null || _openingOriginalPhoto) return;
+    final cached = GarmentService().cachedOriginalPhoto(id);
+    if (cached != null) {
+      await _showOriginalPhoto(id, cached);
+      return;
+    }
+    _openingOriginalPhoto = true;
+    final loading = ModalLoadingOverlay.show(
+      context,
+      label: _l10n.loadingOriginalPhotoEllipsis,
+    );
+    try {
+      final photo = await GarmentService().getOriginalPhoto(id);
+      loading.close();
+      if (!mounted) return;
+      await _showOriginalPhoto(id, photo);
+    } on AuthExpiredException {
+      loading.close();
+      if (!mounted) return;
+      await AuthExpiredHandler.handle(context);
+    } on SessionChangedException {
+      loading.close();
+    } catch (e) {
+      loading.close();
+      debugLog('GarmentDetailsPage._viewOriginalPhoto: $e');
+      if (!mounted) return;
+      showErrorDialog(
+        context,
+        message: apiErrorMessage(
+          _l10n,
+          e,
+          fallback: _l10n.originalPhotoLoadFailed,
+        ),
+      );
+    } finally {
+      _openingOriginalPhoto = false;
+    }
+  }
+
+  Future<void> _showOriginalPhoto(int id, OriginalPhoto photo) async {
+    await OriginalPhotoCache.markUsed();
+    if (!mounted) return;
+    unawaited(
+      showFullscreenImageWidget(
+        context,
+        image: RefreshableNetworkImage(
+          imageUrl: photo.url,
+          cacheKey: photo.cacheKey,
+          cacheManager: OriginalPhotoCache.manager,
+          fit: BoxFit.contain,
+          onRefreshUrl: () async =>
+              (await GarmentService().getOriginalPhoto(id, refresh: true)).url,
+        ),
+      ),
+    );
   }
 
   /// Uses the form's current values so an edit shows before it's saved.
@@ -564,6 +637,17 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
                 ),
                 label: _l10n.rename,
               ),
+              // Garments saved before originals were kept have none.
+              if (_editingGarment?.hasOriginalPhoto ?? false)
+                AppPopupMenu.item(
+                  value: _GarmentMenuAction.viewOriginalPhoto,
+                  icon: const Icon(
+                    Icons.photo_outlined,
+                    size: 20,
+                    color: AppColors.icon,
+                  ),
+                  label: _l10n.viewOriginalPhoto,
+                ),
               AppPopupMenu.item(
                 value: _GarmentMenuAction.reanalyze,
                 icon: const Icon(
@@ -1295,12 +1379,13 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     try {
       final result = await GarmentService().analyzeGarment(imagePath);
       if (!mounted) return;
-      setState(
-        () => _applyAnalysisData(
+      setState(() {
+        _applyAnalysisData(
           result.metadata,
           processedImagePath: result.processedImagePath,
-        ),
-      );
+        );
+        _analysisToken = result.analysisToken;
+      });
       // Only the add-clothing flow offers a flat-lay; here the original stays.
       final flatLayToken = result.flatLayToken;
       if (flatLayToken != null) {
@@ -1924,6 +2009,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   Future<Garment> _uploadNewGarment() => GarmentService().uploadNewGarment(
     _imagePathOrUrl!,
     describe: _describeUploadedGarment,
+    analysisToken: _analysisToken,
   );
 
   /// What `complete` sends for [init]'s upload: the form as it is then.

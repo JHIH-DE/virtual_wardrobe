@@ -6,7 +6,7 @@ enum DialogOptionCardVariant {
   /// Icon-left, label-right pill row.
   row,
 
-  /// Icon circle above a centered label, for side-by-side cards.
+  /// Icon above a centered label, for side-by-side cards.
   square,
 }
 
@@ -119,7 +119,7 @@ class _SquareCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: AppColors.pageBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: const BorderSide(color: AppColors.borderSubtle),
@@ -131,31 +131,18 @@ class _SquareCard extends StatelessWidget {
         highlightColor: AppColors.pressedOverlay,
         child: AspectRatio(
           aspectRatio: 1,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final circleSize = constraints.maxWidth * 0.5;
-              return Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: circleSize,
-                      height: circleSize,
-                      decoration: const BoxDecoration(
-                        color: AppColors.placeholderSurface,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(child: icon),
-                    ),
-                    const SizedBox(height: 8),
-                    Flexible(
-                      child: FittedBox(fit: BoxFit.scaleDown, child: label),
-                    ),
-                  ],
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                icon,
+                const SizedBox(height: 12),
+                Flexible(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: label),
                 ),
-              );
-            },
+              ],
+            ),
           ),
         ),
       ),

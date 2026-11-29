@@ -24,6 +24,7 @@ import '../providers/weather_provider.dart';
 import '../utils/analytics.dart';
 import '../utils/crash_handler.dart';
 import '../utils/daily_points_notice.dart';
+import '../utils/original_photo_cache.dart';
 import 'auth_storage.dart';
 import 'garment_service.dart';
 import 'outfit_service.dart';
@@ -51,6 +52,7 @@ Future<void> clearSignedInSession() async {
   await Analytics.setUser(null);
   await GarmentService().clearClosetAnalysisCache();
   GarmentService().clearGarmentCache();
+  await OriginalPhotoCache.clear();
   OutfitService().clearGroupCache();
   await PendingTryOnStore.clear();
   await DailyPointsNotice.clear();

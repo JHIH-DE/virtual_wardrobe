@@ -1985,6 +1985,24 @@ abstract class AppLocalizations {
   /// **'Saving Changes…'**
   String get savingChangesEllipsis;
 
+  /// No description provided for @loadingOriginalPhotoEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Original Photo…'**
+  String get loadingOriginalPhotoEllipsis;
+
+  /// No description provided for @viewOriginalPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'View Original Photo'**
+  String get viewOriginalPhoto;
+
+  /// No description provided for @originalPhotoLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the original photo. Please try again.'**
+  String get originalPhotoLoadFailed;
+
   /// No description provided for @dontSave.
   ///
   /// In en, this message translates to:

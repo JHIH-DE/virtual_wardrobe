@@ -243,6 +243,7 @@ void main() {
               'is_worn_on_person': true,
               'flat_lay_available': true,
               'flat_lay_token': 'tok',
+              'analysis_token': 'tok',
             }),
           );
         }
@@ -310,6 +311,7 @@ void main() {
         expect(value?.imagePath, isNot(photo.path));
         expect(value?.imagePath, endsWith('.webp'));
         expect(value?.analysisData?['sub_category'], 'Tee');
+        expect(value?.analysisToken, 'tok');
         expect(find.text('Analyze'), findsOneWidget);
       }, () => backend(calls));
     });
@@ -326,6 +328,8 @@ void main() {
         final value = await settle(tester, result);
 
         expect(value?.imagePath, photo.path);
+        // Declining only ends the flat-lay; the original is still kept on save.
+        expect(value?.analysisToken, 'tok');
         expect(calls, contains('DELETE /garments/flat-lay/tok'));
         expect(calls, isNot(contains('POST /garments/flat-lay/tok')));
       }, () => backend(calls));

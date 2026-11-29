@@ -121,6 +121,7 @@ void main() {
         'metadata': {'note': 'dry clean only'},
         'is_favorite': true,
         'is_deleted': true,
+        'has_original_photo': true,
       });
 
       expect(garment.id, 7);
@@ -141,10 +142,13 @@ void main() {
       expect(garment.metadata, {'note': 'dry clean only'});
       expect(garment.isFavorite, isTrue);
       expect(garment.isDeleted, isTrue);
+      expect(garment.hasOriginalPhoto, isTrue);
     });
 
     test('defaults missing optional fields', () {
       final garment = Garment.fromJson({});
+
+      expect(garment.hasOriginalPhoto, isFalse);
 
       expect(garment.id, isNull);
       expect(garment.garmentId, isNull);

@@ -1053,6 +1053,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savingChangesEllipsis => 'Saving Changes…';
 
   @override
+  String get loadingOriginalPhotoEllipsis => 'Loading Original Photo…';
+
+  @override
+  String get viewOriginalPhoto => 'View Original Photo';
+
+  @override
+  String get originalPhotoLoadFailed =>
+      'Couldn\'t load the original photo. Please try again.';
+
+  @override
   String get dontSave => 'Don\'t Save';
 
   @override

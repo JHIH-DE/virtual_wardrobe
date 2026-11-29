@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import 'package:uwearis/app/theme/app_dimens.dart';
 import 'package:uwearis/core/providers/sub_category_provider.dart';
 import 'package:uwearis/core/services/garment_service.dart';
 import 'package:uwearis/core/services/outfit_service.dart';
+import 'package:uwearis/core/utils/original_photo_cache.dart';
 import 'package:uwearis/data/bag_details.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/garment_sub_category.dart';
@@ -27,6 +29,7 @@ import 'package:uwearis/features/widgets/common/fields/picker_field.dart';
 import 'package:uwearis/features/widgets/common/fields/labeled_field.dart';
 import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart';
+import 'package:uwearis/features/widgets/common/images/refreshable_network_image.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
 import 'package:uwearis/features/widgets/common/section_title.dart';
 import 'package:uwearis/features/widgets/garment/garment_image.dart';
@@ -49,6 +52,18 @@ const _draftGarment = Garment(
   objectName: '',
   imageUrl: '',
 );
+
+/// Never answers, so the viewer stays on its placeholder and no URL refresh
+/// fires.
+class _PendingCacheManager extends Fake implements BaseCacheManager {
+  @override
+  Stream<FileResponse> getFileStream(
+    String url, {
+    String? key,
+    Map<String, String>? headers,
+    bool withProgress = false,
+  }) => StreamController<FileResponse>().stream;
+}
 
 void main() {
   setUp(() {
@@ -906,6 +921,7 @@ void main() {
                           'closure': 'Button',
                           'material': 'nylon',
                         },
+                        analysisToken: 'an-b6',
                       ),
                     ),
                   ),
@@ -956,6 +972,7 @@ void main() {
         final metadata = complete!['metadata'] as Map<String, dynamic>;
         expect(complete!['name'], 'Coach Jacket');
         expect(complete!['category'], 'Outer');
+        expect(complete!['analysis_token'], 'an-b6');
         expect(complete!['sub_category'], 'Jacket');
         expect(complete!.containsKey('style'), isFalse);
         expect(complete!['object_name'], 'obj-b6');
@@ -3373,6 +3390,156 @@ void main() {
         );
         expect(requests.skip(before), isEmpty, reason: 'nothing at all');
       }, () => recordingClient(requests));
+    });
+  });
+
+  group('View Original Photo', () {
+    const id = 8801;
+    setUp(() {
+      GarmentService().clearGarmentCache();
+      OriginalPhotoCache.manager = _PendingCacheManager();
+    });
+    const originalUrl = 'https://storage.example.com/original-8801.jpg';
+
+    Map<String, dynamic> json({required bool hasOriginal}) => {
+      'id': id,
+      'name': 'Plain Tee',
+      'category': 'Top',
+      'sub_category': 'Tee',
+      'object_name': 'g/$id.jpg',
+      'image_url': '',
+      'has_original_photo': hasOriginal,
+    };
+
+    Future<void> openMenu(
+      WidgetTester tester, {
+      required bool hasOriginal,
+    }) async {
+      useTallSurface(tester);
+      await pumpApp(
+        tester,
+        GarmentDetailsPage(
+          initialGarment: Garment.fromJson(json(hasOriginal: hasOriginal)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('an older garment without an original has no menu item', (
+      tester,
+    ) async {
+      await http.runWithClient(
+        () async {
+          await openMenu(tester, hasOriginal: false);
+          expect(find.text('Re-analyze'), findsOneWidget);
+          expect(find.text('View Original Photo'), findsNothing);
+        },
+        () => MockClient((request) async {
+          if (request.url.path.endsWith('/garments/$id')) {
+            return jsonResponse(envelope(json(hasOriginal: false)));
+          }
+          return jsonResponse(envelope({'items': []}));
+        }),
+      );
+    });
+
+    testWidgets('fetches the signed URL and opens it full screen', (
+      tester,
+    ) async {
+      final requested = <String>[];
+      await http.runWithClient(
+        () async {
+          await openMenu(tester, hasOriginal: true);
+          await tester.tap(find.text('View Original Photo'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+
+          expect(requested, contains('/api/v1/garments/$id/original-photo'));
+          final image = tester.widget<RefreshableNetworkImage>(
+            find.byType(RefreshableNetworkImage),
+          );
+          expect(image.imageUrl, originalUrl);
+          expect(image.fit, BoxFit.contain);
+          expect(image.cacheKey, 'orig-$id-v1');
+          expect(image.cacheManager, OriginalPhotoCache.manager);
+          final prefs = await SharedPreferences.getInstance();
+          expect(prefs.getBool('garment_original_photo_cache_used'), isTrue);
+
+          // Reopening uses the URL it already has: no request, no loading.
+          await tester.tap(find.byType(InteractiveViewer));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byType(RefreshableNetworkImage), findsNothing);
+          requested.clear();
+          await tester.tap(find.byIcon(Icons.more_vert));
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.tap(find.text('View Original Photo'));
+          await tester.pump();
+          expect(find.text('Loading Original Photo…'), findsNothing);
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byType(RefreshableNetworkImage), findsOneWidget);
+          expect(
+            requested.where((p) => p.endsWith('/original-photo')),
+            isEmpty,
+          );
+        },
+        () => MockClient((request) async {
+          requested.add(request.url.path);
+          if (request.url.path.endsWith('/original-photo')) {
+            return jsonResponse(
+              envelope({
+                'url': originalUrl,
+                'cache_key': 'orig-$id-v1',
+                'expires_at': DateTime.now()
+                    .toUtc()
+                    .add(const Duration(minutes: 15))
+                    .toIso8601String(),
+              }),
+            );
+          }
+          if (request.url.path.endsWith('/garments/$id')) {
+            return jsonResponse(envelope(json(hasOriginal: true)));
+          }
+          if (request.url.toString() == originalUrl) {
+            return http.Response('', 404);
+          }
+          return jsonResponse(envelope({'items': []}));
+        }),
+      );
+    });
+
+    testWidgets('a failed fetch shows an error, not a viewer', (tester) async {
+      await http.runWithClient(
+        () async {
+          await openMenu(tester, hasOriginal: true);
+          await tester.tap(find.text('View Original Photo'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+
+          expect(find.byType(RefreshableNetworkImage), findsNothing);
+          expect(
+            find.text("Couldn't load the original photo. Please try again."),
+            findsOneWidget,
+          );
+        },
+        () => MockClient((request) async {
+          if (request.url.path.endsWith('/original-photo')) {
+            return jsonResponse({
+              'success': false,
+              'message': 'no original',
+              'error_code': 'GARMENT_ORIGINAL_NOT_FOUND',
+              'data': null,
+            }, status: 404);
+          }
+          if (request.url.path.endsWith('/garments/$id')) {
+            return jsonResponse(envelope(json(hasOriginal: true)));
+          }
+          return jsonResponse(envelope({'items': []}));
+        }),
+      );
     });
   });
 }

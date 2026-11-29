@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_text_styles.dart';
@@ -47,6 +48,9 @@ class RefreshableNetworkImage extends StatefulWidget {
   /// cache miss. Null keys by the URL.
   final String? cacheKey;
 
+  /// Null uses the shared image cache.
+  final BaseCacheManager? cacheManager;
+
   const RefreshableNetworkImage({
     super.key,
     required this.imageUrl,
@@ -65,6 +69,7 @@ class RefreshableNetworkImage extends StatefulWidget {
     this.onUrlRefreshed,
     this.onLoadError,
     this.cacheKey,
+    this.cacheManager,
   });
 
   @override
@@ -139,6 +144,7 @@ class _RefreshableNetworkImageState extends State<RefreshableNetworkImage> {
       key: ValueKey('${widget.cacheKey}::$_url'),
       imageUrl: _url,
       cacheKey: widget.cacheKey,
+      cacheManager: widget.cacheManager,
       width: widget.width,
       height: widget.height,
       memCacheWidth: widget.memCacheWidth,

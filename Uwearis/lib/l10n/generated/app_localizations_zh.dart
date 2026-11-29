@@ -994,6 +994,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get savingChangesEllipsis => '儲存變更中…';
 
   @override
+  String get loadingOriginalPhotoEllipsis => '正在加载原始照片…';
+
+  @override
+  String get viewOriginalPhoto => '查看原始照片';
+
+  @override
+  String get originalPhotoLoadFailed => '无法加载原始照片，请稍后再试。';
+
+  @override
   String get dontSave => '不要儲存';
 
   @override
@@ -3276,6 +3285,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get savingChangesEllipsis => '儲存變更中…';
+
+  @override
+  String get loadingOriginalPhotoEllipsis => '正在載入原始照片…';
+
+  @override
+  String get viewOriginalPhoto => '查看原始照片';
+
+  @override
+  String get originalPhotoLoadFailed => '無法載入原始照片，請稍後再試。';
 
   @override
   String get dontSave => '不要儲存';

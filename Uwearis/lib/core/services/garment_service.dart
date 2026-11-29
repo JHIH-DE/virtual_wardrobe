@@ -20,6 +20,10 @@ import 'api_exception.dart';
 import 'base_service.dart';
 import 'points_service.dart';
 
+/// A garment's original photo: [url] is signed and short-lived; [cacheKey]
+/// stays the same while the photo does (null: key the image by its URL).
+typedef OriginalPhoto = ({String url, String? cacheKey});
+
 class AnalyzeGarmentResult {
   final Map<String, dynamic> metadata;
   final String? processedImagePath;
@@ -29,10 +33,16 @@ class AnalyzeGarmentResult {
   /// [GarmentService.generateFlatLay] or [GarmentService.discardFlatLay].
   final String? flatLayToken;
 
+  /// Set when the upload wasn't already a cut-out: sent with `complete`, it
+  /// keeps this analysis' original photo on the new garment (backend-only).
+  /// Missing or expired (~23h) only means the original isn't kept.
+  final String? analysisToken;
+
   const AnalyzeGarmentResult({
     required this.metadata,
     this.processedImagePath,
     this.flatLayToken,
+    this.analysisToken,
   });
 }
 
@@ -93,6 +103,7 @@ class GarmentService with BaseService {
     String localPath, {
     required (Garment, Map<String, dynamic>) Function(InitUploadResult init)
     describe,
+    String? analysisToken,
   }) async {
     final ensureSession = sessionGuard();
     final init = await initUpload();
@@ -100,13 +111,14 @@ class GarmentService with BaseService {
     await putJpegToSignedUrl(init.uploadUrl, localPath);
     ensureSession();
     final (garment, metadata) = describe(init);
-    return completeUpload(garment, metadata);
+    return completeUpload(garment, metadata, analysisToken: analysisToken);
   }
 
   Future<Garment> completeUpload(
     Garment garment,
-    Map<String, dynamic>? metaData,
-  ) async {
+    Map<String, dynamic>? metaData, {
+    String? analysisToken,
+  }) async {
     debugLog('--- completeUpload ---');
     final uri = Uri.parse('$_baseUrl/complete');
 
@@ -126,6 +138,7 @@ class GarmentService with BaseService {
       'purchase_date': garment.purchaseDateApiValue,
       'is_owned': garment.isOwned,
       'metadata': metaData,
+      'analysis_token': ?analysisToken,
     };
 
     final res = await withAuth(
@@ -189,6 +202,61 @@ class GarmentService with BaseService {
       if (g.id != null) _cache[g.id!] = g;
     }
     return garments;
+  }
+
+  // Original photos already signed in this session, so reopening one skips
+  // the request.
+  final Map<int, ({OriginalPhoto photo, DateTime? expiresAt})> _originalPhotos =
+      {};
+
+  /// A still-valid photo from an earlier [getOriginalPhoto], or null.
+  OriginalPhoto? cachedOriginalPhoto(int garmentId) {
+    final cached = _originalPhotos[garmentId];
+    if (cached == null) return null;
+    final expiresAt = cached.expiresAt;
+    final expired = expiresAt != null
+        ? DateTime.now().isAfter(expiresAt.subtract(const Duration(minutes: 1)))
+        : isSignedUrlExpired(cached.photo.url);
+    if (expired) {
+      _originalPhotos.remove(garmentId);
+      return null;
+    }
+    return cached.photo;
+  }
+
+  /// The photo [garmentId] was first analyzed from (`Garment.hasOriginalPhoto`):
+  /// a short-lived signed URL plus the backend's cache key. 404
+  /// `GARMENT_ORIGINAL_NOT_FOUND` when it has none. [refresh] skips a cached
+  /// URL (one that failed to load).
+  Future<OriginalPhoto> getOriginalPhoto(
+    int garmentId, {
+    bool refresh = false,
+  }) async {
+    if (!refresh) {
+      final cached = cachedOriginalPhoto(garmentId);
+      if (cached != null) return cached;
+    }
+    debugLog('--- getOriginalPhoto: $garmentId ---');
+    final uri = Uri.parse('$_baseUrl/$garmentId/original-photo');
+    final res = await withAuth(
+      (token) => http
+          .get(uri, headers: authHeaders(token))
+          .timeout(const Duration(seconds: 15)),
+      retryOnTimeout: true,
+    );
+    final envelope = decodeMap(res, op: 'getOriginalPhoto');
+    final data = envelope['data'];
+    final url = data is Map<String, dynamic> ? data['url'] : null;
+    if (data is! Map<String, dynamic> || url is! String || url.isEmpty) {
+      throw Exception('getOriginalPhoto: response missing url');
+    }
+    final cacheKey = data['cache_key'];
+    final photo = (url: url, cacheKey: cacheKey is String ? cacheKey : null);
+    _originalPhotos[garmentId] = (
+      photo: photo,
+      expiresAt: DateTime.tryParse(data['expires_at']?.toString() ?? ''),
+    );
+    return photo;
   }
 
   /// Without [includeDeleted], a soft-deleted id 404s like a nonexistent
@@ -355,6 +423,7 @@ class GarmentService with BaseService {
     final metadata = (data['metadata'] as Map<String, dynamic>?) ?? {};
 
     final token = data['flat_lay_token'];
+    final analysisToken = data['analysis_token'];
     return AnalyzeGarmentResult(
       metadata: metadata,
       processedImagePath: await _writeProcessedImage(
@@ -363,6 +432,7 @@ class GarmentService with BaseService {
       flatLayToken: data['flat_lay_available'] == true && token is String
           ? token
           : null,
+      analysisToken: analysisToken is String ? analysisToken : null,
     );
   }
 
@@ -656,5 +726,8 @@ class GarmentService with BaseService {
 
   /// Session-end only, so the next user can't hit the previous user's
   /// cached copies.
-  void clearGarmentCache() => _cache.clear();
+  void clearGarmentCache() {
+    _cache.clear();
+    _originalPhotos.clear();
+  }
 }

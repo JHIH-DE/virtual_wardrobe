@@ -34,6 +34,9 @@ dependencies:
   dropdown_button2: ^3.1.0
   flutter_riverpod: ^3.3.2
   cached_network_image: ^3.4.1
+  # OriginalPhotoCache's own cache; tests also swap CachedNetworkImage's
+  # default manager for a fake (refreshable_network_image_test.dart).
+  flutter_cache_manager: ^3.4.1
   share_plus: ^10.1.4
   # 1.9.0 (SPM-only on iOS) is what Runner links — it's the version with the
   # non-deprecated (plain UIViewController, not SLComposeServiceViewController)
@@ -68,10 +71,6 @@ dev_dependencies:
   # real, unmocked platform implementation.
   image_picker_platform_interface: ^2.11.1
   plugin_platform_interface: ^2.1.8
-  # Test-only: lets widget tests swap CachedNetworkImage's default cache
-  # manager (which needs path_provider/sqflite platform channels) for a fake
-  # — see refreshable_network_image_test.dart.
-  flutter_cache_manager: ^3.4.1
   url_launcher_platform_interface: ^2.3.2
 
 # Home-screen app icon. Regenerate after changing the source images:
