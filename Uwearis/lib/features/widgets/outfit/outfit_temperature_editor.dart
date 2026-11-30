@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../data/outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -42,65 +41,31 @@ class _OutfitTemperatureEditorState extends State<OutfitTemperatureEditor> {
   late int? _min = widget.initial.minC;
   late int? _max = widget.initial.maxC;
 
-  /// A saved manual range the user asked to recalculate.
-  bool _resetPending = false;
-
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
-  bool get _initiallyManual =>
-      widget.initial.source == OutfitTemperatureSource.manual;
-
-  bool get _changedFromInitial =>
-      _min != widget.initial.minC || _max != widget.initial.maxC;
-
-  bool get _isManual => _initiallyManual ? !_resetPending : _changedFromInitial;
-
-  OutfitTemperatureEdit? get _edit {
-    if (_initiallyManual && _resetPending) return (minC: null, maxC: null);
-    return _changedFromInitial ? (minC: _min, maxC: _max) : null;
-  }
+  OutfitTemperatureEdit? get _edit =>
+      _min != widget.initial.minC || _max != widget.initial.maxC
+      ? (minC: _min, maxC: _max)
+      : null;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ChipSheetSectionHeader(
-          _l10n.outfitTemperatureLabel,
-          trailing: _isManual || _resetPending
-              ? TextButton(
-                  onPressed: _resetPending ? _cancelReset : _resetToAuto,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.accent,
-                    textStyle: AppTextStyle.semibold16,
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    _resetPending
-                        ? _l10n.outfitTemperatureCustomize
-                        : _l10n.outfitTemperatureResetAuto,
-                  ),
-                )
-              : null,
+        ChipSheetSectionHeader(_l10n.outfitTemperatureLabel),
+        _buildStepperRow(
+          label: _l10n.outfitTemperatureLowest,
+          value: _min,
+          onDecrement: _canLowerMin ? () => _setMin(_lowerMin()) : null,
+          onIncrement: _canRaiseMin ? () => _setMin(_raiseMin()) : null,
         ),
-        if (_resetPending)
-          _buildHint(_l10n.outfitTemperatureAutoPending)
-        else ...[
-          _buildStepperRow(
-            label: _l10n.outfitTemperatureLowest,
-            value: _min,
-            onDecrement: _canLowerMin ? () => _setMin(_lowerMin()) : null,
-            onIncrement: _canRaiseMin ? () => _setMin(_raiseMin()) : null,
-          ),
-          _buildStepperRow(
-            label: _l10n.outfitTemperatureHighest,
-            value: _max,
-            onDecrement: _canLowerMax ? () => _setMax(_lowerMax()) : null,
-            onIncrement: _canRaiseMax ? () => _setMax(_raiseMax()) : null,
-          ),
-        ],
+        _buildStepperRow(
+          label: _l10n.outfitTemperatureHighest,
+          value: _max,
+          onDecrement: _canLowerMax ? () => _setMax(_lowerMax()) : null,
+          onIncrement: _canRaiseMax ? () => _setMax(_raiseMax()) : null,
+        ),
       ],
     );
   }
@@ -161,16 +126,6 @@ class _OutfitTemperatureEditorState extends State<OutfitTemperatureEditor> {
 
   static const double _labelGap = 12;
 
-  Widget _buildHint(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Text(
-        text,
-        style: AppTextStyle.regular14.copyWith(color: AppColors.textSecondary),
-      ),
-    );
-  }
-
   String _valueLabel(int? value) =>
       value == null ? _l10n.outfitTemperatureNoLimit : '$value°C';
 
@@ -222,23 +177,6 @@ class _OutfitTemperatureEditorState extends State<OutfitTemperatureEditor> {
 
   void _setMax(int? value) {
     setState(() => _max = value);
-    widget.onChanged(_edit);
-  }
-
-  void _resetToAuto() {
-    setState(() {
-      if (_initiallyManual) {
-        _resetPending = true;
-      } else {
-        _min = widget.initial.minC;
-        _max = widget.initial.maxC;
-      }
-    });
-    widget.onChanged(_edit);
-  }
-
-  void _cancelReset() {
-    setState(() => _resetPending = false);
     widget.onChanged(_edit);
   }
 }

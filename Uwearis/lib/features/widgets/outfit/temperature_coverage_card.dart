@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../data/outfit_temperature_band.dart';
 import '../../../data/temperature_coverage.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/cards/app_card_shell.dart';
@@ -51,24 +52,8 @@ class TemperatureCoverageCard extends StatelessWidget {
   }
 
   /// "Below 0°C", "15–20°C", "29°C and above".
-  static String bandRange(AppLocalizations l10n, TemperatureBand band) {
-    final min = band.minC;
-    final max = band.maxC;
-    if (min == null && max != null) {
-      return l10n.temperatureBandBelow(_formatDegrees(max));
-    }
-    if (max == null && min != null) {
-      return l10n.temperatureBandAbove(_formatDegrees(min));
-    }
-    return l10n.temperatureBandRange(
-      _formatDegrees(min ?? 0),
-      _formatDegrees(max ?? 0),
-    );
-  }
-
-  static String _formatDegrees(double value) => value == value.roundToDouble()
-      ? value.toInt().toString()
-      : value.toStringAsFixed(1);
+  static String bandRange(AppLocalizations l10n, TemperatureBand band) =>
+      temperatureRangeLabel(l10n, band.minC, band.maxC);
 }
 
 class _TemperatureBandRow extends StatelessWidget {

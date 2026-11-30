@@ -56,14 +56,26 @@ RenderParagraph _paragraph(WidgetTester tester, Finder text) =>
     tester.renderObject<RenderParagraph>(text);
 
 /// How many lines [text] (a `find.text`/`find.byType(Text)` finder for one
-/// Text) actually rendered on.
+/// Text) actually rendered on. A box whose middle sits within the current
+/// line belongs to it, so mixed font sizes in one `Text.rich` line count
+/// once while tightly spaced lines still count apart.
 int renderedLineCount(WidgetTester tester, Finder text) {
   final paragraph = _paragraph(tester, text);
   final length = paragraph.text.toPlainText().length;
   final boxes = paragraph.getBoxesForSelection(
     TextSelection(baseOffset: 0, extentOffset: length),
-  );
-  return boxes.map((b) => b.top.round()).toSet().length;
+  )..sort((a, b) => a.top.compareTo(b.top));
+  var lines = 0;
+  double? lineBottom;
+  for (final box in boxes) {
+    if (lineBottom == null || (box.top + box.bottom) / 2 > lineBottom) {
+      lines++;
+      lineBottom = box.bottom;
+    } else if (box.bottom > lineBottom) {
+      lineBottom = box.bottom;
+    }
+  }
+  return lines;
 }
 
 /// The text hit its `maxLines` and was cut (ellipsized or clipped).

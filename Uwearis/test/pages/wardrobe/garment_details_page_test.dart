@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
@@ -38,6 +39,7 @@ import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../../helpers/fake_auth.dart';
 import '../../helpers/mock_http.dart';
+import '../../helpers/points_fixture.dart';
 import '../../helpers/seeded_notifiers.dart';
 import '../../helpers/text_scale_harness.dart';
 import '../../helpers/widget_harness.dart';
@@ -2965,6 +2967,278 @@ void main() {
         expect(patches, hasLength(1));
         expect(jsonDecode(patches.single.body)['sub_category'], 'Fresh Polo');
       }, () => gatedClient(id: 7702, gates: gates, patches: patches));
+    });
+  });
+
+  group('Re-analyze from the original photo', () {
+    // No URL: nothing to download, but the cache key still shows which
+    // image the page holds.
+    const imageUrl = '';
+    // A 1x1 transparent PNG: what /flat-lay sends back.
+    const flatLayPng =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+    Map<String, dynamic> garmentJson(int id, {String key = 'old-key'}) => {
+      'id': id,
+      'garment_id': id,
+      'name': 'Plain Tee',
+      'category': 'Top',
+      'sub_category': 'Tee',
+      'image_url': imageUrl,
+      'image_cache_key': key,
+      'has_original_photo': true,
+    };
+
+    setUp(() {
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => Directory.systemTemp.path,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    });
+
+    /// [reanalyzeGate] holds the reanalyze reply when set.
+    MockClient client({
+      required int id,
+      required List<String> sent,
+      Completer<void>? reanalyzeGate,
+      bool sessionExpiresOnFlatLay = false,
+      bool flatLayOmitsGarment = false,
+      Completer<void>? patchGate,
+    }) {
+      // The backend's current image: a PATCH answers with whatever it is.
+      var key = 'old-key';
+      return MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/auth/refresh')) return http.Response('{}', 401);
+        if (isPointsSummaryPath(path)) {
+          return jsonResponse(
+            envelope(pointsSummaryJson(costs: const {'flat_lay': 5})),
+          );
+        }
+        if (path.endsWith('/garments/$id/reanalyze')) {
+          sent.add('reanalyze');
+          await reanalyzeGate?.future;
+          return jsonResponse(
+            envelope({
+              'metadata': {'category': 'Top', 'sub_category': 'Tee'},
+              'is_worn_on_person': true,
+              'flat_lay_available': true,
+              'flat_lay_token': 'tok-$id',
+            }),
+          );
+        }
+        if (path.endsWith('/flat-lay/tok-$id')) {
+          sent.add('${request.method} flat-lay');
+          if (request.method == 'DELETE') return jsonResponse(envelope(null));
+          if (sessionExpiresOnFlatLay) return http.Response('{}', 401);
+          key = 'new-key';
+          return jsonResponse(
+            envelope({
+              'processed_image_base64': flatLayPng,
+              if (!flatLayOmitsGarment)
+                'garment': garmentJson(id, key: 'new-key'),
+            }),
+          );
+        }
+        if (request.method == 'PATCH') {
+          sent.add('PATCH');
+          // Read when the request arrives, answered when the gate opens.
+          final reply = garmentJson(id, key: key);
+          if (sent.contains('reanalyze')) await patchGate?.future;
+          return jsonResponse(envelope(reply));
+        }
+        if (path.endsWith('/garments/$id')) {
+          sent.add('GET garment');
+          return jsonResponse(envelope(garmentJson(id, key: key)));
+        }
+        // The closet list holds it only where a test checks the provider.
+        if (patchGate != null && path.endsWith('/garments')) {
+          return jsonResponse(
+            envelope({
+              'items': [garmentJson(id, key: key)],
+              'total': 1,
+            }),
+          );
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+    }
+
+    Future<void> openAndReanalyze(WidgetTester tester, int id) async {
+      useTallSurface(tester);
+      await pumpApp(
+        tester,
+        GarmentDetailsPage(initialGarment: Garment.fromJson(garmentJson(id))),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Re-analyze'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Re-analyze'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    Iterable<String?> shownKeys(WidgetTester tester) => tester
+        .widgetList<GarmentImage>(find.byType(GarmentImage))
+        .map((i) => i.cacheKey);
+
+    testWidgets('a worn original offers a flat-lay; creating it replaces the '
+        'image', (tester) async {
+      final sent = <String>[];
+      await http.runWithClient(() async {
+        await openAndReanalyze(tester, 7711);
+        expect(find.text('Create a Flat-Lay Photo?'), findsOneWidget);
+        expect(find.text('Keep Current Photo'), findsOneWidget);
+        expect(shownKeys(tester), everyElement('old-key'));
+
+        await tester.tap(find.text('Create for 5 Points'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        // The flat-lay is written to a temp file: real I/O.
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+        }
+        await tester.pump(const Duration(seconds: 3));
+
+        expect(sent, containsAllInOrder(['reanalyze', 'POST flat-lay']));
+        expect(sent, isNot(contains('DELETE flat-lay')));
+        expect(shownKeys(tester), everyElement('new-key'));
+      }, () => client(id: 7711, sent: sent));
+    });
+
+    testWidgets('a PATCH read before the flat-lay but answered after it '
+        "doesn't bring the old image back", (tester) async {
+      final sent = <String>[];
+      final gate = Completer<void>();
+      final backend = client(id: 7717, sent: sent, patchGate: gate);
+      await http.runWithClient(() async {
+        await openAndReanalyze(tester, 7717);
+        await tester.tap(find.text('Create for 5 Points'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+        }
+        await tester.pump(const Duration(seconds: 3));
+        expect(
+          sent,
+          containsAllInOrder(['reanalyze', 'PATCH', 'POST flat-lay']),
+        );
+        expect(shownKeys(tester), everyElement('new-key'));
+
+        String? closetKey() =>
+            ProviderScope.containerOf(
+                  tester.element(find.byType(GarmentDetailsPage)),
+                )
+                .read(garmentsProvider)
+                .value
+                ?.singleWhere((g) => g.id == 7717)
+                .imageCacheKey;
+        expect(closetKey(), 'new-key');
+
+        gate.complete();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(closetKey(), 'new-key');
+        expect(shownKeys(tester), everyElement('new-key'));
+      }, () => backend);
+    });
+
+    testWidgets('a flat-lay reply without the garment re-reads it and shows '
+        'the new image', (tester) async {
+      final sent = <String>[];
+      // One client: the backend's image key must survive between requests.
+      final backend = client(id: 7716, sent: sent, flatLayOmitsGarment: true);
+      await http.runWithClient(() async {
+        await openAndReanalyze(tester, 7716);
+        await tester.tap(find.text('Create for 5 Points'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+        }
+        await tester.pump(const Duration(seconds: 3));
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+        }
+
+        expect(
+          sent,
+          containsAllInOrder(['reanalyze', 'POST flat-lay', 'GET garment']),
+        );
+        expect(shownKeys(tester), everyElement('new-key'));
+      }, () => backend);
+    });
+
+    testWidgets('the session expiring during the flat-lay shows no '
+        '"Details Updated" over Session Expired', (tester) async {
+      final sent = <String>[];
+      await http.runWithClient(() async {
+        await openAndReanalyze(tester, 7714);
+        await tester.tap(find.text('Create for 5 Points'));
+        await tester.pump();
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        expect(sent, contains('POST flat-lay'));
+        expect(find.text('Session Expired'), findsOneWidget);
+        expect(find.text('Details Updated'), findsNothing);
+      }, () => client(id: 7714, sent: sent, sessionExpiresOnFlatLay: true));
+    });
+
+    testWidgets('Keep Current Photo discards the token and keeps the image', (
+      tester,
+    ) async {
+      final sent = <String>[];
+      await http.runWithClient(() async {
+        await openAndReanalyze(tester, 7712);
+        await tester.tap(find.text('Keep Current Photo'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+
+        expect(sent, contains('DELETE flat-lay'));
+        expect(sent, isNot(contains('POST flat-lay')));
+        expect(shownKeys(tester), everyElement('old-key'));
+      }, () => client(id: 7712, sent: sent));
+    });
+
+    testWidgets('a cancelled run landing later discards its token without '
+        'asking', (tester) async {
+      final sent = <String>[];
+      final gate = Completer<void>();
+      await http.runWithClient(() async {
+        await openAndReanalyze(tester, 7713);
+        await tester.tap(find.text('Cancel'));
+        await tester.pump();
+
+        gate.complete();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+
+        expect(find.text('Create a Flat-Lay Photo?'), findsNothing);
+        expect(sent, contains('DELETE flat-lay'));
+        expect(sent, isNot(contains('PATCH')));
+      }, () => client(id: 7713, sent: sent, reanalyzeGate: gate));
     });
   });
 

@@ -901,7 +901,8 @@ void main() {
   );
 
   testWidgets(
-    "the Finish Outfit card's temperature defaults to today's high/low average",
+    "the Finish Outfit card's temperature defaults to the band of today's "
+    'high/low average',
     (tester) async {
       useTallSurface(tester);
       await pumpApp(
@@ -914,9 +915,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // High 28 / low 18 → 23, not the current reading (30).
-      expect(find.text('23°C'), findsOneWidget);
-      expect(find.text('30°C'), findsNothing);
+      // High 28 / low 18 → 23 (Mild), not the current reading (30, Hot).
+      expect(find.text('Mild · 20–25°C'), findsOneWidget);
+      expect(find.text('Hot · 29°C and above'), findsNothing);
     },
   );
 
@@ -936,9 +937,10 @@ void main() {
       expect(find.byIcon(Icons.info_outline), findsNothing);
       expect(find.text('OCCASION'), findsNothing);
       expect(find.text('TEMPERATURE'), findsOneWidget);
-      expect(find.text('20°C'), findsOneWidget); // fallback default
+      // No weather: the temperature reads Auto too (nothing is sent).
+      expect(find.text('Auto'), findsNWidgets(2));
+      expect(find.textContaining('°C'), findsNothing);
       expect(find.text('STYLE'), findsOneWidget);
-      expect(find.text('Auto'), findsOneWidget);
       final finish = find.widgetWithText(AccentPillButton, 'Go');
       expect(finish, findsOneWidget);
       // Pill to the right of the title/description, all above the tiles.
@@ -961,9 +963,22 @@ void main() {
         closeTo(tester.getCenter(find.text('TEMPERATURE')).dy, 1),
       );
 
-      await tester.tap(find.byIcon(Icons.add_circle_outline));
-      await tester.pump();
-      expect(find.text('21°C'), findsOneWidget);
+      await tester.tap(find.text('Auto').first);
+      await tester.pumpAndSettle();
+      for (final band in [
+        'Freezing · Below 0°C',
+        'Cold · 0–10°C',
+        'Chilly · 10–15°C',
+        'Cool · 15–20°C',
+        'Mild · 20–25°C',
+        'Warm · 25–29°C',
+        'Hot · 29°C and above',
+      ]) {
+        expect(find.text(band), findsOneWidget);
+      }
+      await tester.tap(find.text('Cool · 15–20°C'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cool · 15–20°C'), findsOneWidget);
 
       await tester.tap(find.text('Auto'));
       await tester.pumpAndSettle();
@@ -971,7 +986,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Streetwear'), findsOneWidget);
       expect(find.text('Auto'), findsNothing);
-      expect(find.text('21°C'), findsOneWidget);
+      expect(find.text('Cool · 15–20°C'), findsOneWidget);
     },
   );
 
@@ -3523,9 +3538,45 @@ void main() {
         await releaseWeather(tester);
 
         expect(advice.map((a) => a.$1), ['A']);
+        expect(advice.single.$2['temperature_band'], 'mild');
         expect(advice.single.$2['temperature_c'], 23);
         expect(overlay(), findsNothing);
         expect(find.byType(SwipeActionCard), findsNWidgets(3));
+      }, client);
+    });
+
+    testWidgets('a picked band goes out at once, without waiting for the '
+        'weather', (tester) async {
+      await http.runWithClient(() async {
+        weatherGate = Completer<void>();
+        useTallSurface(tester);
+        await pumpApp(
+          tester,
+          const CreateOutfitPage(),
+          overrides: [
+            ...closetOverride(),
+            weatherProvider.overrideWith(
+              () => _HeldWeather(() async {
+                await weatherGate.future;
+                return weatherReply();
+              }),
+            ),
+          ],
+        );
+        await tester.pump();
+        await tester.tap(find.text('Auto').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Freezing · Below 0°C'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
+
+        expect(advice.map((a) => a.$1), ['A']);
+        expect(advice.single.$2['temperature_band'], 'freezing');
+        expect(advice.single.$2['temperature_c'], -1.5);
+        weatherGate.complete();
       }, client);
     });
 
@@ -3602,6 +3653,7 @@ void main() {
 
         expect(advice.map((a) => a.$1), ['A']);
         expect(advice.single.$2['temperature_c'], isNull);
+        expect(advice.single.$2.containsKey('temperature_band'), isFalse);
         expect(overlay(), findsNothing);
         expect(find.byType(SwipeActionCard), findsNWidgets(3));
       }, client);
@@ -3616,6 +3668,7 @@ void main() {
 
         expect(advice.map((a) => a.$1), ['A']);
         expect(advice.single.$2['temperature_c'], isNull);
+        expect(advice.single.$2.containsKey('temperature_band'), isFalse);
         expect(overlay(), findsNothing);
       }, client);
     });

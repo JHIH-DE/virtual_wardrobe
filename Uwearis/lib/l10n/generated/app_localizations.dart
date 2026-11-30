@@ -1283,6 +1283,12 @@ abstract class AppLocalizations {
   /// **'Temperature'**
   String get temperatureFieldLabel;
 
+  /// No description provided for @temperatureAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get temperatureAuto;
+
   /// No description provided for @completeWithAiUnavailable.
   ///
   /// In en, this message translates to:
@@ -2819,24 +2825,6 @@ abstract class AppLocalizations {
   /// **'No limit'**
   String get outfitTemperatureNoLimit;
 
-  /// No description provided for @outfitTemperatureResetAuto.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get outfitTemperatureResetAuto;
-
-  /// No description provided for @outfitTemperatureAutoPending.
-  ///
-  /// In en, this message translates to:
-  /// **'Will be recalculated from the garments.'**
-  String get outfitTemperatureAutoPending;
-
-  /// No description provided for @outfitTemperatureCustomize.
-  ///
-  /// In en, this message translates to:
-  /// **'Set My Own'**
-  String get outfitTemperatureCustomize;
-
   /// No description provided for @styleAuto.
   ///
   /// In en, this message translates to:
@@ -3166,6 +3154,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View Full Outfit'**
   String get viewFullOutfit;
+
+  /// No description provided for @viewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View Details'**
+  String get viewDetails;
 
   /// No description provided for @gettingStartedWelcomeTitle.
   ///
@@ -3983,12 +3977,6 @@ abstract class AppLocalizations {
   /// **'One-time purchase. Top up anytime.'**
   String get pointsAddSubtitle;
 
-  /// No description provided for @pointsIllustrativeNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Illustrative plans and prices'**
-  String get pointsIllustrativeNote;
-
   /// No description provided for @pointsOneTimeNote.
   ///
   /// In en, this message translates to:
@@ -4181,6 +4169,30 @@ abstract class AppLocalizations {
   /// **'Couldn\'t create the flat-lay right now, so the original photo will be used.'**
   String get flatLayNotCreated;
 
+  /// No description provided for @flatLayKeepCurrentAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Current Photo'**
+  String get flatLayKeepCurrentAction;
+
+  /// No description provided for @flatLayNotEnoughPointsKeepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A flat-lay would show just this item, but it needs {cost} points and you have {balance}. The current photo stays.'**
+  String flatLayNotEnoughPointsKeepBody(int cost, int balance);
+
+  /// No description provided for @flatLayFailedKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create the flat-lay. Your points were refunded, and the current photo stays.'**
+  String get flatLayFailedKeep;
+
+  /// No description provided for @flatLayNotCreatedKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create the flat-lay right now, so the current photo stays.'**
+  String get flatLayNotCreatedKeep;
+
   /// No description provided for @tripAiInsufficientPoints.
   ///
   /// In en, this message translates to:
@@ -4217,24 +4229,6 @@ abstract class AppLocalizations {
   /// **'Points are deducted when an AI feature starts. Automatically refunded if it fails.'**
   String get pointsCostsSubtitle;
 
-  /// No description provided for @pointsCostsGroupImages.
-  ///
-  /// In en, this message translates to:
-  /// **'IMAGES'**
-  String get pointsCostsGroupImages;
-
-  /// No description provided for @pointsCostsGroupWardrobe.
-  ///
-  /// In en, this message translates to:
-  /// **'WARDROBE & STYLING'**
-  String get pointsCostsGroupWardrobe;
-
-  /// No description provided for @pointsCostsGroupMatchTrips.
-  ///
-  /// In en, this message translates to:
-  /// **'MATCH A LOOK & TRIPS'**
-  String get pointsCostsGroupMatchTrips;
-
   /// No description provided for @pointsActionTryOn.
   ///
   /// In en, this message translates to:
@@ -4270,6 +4264,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Outfit suggestion'**
   String get pointsActionOutfitAdvice;
+
+  /// No description provided for @pointsCostsMatchLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Match a Look'**
+  String get pointsCostsMatchLook;
 
   /// No description provided for @pointsActionMatchLookReference.
   ///

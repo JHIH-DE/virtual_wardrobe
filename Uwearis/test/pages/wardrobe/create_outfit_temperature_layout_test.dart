@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/weather_provider.dart';
+import 'package:uwearis/data/outfit_temperature_band.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
+import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../../helpers/fake_auth.dart';
 import '../../helpers/text_scale_harness.dart';
@@ -29,10 +31,8 @@ class _FixedWeather extends WeatherNotifier {
   );
 }
 
-/// The app only shows Celsius. Values no wider than the "20°C" sample the
-/// side-by-side decision is measured with must never shrink.
-const _temperatures = [20, 35, 45, 5, 0, -5, -10, -25, -40];
-bool _noWiderThanSample(int t) => t >= -9 && t <= 99;
+/// One temperature inside each band, so every band name and range is shown.
+const _temperatures = [-5, 5, 12, 17, 22, 27, 35];
 
 void main() {
   setUpAll(loadAppFont);
@@ -41,17 +41,6 @@ void main() {
     setUpFakeAuth();
   });
 
-  final scaledDown = <String>[];
-  tearDownAll(() {
-    // ignore: avoid_print
-    print(
-      'scaleDown cases (${scaledDown.length}):\n  ${scaledDown.join('\n  ')}',
-    );
-  });
-
-  // Plus in-between widths: 385 sits just above the side-by-side threshold
-  // (~384pt at 1.0×), the one place a two-digit negative still shrinks;
-  // 375 (iPhone SE / mini) and 360 (many Android phones) already stack.
   final cases = [
     ...layoutCases,
     for (final width in [385.0, 375.0, 360.0])
@@ -60,9 +49,8 @@ void main() {
   ];
   for (final c in cases) {
     for (final t in _temperatures) {
-      testWidgets('$t°C reads inside its tile at ${describeCase(c)}', (
-        tester,
-      ) async {
+      testWidgets('the band of $t°C reads in full inside its tile at '
+          '${describeCase(c)}', (tester) async {
         applyLayoutCase(tester, c, height: 3000);
         await pumpApp(
           tester,
@@ -77,24 +65,25 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        final value = find.text('$t°C');
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(CreateOutfitPage)),
+        );
+        final band = OutfitTemperatureBand.forTemperature(t.toDouble());
+        final value = find.text(band.labelWithRange(l10n));
         final tile = find
             .ancestor(of: value, matching: find.byType(Material))
             .first;
         expectWithin(tester, value, tile);
-
-        final scale =
-            tester.getRect(value).width /
-            tester.renderObject<RenderBox>(value).size.width;
-        if (scale < 0.999) {
-          scaledDown.add(
-            '${describeCase(c)} · $t°C → ${(scale * 100).toStringAsFixed(0)}%',
-          );
-        }
-        if (_noWiderThanSample(t)) {
-          expect(scale, closeTo(1, 0.001), reason: 'must not shrink');
-        } else {
-          expect(scale, greaterThanOrEqualTo(0.85), reason: 'too small');
+        expect(isTruncated(tester, value), isFalse);
+        expectNoBrokenWords(tester, value);
+        // One line at the default size in Chinese. Longer English names and
+        // the open ends ("29°C 以上") wrap the range below instead.
+        final openEnded = band.minC == null || band.maxC == null;
+        if (c.scale == 1.0 &&
+            c.width == 390 &&
+            c.locale.languageCode == 'zh' &&
+            !openEnded) {
+          expect(renderedLineCount(tester, value), 1);
         }
       });
     }

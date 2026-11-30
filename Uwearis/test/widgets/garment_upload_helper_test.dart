@@ -316,6 +316,62 @@ void main() {
       }, () => backend(calls));
     });
 
+    testWidgets('the screen closing before the offer shows drops the kept '
+        'photo', (tester) async {
+      final calls = <String>[];
+      final pointsGate = Completer<void>();
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        calls.add('${request.method} ${path.split('/api/v1').last}');
+        if (path.endsWith('/points')) {
+          await pointsGate.future;
+          return jsonResponse(
+            envelope(pointsSummaryJson(costs: const {'flat_lay': 15})),
+          );
+        }
+        return jsonResponse(envelope(null));
+      });
+      await http.runWithClient(() async {
+        Future<Object?>? offer;
+        await pumpApp(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (pageContext) => Scaffold(
+                    body: TextButton(
+                      onPressed: () => offer = GarmentUploadHelper.offerFlatLay(
+                        pageContext,
+                        'tok',
+                        target: FlatLayOfferTarget.savedGarment,
+                      ),
+                      child: const Text('Offer'),
+                    ),
+                  ),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Offer'));
+        await tester.pump();
+
+        Navigator.of(tester.element(find.text('Offer'))).pop();
+        await tester.pumpAndSettle();
+        pointsGate.complete();
+        await driveIo(tester);
+
+        expect(await offer, isNull);
+        expect(find.text('Create a Flat-Lay Photo?'), findsNothing);
+        expect(calls, contains('DELETE /garments/flat-lay/tok'));
+      }, () => client);
+    });
+
     testWidgets('Use Original Photo drops the kept photo and charges nothing', (
       tester,
     ) async {

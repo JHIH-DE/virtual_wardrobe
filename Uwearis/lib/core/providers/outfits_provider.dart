@@ -39,8 +39,8 @@ class OutfitsNotifier extends AsyncNotifier<List<OutfitGroup>> {
   final _guard = ListRefetchGuard<OutfitGroup>();
 
   // `general` groups only (getAllOutfitGroups' default type). The sort is
-  // pinned rather than left to the backend default: Home's
-  // _latestOwnOutfit relies on state.first being the newest.
+  // pinned rather than left to the backend default: Outfits lists the
+  // newest group first.
   static Future<List<OutfitGroup>> _fetch() =>
       OutfitService().getAllOutfitGroups(sort: 'created_at_desc');
 

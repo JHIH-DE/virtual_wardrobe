@@ -29,6 +29,7 @@ import '../../../data/garment.dart';
 import '../../../data/garment_adjustment.dart';
 import '../../../data/match_a_look.dart';
 import '../../../data/outfit.dart';
+import '../../../data/outfit_temperature_band.dart';
 import '../../../data/style_type.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -44,7 +45,6 @@ import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/cards/swipe_action_card.dart';
 import '../../widgets/common/cards/category_tag.dart';
 import '../../widgets/common/field_label.dart';
-import '../../widgets/common/fields/number_stepper.dart';
 import '../../widgets/common/images/dashed_border_painter.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/app_dialog.dart';
@@ -148,9 +148,10 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   final Set<int> _lockedGarmentIds = {};
   final Set<int> _excludedGarmentIds = {};
   StyleType? _completeWithAiStyle;
-  // null = follow `WeatherData.todayMeanTemp`; set once the user nudges the
-  // stepper (this outfit only, not persisted).
-  double? _weatherTempOverrideC;
+  // null = the band of `WeatherData.todayMeanTemp`; set once the user picks
+  // one (this outfit only, not persisted).
+  OutfitTemperatureBand? _temperatureBandOverride;
+  ((TextScaler, Locale), double)? _widestTemperatureWidth;
   bool _isCompletingWithAi = false;
   // Bumped by a start or a Cancel, so a stale reply can't land.
   int _completeWithAiRun = 0;
@@ -1332,13 +1333,17 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     _pruneGarmentAdjustments();
   }
 
-  static const double _defaultTemperatureC = 20;
-
   Widget _buildFinishOutfitCard() {
     final liveTemp = ref
         .watch(weatherProvider)
         .maybeWhen(data: (w) => w.todayMeanTemp, orElse: () => null);
-    final tempC = _weatherTempOverrideC ?? liveTemp ?? _defaultTemperatureC;
+    // Null (no pick, no weather) reads "Auto": the request then carries no
+    // temperature either.
+    final band =
+        _temperatureBandOverride ??
+        (liveTemp == null
+            ? null
+            : OutfitTemperatureBand.forTemperature(liveTemp));
     final enabled =
         !isOutfitLoading && !_isCompletingWithAi && !_garmentPoolLoading;
     return AppCardShell(
@@ -1353,13 +1358,32 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         builder: (context, constraints) {
           final temperatureTile = _buildFinishOutfitTile(
             label: _l10n.temperatureFieldLabel,
-            child: NumberStepper(
-              variant: NumberStepperVariant.tile,
-              valueLabel: '${tempC.round()}°C',
-              onDecrement: () =>
-                  setState(() => _weatherTempOverrideC = tempC - 1),
-              onIncrement: () =>
-                  setState(() => _weatherTempOverrideC = tempC + 1),
+            onTap: () => _openTemperaturePicker(band),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      text: band?.label(_l10n) ?? _l10n.temperatureAuto,
+                      style: AppTextStyle.bold16,
+                      children: [
+                        if (band != null)
+                          TextSpan(
+                            text: ' · ${band.rangeLabel(_l10n)}',
+                            style: AppTextStyle.medium14.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+              ],
             ),
           );
           final styleTile = _buildFinishOutfitTile(
@@ -1384,16 +1408,12 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
               ],
             ),
           );
-          // Side by side only while half the row still fits a typical
-          // temperature at full size (minus the tile's 12px padding).
+          // Side by side only while half the row still fits every band's
+          // name and range at full size (minus the tile's 12px padding).
           final tileContentWidth =
               (constraints.maxWidth - AppDimens.cardSpacing) / 2 - 2 * 12;
           final sideBySide =
-              tileContentWidth >=
-              NumberStepper.tileWidthFor(
-                context,
-                '${_defaultTemperatureC.round()}°C',
-              );
+              tileContentWidth >= _widestTemperatureTileContent(context);
           if (!sideBySide) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1404,12 +1424,15 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
               ],
             );
           }
-          return Row(
-            children: [
-              Expanded(child: temperatureTile),
-              const SizedBox(width: AppDimens.cardSpacing),
-              Expanded(child: styleTile),
-            ],
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: temperatureTile),
+                const SizedBox(width: AppDimens.cardSpacing),
+                Expanded(child: styleTile),
+              ],
+            ),
           );
         },
       ),
@@ -1449,6 +1472,51 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     );
   }
 
+  /// The temperature tile's text plus its chevron, for the band whose name
+  /// or range is widest. Fixed strings: measured once per text scale and
+  /// locale.
+  double _widestTemperatureTileContent(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final measuredFor = (scaler, Localizations.localeOf(context));
+    final cached = _widestTemperatureWidth;
+    if (cached != null && cached.$1 == measuredFor) return cached.$2;
+    double widthOf(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    var widest = widthOf(_l10n.temperatureAuto, AppTextStyle.bold16);
+    for (final b in OutfitTemperatureBand.values) {
+      widest = [
+        widest,
+        widthOf(b.label(_l10n), AppTextStyle.bold16),
+        widthOf(b.rangeLabel(_l10n), AppTextStyle.medium14),
+      ].reduce((a, c) => a > c ? a : c);
+    }
+    final width = widest + 20;
+    _widestTemperatureWidth = (measuredFor, width);
+    return width;
+  }
+
+  Future<void> _openTemperaturePicker(OutfitTemperatureBand? current) async {
+    final picked = await showSingleChoiceSheet<OutfitTemperatureBand>(
+      context,
+      title: _l10n.temperatureFieldLabel,
+      options: OutfitTemperatureBand.values,
+      selected: current,
+      labelOf: (b) => b.labelWithRange(_l10n),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _temperatureBandOverride = picked);
+  }
+
   /// Options are records so "Auto" (null style) differs from a dismissed
   /// sheet.
   Future<void> _openStylePicker() async {
@@ -1486,10 +1554,16 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     final session = AuthStorage.sessionEpoch;
     setState(() => _isCompletingWithAi = true);
     try {
-      // null lets the backend decide.
+      // Both null (no pick, no weather) lets the backend decide.
+      final picked = _temperatureBandOverride;
       final temperatureC =
-          _weatherTempOverrideC ??
+          picked?.representativeC ??
           (await _fetchWeatherBestEffort())?.todayMeanTemp;
+      final temperatureBand =
+          picked ??
+          (temperatureC == null
+              ? null
+              : OutfitTemperatureBand.forTemperature(temperatureC));
       // The advice is charged: never send it under the next account.
       if (AuthStorage.sessionEpoch != session) throw SessionChangedException();
       final keep = {..._lockedGarmentIds};
@@ -1497,6 +1571,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         garmentIds: keep.toList(),
         excludeGarmentIds: _excludedGarmentIds.toList(),
         style: _completeWithAiStyle,
+        temperatureBand: temperatureBand,
         temperatureC: temperatureC,
       );
       if (!mounted || run != _completeWithAiRun) return;

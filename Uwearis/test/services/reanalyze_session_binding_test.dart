@@ -91,7 +91,7 @@ void main() {
   });
 
   Future<Map<String, dynamic>> run(_Backend b) => http.runWithClient(
-    () => GarmentService().reanalyzeGarment(_garmentId),
+    () async => (await GarmentService().reanalyzeGarment(_garmentId)).metadata,
     b.client,
   );
 

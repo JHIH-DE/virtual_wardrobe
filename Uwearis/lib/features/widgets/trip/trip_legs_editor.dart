@@ -157,13 +157,13 @@ class _TripLegsEditorState extends State<TripLegsEditor> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              const Icon(Icons.add, size: 20, color: AppColors.textSecondary),
+              const Icon(Icons.add, size: 20, color: AppColors.accent),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   l10n.addDestination,
                   style: AppTextStyle.medium14.copyWith(
-                    color: AppColors.textSecondary,
+                    color: AppColors.accent,
                   ),
                 ),
               ),

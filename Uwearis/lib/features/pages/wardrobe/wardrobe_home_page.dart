@@ -119,10 +119,18 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
   List<Outfit> get _ownOutfits =>
       outfitGroupCovers(_trustedValue(outfitsProvider) ?? const []);
 
-  /// Shown in place of Today's Outfit when today has no plan. `.first` is
-  /// the newest because [OutfitsNotifier] fetches `created_at_desc`.
-  Outfit? get _latestOwnOutfit =>
-      _ownOutfits.isNotEmpty ? _ownOutfits.first : null;
+  /// Shown in place of Today's Outfit when today has no plan: the newest
+  /// version of any group, not the newest group's cover, so a version just
+  /// added to an older group shows too. Ids follow creation order.
+  Outfit? get _latestOwnOutfit {
+    Outfit? latest;
+    for (final group in _trustedValue(outfitsProvider) ?? const []) {
+      for (final outfit in group.versions) {
+        if (latest == null || outfit.id > latest.id) latest = outfit;
+      }
+    }
+    return latest;
+  }
 
   // Getting Started is derived from real data, never an isFirstLogin-style
   // flag, so a returning user skips it and a mid-setup user lands on the

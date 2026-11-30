@@ -29,6 +29,7 @@ import 'package:uwearis/features/pages/wardrobe/today_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_home_page.dart';
 import 'package:uwearis/features/widgets/common/carousel_dots_indicator.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
+import 'package:uwearis/features/widgets/common/images/refreshable_network_image.dart';
 
 import '../../helpers/fake_auth.dart';
 import '../../helpers/mock_http.dart';
@@ -200,6 +201,21 @@ class _FakeProfileNotifier extends ProfileNotifier {
 }
 
 /// Defaults to one created outfit.
+class _GroupsOutfitsNotifier extends _FakeOutfitsNotifier {
+  _GroupsOutfitsNotifier(this.groups);
+
+  List<OutfitGroup> groups;
+
+  @override
+  Future<List<OutfitGroup>> build() async => groups;
+
+  @override
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    state = AsyncData(groups);
+  }
+}
+
 class _FakeOutfitsNotifier extends OutfitsNotifier {
   _FakeOutfitsNotifier({List<Outfit>? outfits})
     : outfits = outfits ?? _oneOutfit;
@@ -653,6 +669,56 @@ void main() {
       expect(find.text('No outfit image yet'), findsNothing);
       expect(find.text("Today's Outfit"), findsNothing);
       expect(find.text('Your Latest Outfit'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the latest-outfit fallback is the newest version of any group, and '
+    'follows a version added to an older group after a refresh',
+    (tester) async {
+      Outfit version(int id, int groupId) => Outfit(
+        id: id,
+        groupId: groupId,
+        imageUrl: 'https://example.com/outfit-$id.jpg',
+      );
+      final outfits = _GroupsOutfitsNotifier([
+        OutfitGroup(groupId: 2, versions: [version(20, 2)]),
+        OutfitGroup(groupId: 1, versions: [version(10, 1), version(25, 1)]),
+      ]);
+      await pumpApp(
+        tester,
+        WardrobeHomePage(now: () => DateTime(2026, 9, 17, 10)),
+        overrides: overridesWith(
+          _FakeDailyOutfitNotifier(const []),
+          outfits: outfits,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      Finder imageOf(int id) => find.byWidgetPredicate(
+        (w) =>
+            w is RefreshableNetworkImage &&
+            w.imageUrl == 'https://example.com/outfit-$id.jpg',
+      );
+      expect(find.text('Your Latest Outfit'), findsOneWidget);
+      expect(imageOf(25), findsOneWidget);
+
+      outfits.groups = [
+        OutfitGroup(groupId: 2, versions: [version(20, 2)]),
+        OutfitGroup(
+          groupId: 1,
+          versions: [version(10, 1), version(25, 1), version(30, 1)],
+        ),
+      ];
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WardrobeHomePage)),
+      );
+      await container.read(outfitsProvider.notifier).refresh();
+      await tester.pump();
+
+      expect(imageOf(30), findsOneWidget);
+      expect(imageOf(25), findsNothing);
     },
   );
 

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:uwearis/features/pages/settings/points_activity_page.dart';
 import 'package:uwearis/features/pages/settings/points_page.dart';
+import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/data/points.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
 import 'package:uwearis/l10n/points_localization.dart';
@@ -94,32 +95,63 @@ void main() {
 
     await tester.tap(find.byTooltip('Points per feature'));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(AppDialog), findsOneWidget);
     expect(find.text('Points per feature'), findsOneWidget);
-    for (final group in [
-      'IMAGES',
-      'WARDROBE & STYLING',
-      'MATCH A LOOK & TRIPS',
-    ]) {
-      expect(find.text(group), findsOneWidget);
-    }
-    // Every feature sits in exactly one group.
     final l10n = lookupAppLocalizations(const Locale('en'));
-    for (final action in PointsAction.values) {
+    for (final action in [
+      PointsAction.tryOn,
+      PointsAction.flatLay,
+      PointsAction.baseModel,
+      PointsAction.closetAnalysis,
+      PointsAction.outfitAdvice,
+      PointsAction.tripOutfits,
+    ]) {
       expect(find.text(action.localizedLabel(l10n)), findsOneWidget);
     }
-    expect(find.text('\u{FFFC} 30', findRichText: true), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('IMAGES')).dy,
-      lessThan(tester.getTopLeft(find.text('Virtual try-on')).dy),
+    // Match a Look's two charges are one row priced at their sum; garment
+    // analysis is free and trip packing analysis is never charged from the
+    // app, so neither is listed.
+    for (final action in [
+      PointsAction.garmentAnalysis,
+      PointsAction.matchLookReference,
+      PointsAction.matchLookMatch,
+      PointsAction.tripPacking,
+    ]) {
+      expect(find.text(action.localizedLabel(l10n)), findsNothing);
+    }
+    final matchLookRow = find.ancestor(
+      of: find.text('Match a Look'),
+      matching: find.byType(Row),
     );
+    expect(
+      find.descendant(
+        of: matchLookRow,
+        matching: find.text('\u{FFFC} 2', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('\u{FFFC} 30', findRichText: true), findsOneWidget);
+    // No groups: one list, most expensive first; a tie keeps the fixed
+    // order (Outfit suggestion before Match a Look, both 2 here).
+    final tops = [
+      'Virtual try-on', // 30
+      'Model generation', // 22
+      'Flat-lay photo', // 20
+      'Trip outfit suggestions', // 8
+      'Closet analysis', // 3
+      'Outfit suggestion', // 2
+      'Match a Look', // 1 + 1
+    ].map((label) => tester.getTopLeft(find.text(label)).dy).toList();
+    expect(tops, [...tops]..sort());
+    expect(tops.toSet().length, tops.length);
 
-    await tester.tap(find.byIcon(Icons.close));
+    expect(find.text('OK'), findsOneWidget);
+    await tester.tap(find.byKey(AppDialog.dismissButtonKey));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(AppDialog), findsNothing);
   });
 
-  testWidgets('a group with no priced feature is left out', (tester) async {
+  testWidgets('a feature with no price is left out', (tester) async {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -130,9 +162,19 @@ void main() {
 
     await tester.tap(find.byTooltip('Points per feature'));
     await tester.pumpAndSettle();
-    expect(find.text('IMAGES'), findsOneWidget);
-    expect(find.text('WARDROBE & STYLING'), findsNothing);
-    expect(find.text('MATCH A LOOK & TRIPS'), findsNothing);
+    expect(find.text('Virtual try-on'), findsOneWidget);
+    expect(find.text('Flat-lay photo'), findsNothing);
+    expect(find.text('Match a Look'), findsNothing);
+  });
+
+  testWidgets('View activity opens the points activity page', (tester) async {
+    await http.runWithClient(() async {
+      await pumpApp(tester, const PointsPage());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View activity'));
+      await tester.pumpAndSettle();
+    }, _client());
+    expect(find.byType(PointsActivityPage), findsOneWidget);
   });
 
   testWidgets('no costs hides the info button', (tester) async {

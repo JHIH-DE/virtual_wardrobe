@@ -22,6 +22,8 @@ import 'package:uwearis/data/outfit_group.dart';
 import 'package:uwearis/features/widgets/common/fields/number_stepper.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
+import 'package:uwearis/features/widgets/garment/garment_detail_dialog.dart';
+import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
 import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/circle_icon_button.dart';
 import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
@@ -499,6 +501,69 @@ void main() {
         await tester.pump();
 
         expect(find.byIcon(Icons.error), findsNothing);
+      }, () => client);
+    },
+  );
+
+  testWidgets(
+    "the garment dialog's View Details opens Garment Details, and back "
+    'returns to this outfit',
+    (tester) async {
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/garments/62')) {
+          return jsonResponse(
+            envelope({
+              'id': 62,
+              'name': 'Cream Cardigan',
+              'category': 'Top',
+              'sub_category': 'Cardigans',
+              'upload_url': '',
+              'object_name': '',
+              'image_url': '',
+              'brand': 'Ray BEAMS',
+            }),
+          );
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+
+      await http.runWithClient(() async {
+        useTallSurface(tester);
+        await pumpApp(
+          tester,
+          OutfitDetailsPage(outfit: _outfit(garmentIds: [62], groupId: 705)),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        await tester.tap(find.text('Cream Cardigan'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Ray BEAMS'), findsNothing);
+
+        await tester.tap(find.text('View Details'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(GarmentDetailDialog), findsNothing);
+        expect(find.byType(GarmentDetailsPage), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(GarmentDetailsPage), findsNothing);
+        expect(find.byType(OutfitDetailsPage), findsOneWidget);
+        expect(find.text('Cream Cardigan'), findsOneWidget);
+
+        // garmentsProvider's list doesn't hold it (empty here): that alone
+        // isn't a delete, so it isn't flagged as removed from the closet.
+        await tester.tap(find.text('Cream Cardigan'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(GarmentDetailDialog), findsOneWidget);
+        expect(
+          find.text('This item has been removed from your closet.'),
+          findsNothing,
+        );
       }, () => client);
     },
   );
@@ -1113,12 +1178,10 @@ void main() {
           tester,
           outfit: withTemperature(15, 21, OutfitTemperatureSource.auto),
         );
-        expect(find.text('Reset'), findsNothing);
-
         await tester.tap(stepButton('Highest', Icons.add_circle_outline));
         await tester.tap(stepButton('Highest', Icons.add_circle_outline));
         await settle(tester);
-        expect(find.text('Reset'), findsOneWidget);
+        expect(find.text('Reset'), findsNothing);
 
         await dismissSheet(tester);
         expect(patches.single['suitable_temp_min_c'], 15);
@@ -1159,46 +1222,6 @@ void main() {
         final highest = tester.widget<NumberStepper>(stepperFor('Highest'));
         expect(lowest.onIncrement, isNull);
         expect(highest.onDecrement, isNull);
-      }, tagsClient);
-    });
-
-    testWidgets('Reset on a manual range sends two nulls and shows '
-        'the recalculated range', (tester) async {
-      await http.runWithClient(() async {
-        await openSheet(
-          tester,
-          outfit: withTemperature(18, 27, OutfitTemperatureSource.manual),
-        );
-        expect(find.text('Reset'), findsOneWidget);
-
-        await tester.tap(find.text('Reset'));
-        await settle(tester);
-        expect(find.byType(NumberStepper), findsNothing);
-        expect(find.text('Reset'), findsNothing);
-
-        await dismissSheet(tester);
-        expect(patches.single.containsKey('suitable_temp_min_c'), isTrue);
-        expect(patches.single['suitable_temp_min_c'], isNull);
-        expect(patches.single['suitable_temp_max_c'], isNull);
-        expect(find.text('15°C - 21°C'), findsOneWidget);
-      }, tagsClient);
-    });
-
-    testWidgets('Set My Own after a reset keeps the manual range unsent', (
-      tester,
-    ) async {
-      await http.runWithClient(() async {
-        await openSheet(
-          tester,
-          outfit: withTemperature(18, 27, OutfitTemperatureSource.manual),
-        );
-        await tester.tap(find.text('Reset'));
-        await settle(tester);
-        await tester.tap(find.text('Set My Own'));
-        await settle(tester);
-        await dismissSheet(tester);
-
-        expect(patches, isEmpty);
       }, tagsClient);
     });
 

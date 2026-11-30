@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../data/outfit_temperature_band.dart';
 import '../../data/style_type.dart';
 import '../config/app_config.dart';
 import '../utils/analytics.dart';
@@ -24,17 +25,22 @@ class GarmentRecommendationService with BaseService {
   Future<List<int>> completeOutfit({
     required List<int> garmentIds,
     StyleType? style,
+    OutfitTemperatureBand? temperatureBand,
     double? temperatureC,
     List<int> excludeGarmentIds = const [],
   }) async {
     debugLog(
       '--- completeOutfit: garmentIds=$garmentIds '
       'excludeGarmentIds=$excludeGarmentIds '
-      'style=${style?.apiValue} ---',
+      'style=${style?.apiValue} '
+      'temperatureBand=${temperatureBand?.apiValue} ---',
     );
     final uri = Uri.parse(_baseUrl);
     final payload = <String, dynamic>{
       'style': ?style?.apiValue,
+      // The backend reads temperature_band first; temperature_c is for
+      // backends that predate it.
+      'temperature_band': ?temperatureBand?.apiValue,
       'temperature_c': temperatureC,
       'garment_ids': garmentIds,
       'exclude_garment_ids': excludeGarmentIds,

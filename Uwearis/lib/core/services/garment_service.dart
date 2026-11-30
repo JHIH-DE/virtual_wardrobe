@@ -46,6 +46,18 @@ class AnalyzeGarmentResult {
   });
 }
 
+/// A saved garment's re-analysis. [flatLayToken] is set when its original
+/// photo is worn: ask, then [GarmentService.generateFlatLay] (which replaces
+/// the garment's image) or [GarmentService.discardFlatLay].
+typedef ReanalysisResult = ({
+  Map<String, dynamic> metadata,
+  String? flatLayToken,
+});
+
+/// [garment] is set only for a re-analysis token: the garment with its
+/// image already replaced by the flat-lay.
+typedef FlatLayResult = ({String path, Garment? garment});
+
 /// Non-2xx, non-401 `closet-analysis` response, carrying the backend's
 /// `error_code` (e.g. `GARMENT_NOT_FOUND`).
 class ClosetAnalysisException implements Exception {
@@ -261,11 +273,13 @@ class GarmentService with BaseService {
 
   /// Without [includeDeleted], a soft-deleted id 404s like a nonexistent
   /// one — pass it when the id may be stale (e.g. an outfit's garment_ids).
+  /// [refresh] skips the cache (the backend changed it behind our back).
   Future<Garment> getGarment(
     int garmentId, {
     bool includeDeleted = false,
+    bool refresh = false,
   }) async {
-    final cached = _cache[garmentId];
+    final cached = refresh ? null : _cache[garmentId];
     if (cached != null) {
       final url = cached.imageUrl;
       final stale = url != null && url.isNotEmpty && isSignedUrlExpired(url);
@@ -448,11 +462,12 @@ class GarmentService with BaseService {
   }
 
   /// Turns the photo kept under [token] into a flat-lay (charged) and returns
-  /// the local path of the cut-out. The backend charges a token at most once
+  /// the local path of the cut-out. A re-analysis token also replaces its
+  /// garment's image; the updated garment comes back and is cached. The backend charges a token at most once
   /// and replays a finished result, so a lost reply (timeout, dropped
   /// connection) or a 409 `FLAT_LAY_IN_PROGRESS` is retried with the same
   /// token; anything else is thrown. Bound to the session it started in.
-  Future<String> generateFlatLay(String token) async {
+  Future<FlatLayResult> generateFlatLay(String token) async {
     debugLog('--- generateFlatLay ---');
     final ensureSession = sessionGuard();
     final uri = Uri.parse('$_baseUrl/flat-lay/${Uri.encodeComponent(token)}');
@@ -471,11 +486,15 @@ class GarmentService with BaseService {
           ),
         );
         final data = decodeMap(res, op: 'generateFlatLay')['data'];
-        final path = await _writeProcessedImage(
-          data is Map<String, dynamic> ? data['processed_image_base64'] : null,
-        );
+        final map = data is Map<String, dynamic> ? data : null;
+        final path = await _writeProcessedImage(map?['processed_image_base64']);
         if (path == null) throw Exception('generateFlatLay: no image');
-        return path;
+        final garmentJson = map?['garment'];
+        final garment = garmentJson is Map<String, dynamic>
+            ? Garment.fromJson(garmentJson)
+            : null;
+        if (garment?.id != null) _cache[garment!.id!] = garment;
+        return (path: path, garment: garment);
       } on ApiException catch (e) {
         if (e.statusCode != 409 ||
             e.errorCode != flatLayInProgressErrorCode ||
@@ -531,16 +550,25 @@ class GarmentService with BaseService {
     return SubCategoryCatalog.fromJson(data);
   }
 
-  /// Re-runs analyze-instant on a saved garment's stored photo. Only the
-  /// metadata comes back — PATCH can't replace an existing garment's image.
-  /// Reads the garment, downloads its photo, sends it to analyze-instant
-  /// (charged). All of it belongs to the session it started in: once that
-  /// has ended, the photo isn't sent — the charge would land on the next
-  /// account — and it throws [SessionChangedException].
-  Future<Map<String, dynamic>> reanalyzeGarment(int garmentId) async {
+  /// Re-analyzes a saved garment (free); the garment itself is unchanged
+  /// here, but a returned [ReanalysisResult.flatLayToken] can lead to
+  /// [generateFlatLay] replacing its image. With a kept original photo the
+  /// backend analyzes that one; otherwise this downloads the garment's
+  /// current photo and sends it to analyze-instant. All of it belongs to the
+  /// session it started in: once that has ended, nothing more is sent (the
+  /// next account's data isn't this flow's) and it throws
+  /// [SessionChangedException].
+  Future<ReanalysisResult> reanalyzeGarment(int garmentId) async {
     final ensureSession = sessionGuard();
     final garment = await getGarment(garmentId);
     debugLog('--- reanalyzeGarment: $garmentId ---');
+    // The backend refuses a hidden garment's original; its current photo
+    // still works.
+    if (garment.hasOriginalPhoto && !garment.isDeleted) {
+      ensureSession();
+      final fromOriginal = await _reanalyzeOriginal(garmentId);
+      if (fromOriginal != null) return fromOriginal;
+    }
     final imageUrl = garment.imageUrl;
     if (imageUrl == null || imageUrl.isEmpty) {
       throw Exception('reanalyzeGarment: garment has no image');
@@ -568,8 +596,44 @@ class GarmentService with BaseService {
         contentType: MediaType.parse(mimeType),
       ),
     );
-    return (data['metadata'] as Map<String, dynamic>?) ?? {};
+    return (
+      metadata: (data['metadata'] as Map<String, dynamic>?) ?? {},
+      flatLayToken: null,
+    );
   }
+
+  /// Null when the original is gone after all, or the backend predates this
+  /// endpoint (404 without a code, 405): the caller falls back to the
+  /// current photo.
+  Future<ReanalysisResult?> _reanalyzeOriginal(int garmentId) async {
+    final uri = Uri.parse('$_baseUrl/$garmentId/reanalyze');
+    final res = await withAuth(
+      (token) => http
+          .post(uri, headers: authHeaders(token))
+          // Backend caps analysis at 100s (AI_ANALYSIS_TIMEOUT).
+          .timeout(const Duration(seconds: 110)),
+    );
+    final Map<String, dynamic> envelope;
+    try {
+      envelope = decodeMap(res, op: 'reanalyzeGarment');
+    } on ApiException catch (e) {
+      final noOriginal =
+          e.statusCode == 404 &&
+          (e.errorCode == null || e.errorCode == originalNotFoundErrorCode);
+      if (noOriginal || e.statusCode == 405) return null;
+      rethrow;
+    }
+    final data = (envelope['data'] as Map<String, dynamic>?) ?? {};
+    final token = data['flat_lay_token'];
+    return (
+      metadata: (data['metadata'] as Map<String, dynamic>?) ?? {},
+      flatLayToken: data['flat_lay_available'] == true && token is String
+          ? token
+          : null,
+    );
+  }
+
+  static const originalNotFoundErrorCode = 'GARMENT_ORIGINAL_NOT_FOUND';
 
   /// [buildFile] runs per attempt: a MultipartFile can be sent only once,
   /// and [withAuth] may retry after a token refresh.
@@ -577,20 +641,17 @@ class GarmentService with BaseService {
     Future<http.MultipartFile> Function() buildFile,
   ) async {
     final uri = Uri.parse('$_baseUrl/analyze-instant');
-    final res = await PointsService.charged(
-      feature: ChargedFeature.garmentAnalyze,
-      () => withAuth((token) async {
-        final request = http.MultipartRequest('POST', uri);
-        request.headers['Authorization'] = 'Bearer $token';
-        request.files.add(await buildFile());
-        // Backend caps analysis at 100s (AI_ANALYSIS_TIMEOUT); the headroom
-        // lets the server's own error arrive before a client timeout.
-        final streamedRes = await request.send().timeout(
-          const Duration(seconds: 110),
-        );
-        return http.Response.fromStream(streamedRes);
-      }),
-    );
+    final res = await withAuth((token) async {
+      final request = http.MultipartRequest('POST', uri);
+      request.headers['Authorization'] = 'Bearer $token';
+      request.files.add(await buildFile());
+      // Backend caps analysis at 100s (AI_ANALYSIS_TIMEOUT); the headroom
+      // lets the server's own error arrive before a client timeout.
+      final streamedRes = await request.send().timeout(
+        const Duration(seconds: 110),
+      );
+      return http.Response.fromStream(streamedRes);
+    });
     final envelope = decodeMap(res, op: 'analyzeInstantGarment');
     return (envelope['data'] as Map<String, dynamic>?) ?? {};
   }

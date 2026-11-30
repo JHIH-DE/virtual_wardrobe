@@ -26,6 +26,32 @@ enum OutfitTemperatureBand {
     return null;
   }
 
+  /// The band holding a real air temperature [c].
+  static OutfitTemperatureBand forTemperature(double c) {
+    for (final b in values) {
+      if ((b.minC == null || c >= b.minC!) && (b.maxC == null || c < b.maxC!)) {
+        return b;
+      }
+    }
+    return values.last;
+  }
+
+  /// A single temperature inside the band, for backends that predate
+  /// `temperature_band` and only read `temperature_c`. An open end counts
+  /// 3°C wide, like the backend's band points.
+  double get representativeC {
+    final lo = minC ?? maxC! - 3;
+    final hi = maxC ?? minC! + 3;
+    return (lo + hi) / 2;
+  }
+
+  String rangeLabel(AppLocalizations l10n) =>
+      temperatureRangeLabel(l10n, minC, maxC);
+
+  /// "Mild · 20–25°C".
+  String labelWithRange(AppLocalizations l10n) =>
+      '${label(l10n)} · ${rangeLabel(l10n)}';
+
   /// Whether [outfit] suits some temperature in this band. An outfit with
   /// no range, or an empty one, suits none.
   bool includes(Outfit outfit) {
@@ -48,3 +74,21 @@ enum OutfitTemperatureBand {
     hot => l10n.temperatureBandNameHot,
   };
 }
+
+/// "Below 0°C", "15–20°C", "29°C and above"; a null end is open.
+String temperatureRangeLabel(AppLocalizations l10n, num? min, num? max) {
+  if (min == null && max != null) {
+    return l10n.temperatureBandBelow(_formatDegrees(max));
+  }
+  if (max == null && min != null) {
+    return l10n.temperatureBandAbove(_formatDegrees(min));
+  }
+  return l10n.temperatureBandRange(
+    _formatDegrees(min ?? 0),
+    _formatDegrees(max ?? 0),
+  );
+}
+
+String _formatDegrees(num value) => value == value.roundToDouble()
+    ? value.toInt().toString()
+    : value.toStringAsFixed(1);

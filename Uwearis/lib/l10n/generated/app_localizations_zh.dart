@@ -636,6 +636,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get temperatureFieldLabel => '溫度';
 
   @override
+  String get temperatureAuto => '自动';
+
+  @override
   String get completeWithAiUnavailable => 'AI 無法完成穿搭建議，請稍後再試。';
 
   @override
@@ -1413,15 +1416,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outfitTemperatureNoLimit => '不限';
 
   @override
-  String get outfitTemperatureResetAuto => '重設';
-
-  @override
-  String get outfitTemperatureAutoPending => '將依衣物重新計算。';
-
-  @override
-  String get outfitTemperatureCustomize => '自行設定';
-
-  @override
   String get styleAuto => '自動';
 
   @override
@@ -1589,6 +1583,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get viewFullOutfit => '查看完整穿搭';
+
+  @override
+  String get viewDetails => '查看详情';
 
   @override
   String get gettingStartedWelcomeTitle => '你的第一套穿搭，\n從這裡開始';
@@ -2038,9 +2035,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pointsAddSubtitle => '单次购买，随时充值。';
 
   @override
-  String get pointsIllustrativeNote => '方案与价格仅供示意';
-
-  @override
   String get pointsOneTimeNote => 'Plus 每月自动续订，可随时取消。';
 
   @override
@@ -2159,6 +2153,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get flatLayNotCreated => '目前无法生成平铺图，先使用原图。';
 
   @override
+  String get flatLayKeepCurrentAction => '保留当前照片';
+
+  @override
+  String flatLayNotEnoughPointsKeepBody(int cost, int balance) {
+    return '生成平铺图需要 $cost 点，你目前有 $balance 点，这次先保留当前照片。';
+  }
+
+  @override
+  String get flatLayFailedKeep => '平铺图生成失败，点数已退回，保留当前照片。';
+
+  @override
+  String get flatLayNotCreatedKeep => '目前无法生成平铺图，保留当前照片。';
+
+  @override
   String get tripAiInsufficientPoints => '已加入你的穿搭，但点数不足，没有进行 AI 搭配。';
 
   @override
@@ -2181,15 +2189,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pointsCostsSubtitle => 'AI 功能开始时扣点，失败会自动退回。';
 
   @override
-  String get pointsCostsGroupImages => '图片';
-
-  @override
-  String get pointsCostsGroupWardrobe => '衣橱与穿搭';
-
-  @override
-  String get pointsCostsGroupMatchTrips => '比对穿搭与旅行';
-
-  @override
   String get pointsActionTryOn => '虚拟试穿';
 
   @override
@@ -2206,6 +2205,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pointsActionOutfitAdvice => '穿搭建议';
+
+  @override
+  String get pointsCostsMatchLook => 'Match a Look';
 
   @override
   String get pointsActionMatchLookReference => 'Match a Look 参考照分析';
@@ -2927,6 +2929,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get temperatureFieldLabel => '溫度';
+
+  @override
+  String get temperatureAuto => '自動';
 
   @override
   String get completeWithAiUnavailable => 'AI 無法完成穿搭建議，請稍後再試。';
@@ -3706,15 +3711,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get outfitTemperatureNoLimit => '不限';
 
   @override
-  String get outfitTemperatureResetAuto => '重設';
-
-  @override
-  String get outfitTemperatureAutoPending => '將依衣物重新計算。';
-
-  @override
-  String get outfitTemperatureCustomize => '自行設定';
-
-  @override
   String get styleAuto => '自動';
 
   @override
@@ -3882,6 +3878,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get viewFullOutfit => '查看完整穿搭';
+
+  @override
+  String get viewDetails => '查看詳情';
 
   @override
   String get gettingStartedWelcomeTitle => '你的第一套穿搭，\n從這裡開始';
@@ -4331,9 +4330,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pointsAddSubtitle => '單次購買，隨時加值。';
 
   @override
-  String get pointsIllustrativeNote => '方案與價格僅供示意';
-
-  @override
   String get pointsOneTimeNote => 'Plus 每月自動續訂，可隨時取消。';
 
   @override
@@ -4452,6 +4448,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get flatLayNotCreated => '目前無法產生平放圖，先使用原圖。';
 
   @override
+  String get flatLayKeepCurrentAction => '保留目前照片';
+
+  @override
+  String flatLayNotEnoughPointsKeepBody(int cost, int balance) {
+    return '產生平放圖需要 $cost 點，你目前有 $balance 點，這次先保留目前照片。';
+  }
+
+  @override
+  String get flatLayFailedKeep => '平放圖產生失敗，點數已退回，保留目前照片。';
+
+  @override
+  String get flatLayNotCreatedKeep => '目前無法產生平放圖，保留目前照片。';
+
+  @override
   String get tripAiInsufficientPoints => '已加入你的穿搭，但點數不足，沒有進行 AI 搭配。';
 
   @override
@@ -4474,15 +4484,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pointsCostsSubtitle => 'AI 功能開始時扣點，失敗會自動退回。';
 
   @override
-  String get pointsCostsGroupImages => '圖片';
-
-  @override
-  String get pointsCostsGroupWardrobe => '衣櫥與穿搭';
-
-  @override
-  String get pointsCostsGroupMatchTrips => '比對穿搭與旅行';
-
-  @override
   String get pointsActionTryOn => '虛擬試穿';
 
   @override
@@ -4499,6 +4500,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pointsActionOutfitAdvice => '穿搭建議';
+
+  @override
+  String get pointsCostsMatchLook => 'Match a Look';
 
   @override
   String get pointsActionMatchLookReference => 'Match a Look 參考照分析';

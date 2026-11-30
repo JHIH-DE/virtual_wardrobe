@@ -12,6 +12,8 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../common/app_divider.dart';
 import '../common/buttons/action_button.dart';
 import '../common/cards/category_tag.dart';
+import '../common/overlays/app_dialog.dart';
+import '../common/overlays/dialog_glass_panel.dart';
 import '../common/overlays/error_dialog.dart';
 import '../common/overlays/inline_error_text.dart';
 import 'garment_image.dart';
@@ -22,12 +24,25 @@ import 'garment_image.dart';
 class GarmentDetailDialog extends StatefulWidget {
   final Garment garment;
 
-  const GarmentDetailDialog({super.key, required this.garment});
+  /// Adds View Details (not for a soft-deleted garment): the dialog closes,
+  /// then this runs — the caller pushes Garment Details over its own page.
+  final VoidCallback? onViewDetails;
 
-  static Future<Garment?> show(BuildContext context, Garment garment) {
+  const GarmentDetailDialog({
+    super.key,
+    required this.garment,
+    this.onViewDetails,
+  });
+
+  static Future<Garment?> show(
+    BuildContext context,
+    Garment garment, {
+    VoidCallback? onViewDetails,
+  }) {
     return showDialog<Garment>(
       context: context,
-      builder: (_) => GarmentDetailDialog(garment: garment),
+      builder: (_) =>
+          GarmentDetailDialog(garment: garment, onViewDetails: onViewDetails),
     );
   }
 
@@ -68,82 +83,96 @@ class _GarmentDetailDialogState extends State<GarmentDetailDialog> {
     final l10n = AppLocalizations.of(context);
     final garment = widget.garment;
     return Dialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      child: DialogGlassPanel(
         borderRadius: BorderRadius.circular(AppDimens.dialogRadius),
-      ),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => Navigator.of(context).pop(),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    border: Border.all(color: AppColors.borderSubtle),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: GarmentImage(
-                    url: garment.imageUrl,
-                    garmentId: garment.id,
-                    cacheKey: garment.imageCacheKey,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              CategoryTag(label: garment.category.localizedLabel(context)),
-              const SizedBox(height: 10),
-              Text(garment.name, style: AppTextStyle.bold20),
-              if (garment.color != null && garment.color!.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  garment.color!,
-                  style: AppTextStyle.regular14.copyWith(
-                    color: AppColors.textSecondary,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).pop(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: AppColors.pageBackground,
+                      border: Border.all(color: AppColors.borderSubtle),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: GarmentImage(
+                      url: garment.imageUrl,
+                      garmentId: garment.id,
+                      cacheKey: garment.imageCacheKey,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
-              ],
-              if (_hasDetailRows(garment)) ...[
-                const AppDivider(topSpacing: 14, bottomSpacing: 12),
-                if (garment.brand != null && garment.brand!.isNotEmpty) ...[
-                  _detailRow(l10n.brand, garment.brand!),
-                  if (garment.price != null) const SizedBox(height: 8),
+                const SizedBox(height: 16),
+                CategoryTag(label: garment.category.localizedLabel(context)),
+                const SizedBox(height: 10),
+                Text(garment.name, style: AppTextStyle.bold20),
+                if (garment.color != null && garment.color!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    garment.color!,
+                    style: AppTextStyle.regular14.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
-                if (garment.price != null)
+                if (garment.price != null) ...[
+                  const AppDivider(topSpacing: 14, bottomSpacing: 12),
                   _detailRow(
                     l10n.price,
                     '\$${garment.price!.toStringAsFixed(0)}',
                   ),
-                const AppDivider(topSpacing: 12, bottomSpacing: 16),
+                  const AppDivider(topSpacing: 12, bottomSpacing: 16),
+                ] else if (_showsViewDetails)
+                  const SizedBox(height: 20),
+                if (_showsViewDetails) ...[
+                  ActionButton(
+                    label: l10n.viewDetails,
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onViewDetails!();
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  AppDialog.secondaryButton(
+                    MaterialLocalizations.of(context).closeButtonLabel,
+                    () => Navigator.of(context).pop(),
+                  ),
+                ],
+                if (garment.isDeleted) ...[
+                  InlineErrorText(
+                    message: l10n.garmentRemovedFromClosetNotice,
+                    padding: const EdgeInsets.only(bottom: 12),
+                  ),
+                  ActionButton(
+                    label: l10n.addBackToCloset,
+                    onPressed: _restoring ? null : _restore,
+                  ),
+                ],
               ],
-              if (garment.isDeleted) ...[
-                InlineErrorText(
-                  message: l10n.garmentRemovedFromClosetNotice,
-                  padding: const EdgeInsets.only(bottom: 12),
-                ),
-                ActionButton(
-                  label: l10n.addBackToCloset,
-                  onPressed: _restoring ? null : _restore,
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  bool _hasDetailRows(Garment garment) =>
-      (garment.brand != null && garment.brand!.isNotEmpty) ||
-      garment.price != null;
+  bool get _showsViewDetails =>
+      widget.onViewDetails != null &&
+      widget.garment.id != null &&
+      !widget.garment.isDeleted;
 
   Widget _detailRow(String label, String value) {
     return Row(

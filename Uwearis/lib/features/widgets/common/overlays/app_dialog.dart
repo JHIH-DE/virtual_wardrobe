@@ -82,15 +82,15 @@ class AppDialog extends StatelessWidget {
           onPressed: close,
         ),
       if (secondaryLabel != null)
-        _buildSecondaryButton(secondaryLabel!, onSecondary)
+        secondaryButton(secondaryLabel!, onSecondary)
       else if (auto && primaryLabel != null)
-        _buildSecondaryButton(
+        secondaryButton(
           materialL10n.cancelButtonLabel,
           close,
           key: dismissButtonKey,
         ),
       if (!auto)
-        _buildSecondaryButton(
+        secondaryButton(
           materialL10n.cancelButtonLabel,
           close,
           key: dismissButtonKey,
@@ -144,7 +144,8 @@ class AppDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildSecondaryButton(
+  /// The secondary / dismiss text button, for a dialog that can't use AppDialog.
+  static Widget secondaryButton(
     String label,
     VoidCallback? onPressed, {
     Key? key,

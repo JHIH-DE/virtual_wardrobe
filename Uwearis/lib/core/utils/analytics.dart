@@ -12,7 +12,6 @@ enum ChargedFeature {
   baseModel('base_model'),
   matchLook('match_look'),
   completeOutfit('complete_outfit'),
-  garmentAnalyze('garment_analyze'),
   flatLay('flat_lay'),
   closetAnalysis('closet_analysis'),
   tripAnalyze('trip_analyze'),

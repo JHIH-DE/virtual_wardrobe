@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/providers/garment_outfits_provider.dart';
 import '../../../core/providers/garments_provider.dart';
+import '../../../core/providers/trip_detail_provider.dart';
 import '../../../core/providers/sub_category_provider.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
@@ -50,6 +52,7 @@ import '../../widgets/common/overlays/picker_sheet.dart';
 import '../../widgets/common/overlays/save_changes_dialog.dart';
 import '../../widgets/common/overlays/text_input_dialog.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
+import '../../widgets/garment/garment_upload_helper.dart';
 import '../../widgets/garment/closet_match_sheet.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
 import '../../widgets/garment/garment_image.dart';
@@ -98,8 +101,9 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
 
   /// Opens an existing garment. Edits auto-save and sync garmentsProvider
   /// from inside the page; only a delete comes back as a result, applied
-  /// here (with an "Item deleted" overlay when [announceDelete]).
-  static Future<void> open(
+  /// here (with an "Item deleted" overlay when [announceDelete]). Completes
+  /// with whether the garment was deleted.
+  static Future<bool> open(
     BuildContext context,
     WidgetRef ref,
     Garment garment, {
@@ -112,7 +116,7 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
         builder: (_) => GarmentDetailsPage(initialGarment: garment),
       ),
     );
-    if (result != 'deleted' || garment.id == null) return;
+    if (result != 'deleted' || garment.id == null) return false;
     garments.removeGarment(garment.id!);
     if (announceDelete && context.mounted) {
       showFeedbackOverlay(
@@ -121,6 +125,7 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
         imagePath: 'assets/images/delete_success.png',
       );
     }
+    return true;
   }
 
   @override
@@ -150,10 +155,16 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   // Covers the confirm dialog and consent prompt, before the overlay shows.
   bool _reanalyzeInFlight = false;
   bool _isReanalyzing = false;
+  // From a re-analysis' flat-lay offer until its render ends.
+  bool _isOfferingFlatLay = false;
   bool _openingOriginalPhoto = false;
   // Bumped by a start or a Cancel, so a stale reply can't land.
   int _reanalysisRun = 0;
   int? _id;
+
+  /// Bumped when a flat-lay replaces the image, so an older PATCH reply
+  /// can't put the previous one back.
+  int _imageSwaps = 0;
   String? _imagePathOrUrl;
   GarmentColor? _selectedColor;
   GarmentFit? _selectedFit;
@@ -1415,9 +1426,15 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     }
   }
 
-  /// Edit mode only. Paid AI call, hence the synchronous guard.
+  /// Edit mode only. An AI call that may lead to a paid flat-lay, hence the
+  /// synchronous guard.
   Future<void> _reanalyzeGarment() async {
-    if (_id == null || _reanalyzeInFlight || _isReanalyzing) return;
+    if (_id == null ||
+        _reanalyzeInFlight ||
+        _isReanalyzing ||
+        _isOfferingFlatLay) {
+      return;
+    }
     _reanalyzeInFlight = true;
     bool confirmed;
     try {
@@ -1443,8 +1460,13 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     final run = ++_reanalysisRun;
     setState(() => _isReanalyzing = true);
     try {
-      final metadata = await GarmentService().reanalyzeGarment(id);
-      if (!mounted || run != _reanalysisRun) return;
+      final result = await GarmentService().reanalyzeGarment(id);
+      final token = result.flatLayToken;
+      if (!mounted || run != _reanalysisRun) {
+        if (token != null) GarmentUploadHelper.discardFlatLayQuietly(token);
+        return;
+      }
+      final metadata = result.metadata;
       setState(() {
         _applyAnalysisData(
           {...metadata}
@@ -1455,6 +1477,10 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         _formality = (metadata['formality'] as num?)?.toInt() ?? _formality;
       });
       _onEdited();
+      if (token != null) {
+        setState(() => _isReanalyzing = false);
+        if (!await _offerFlatLay(token) || !mounted) return;
+      }
       showFeedbackOverlay(context, message: _l10n.garmentReanalyzed);
     } on AuthExpiredException {
       if (!mounted || run != _reanalysisRun) return;
@@ -1475,6 +1501,67 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         setState(() => _isReanalyzing = false);
       }
     }
+  }
+
+  /// Creating it replaces the garment's image on the backend; the new one is
+  /// written back even if the page has closed meanwhile. False when the flow
+  /// stopped (screen gone, session ended or expired): nothing more to show.
+  Future<bool> _offerFlatLay(String token) async {
+    final garments = ref.read(garmentsProvider.notifier);
+    final container = ProviderScope.containerOf(context, listen: false);
+    _isOfferingFlatLay = true;
+    try {
+      final choice = await GarmentUploadHelper.offerFlatLay(
+        context,
+        token,
+        target: FlatLayOfferTarget.savedGarment,
+      );
+      if (choice == null) return false;
+      // The backend already holds the new image; the local copy isn't used.
+      final flatLayPath = choice.flatLayPath;
+      if (flatLayPath != null) unawaited(_deleteQuietly(flatLayPath));
+      var replaced = choice.garment;
+      if (replaced == null) {
+        final id = _id;
+        if (flatLayPath == null || id == null) return true;
+        // Swapped without the garment in the reply: read it back.
+        try {
+          replaced = await GarmentService().getGarment(id, refresh: true);
+        } on AuthExpiredException {
+          rethrow;
+        } on SessionChangedException {
+          rethrow;
+        } catch (e) {
+          debugLog('GarmentDetailsPage._offerFlatLay re-read failed: $e');
+          return true;
+        }
+      }
+      final current = _editingGarment;
+      final updated =
+          current?.copyWith(
+            imageUrl: replaced.imageUrl,
+            imageCacheKey: replaced.imageCacheKey,
+          ) ??
+          replaced;
+      _imageSwaps++;
+      garments.updateGarment(updated);
+      // Trip collections hold their own copies of the garment.
+      container.invalidate(tripDetailProvider);
+      if (!mounted) return false;
+      setState(() {
+        _editingGarment = updated;
+        _imagePathOrUrl = updated.imageUrl;
+      });
+      return true;
+    } finally {
+      _isOfferingFlatLay = false;
+    }
+  }
+
+  static Future<void> _deleteQuietly(String path) async {
+    try {
+      await File(path).delete();
+    } catch (_) {}
   }
 
   /// The request can't be aborted; its reply is ignored when it lands, so
@@ -1956,11 +2043,20 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   /// be typing the next change.
   Future<void> _persistEdits() async {
     final garments = ref.read(garmentsProvider.notifier);
+    final swaps = _imageSwaps;
     // The PATCH doesn't carry is_favorite, so a toggle made while it was in
     // flight must survive the response.
-    final updated = (await _updateGarmentFields()).copyWith(
+    var updated = (await _updateGarmentFields()).copyWith(
       isFavorite: _isFavorite,
     );
+    // A flat-lay replaced the image meanwhile; this reply may predate it.
+    final current = _editingGarment;
+    if (swaps != _imageSwaps && current != null) {
+      updated = updated.copyWith(
+        imageUrl: current.imageUrl,
+        imageCacheKey: current.imageCacheKey,
+      );
+    }
     _editingGarment = updated;
     garments.updateGarment(updated);
   }

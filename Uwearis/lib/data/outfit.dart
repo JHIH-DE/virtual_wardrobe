@@ -44,8 +44,9 @@ typedef OutfitTemperature = ({
   OutfitTemperatureSource source,
 });
 
-/// What a PATCH sends for the suitable temperature: a manual range, or both
-/// null to go back to the automatic one.
+/// What a PATCH sends for the suitable temperature: a manual range, one end
+/// possibly open (null), never both. (The backend still reads two nulls as
+/// "back to automatic", but the app no longer offers that.)
 typedef OutfitTemperatureEdit = ({int? minC, int? maxC});
 
 enum OutfitTemperatureSource {
@@ -234,15 +235,12 @@ class Outfit {
   }
 }
 
-/// What [target] shows while [edit] is being saved: a manual range at once;
-/// a reset to automatic keeps the current numbers until the reply.
+/// What [target] shows while [edit] is being saved: the manual range at once.
 OutfitTemperature optimisticOutfitTemperature(
   Outfit target,
   OutfitTemperatureEdit? edit,
 ) {
-  if (edit == null || (edit.minC == null && edit.maxC == null)) {
-    return target.suitableTemperature;
-  }
+  if (edit == null) return target.suitableTemperature;
   return (
     minC: edit.minC,
     maxC: edit.maxC,

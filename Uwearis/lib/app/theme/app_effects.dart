@@ -23,7 +23,7 @@ abstract class AppEffects {
   );
 
   static final ImageFilter dialogGlassBlur = ImageFilter.blur(
-    sigmaX: 5,
-    sigmaY: 5,
+    sigmaX: 16,
+    sigmaY: 16,
   );
 }

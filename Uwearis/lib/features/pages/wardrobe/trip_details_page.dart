@@ -766,9 +766,7 @@ class _OutfitPlannerTextAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = onPressed == null
-        ? AppColors.hintText
-        : AppColors.textSecondary;
+    final color = onPressed == null ? AppColors.hintText : AppColors.accent;
     return TextButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 20, color: color),
@@ -776,7 +774,7 @@ class _OutfitPlannerTextAction extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(0, AppDimens.minTouchTarget),
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        foregroundColor: AppColors.textSecondary,
+        foregroundColor: AppColors.accent,
       ),
     );
   }

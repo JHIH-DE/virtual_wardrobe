@@ -680,6 +680,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get temperatureFieldLabel => 'Temperature';
 
   @override
+  String get temperatureAuto => 'Auto';
+
+  @override
   String get completeWithAiUnavailable =>
       'Couldn\'t complete your outfit with AI — please try again.';
 
@@ -1478,16 +1481,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitTemperatureNoLimit => 'No limit';
 
   @override
-  String get outfitTemperatureResetAuto => 'Reset';
-
-  @override
-  String get outfitTemperatureAutoPending =>
-      'Will be recalculated from the garments.';
-
-  @override
-  String get outfitTemperatureCustomize => 'Set My Own';
-
-  @override
   String get styleAuto => 'Auto';
 
   @override
@@ -1662,6 +1655,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewFullOutfit => 'View Full Outfit';
+
+  @override
+  String get viewDetails => 'View Details';
 
   @override
   String get gettingStartedWelcomeTitle => 'Your first outfit\nstarts here';
@@ -2183,9 +2179,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pointsAddSubtitle => 'One-time purchase. Top up anytime.';
 
   @override
-  String get pointsIllustrativeNote => 'Illustrative plans and prices';
-
-  @override
   String get pointsOneTimeNote =>
       'Plus renews monthly until you cancel. Cancel anytime.';
 
@@ -2308,6 +2301,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t create the flat-lay right now, so the original photo will be used.';
 
   @override
+  String get flatLayKeepCurrentAction => 'Keep Current Photo';
+
+  @override
+  String flatLayNotEnoughPointsKeepBody(int cost, int balance) {
+    return 'A flat-lay would show just this item, but it needs $cost points and you have $balance. The current photo stays.';
+  }
+
+  @override
+  String get flatLayFailedKeep =>
+      'Couldn\'t create the flat-lay. Your points were refunded, and the current photo stays.';
+
+  @override
+  String get flatLayNotCreatedKeep =>
+      'Couldn\'t create the flat-lay right now, so the current photo stays.';
+
+  @override
   String get tripAiInsufficientPoints =>
       'Saved outfits were added, but there weren\'t enough points for AI styling.';
 
@@ -2332,15 +2341,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Points are deducted when an AI feature starts. Automatically refunded if it fails.';
 
   @override
-  String get pointsCostsGroupImages => 'IMAGES';
-
-  @override
-  String get pointsCostsGroupWardrobe => 'WARDROBE & STYLING';
-
-  @override
-  String get pointsCostsGroupMatchTrips => 'MATCH A LOOK & TRIPS';
-
-  @override
   String get pointsActionTryOn => 'Virtual try-on';
 
   @override
@@ -2357,6 +2357,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pointsActionOutfitAdvice => 'Outfit suggestion';
+
+  @override
+  String get pointsCostsMatchLook => 'Match a Look';
 
   @override
   String get pointsActionMatchLookReference => 'Match a Look photo analysis';

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -1297,6 +1298,45 @@ void main() {
       ]);
     });
 
+    test("a re-analysis token returns and caches the garment with its new "
+        'image', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => Directory.systemTemp.path,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final requests = <String>[];
+      final client = MockClient((request) async {
+        requests.add('${request.method} ${request.url}');
+        return _jsonResponse(
+          _envelope({
+            'processed_image_base64': base64Encode([1, 2, 3]),
+            'garment': {
+              ..._garmentJson(9206, imageUrl: 'https://img.test/new.webp'),
+              'image_cache_key': 'new-key',
+            },
+          }),
+        );
+      });
+
+      final result = await http.runWithClient(
+        () => GarmentService().generateFlatLay('tok-5'),
+        () => client,
+      );
+      expect(result.garment?.imageCacheKey, 'new-key');
+
+      final cached = await http.runWithClient(
+        () => GarmentService().getGarment(9206),
+        () => client,
+      );
+      expect(cached.imageUrl, 'https://img.test/new.webp');
+      expect(requests, ['POST $_base/flat-lay/tok-5']);
+    });
+
     test('a failure other than in-progress is not resent', () async {
       var attempts = 0;
       final client = MockClient((request) async {
@@ -1371,10 +1411,12 @@ void main() {
           );
         });
 
-        final metadata = await http.runWithClient(
+        final result = await http.runWithClient(
           () => GarmentService().reanalyzeGarment(9201),
           () => client,
         );
+        final metadata = result.metadata;
+        expect(result.flatLayToken, isNull);
 
         expect(requests.map((r) => r.url.toString()), [
           '$_base/9201',
@@ -1391,6 +1433,157 @@ void main() {
         expect(metadata, {'category': 'Bottom', 'thickness': 3});
       },
     );
+
+    test('with a kept original, the backend analyzes it and may offer a '
+        'flat-lay; nothing is downloaded', () async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.url.toString() == '$_base/9203') {
+          return _jsonResponse(
+            _envelope({
+              ..._garmentJson(9203, imageUrl: _freshSignedUrl()),
+              'has_original_photo': true,
+            }),
+          );
+        }
+        return _jsonResponse(
+          _envelope({
+            'metadata': {'category': 'Top'},
+            'is_worn_on_person': true,
+            'flat_lay_available': true,
+            'flat_lay_token': 'tok-r',
+          }),
+        );
+      });
+
+      final result = await http.runWithClient(
+        () => GarmentService().reanalyzeGarment(9203),
+        () => client,
+      );
+
+      expect(requests.map((r) => '${r.method} ${r.url}'), [
+        'GET $_base/9203',
+        'POST $_base/9203/reanalyze',
+      ]);
+      expect(result.metadata, {'category': 'Top'});
+      expect(result.flatLayToken, 'tok-r');
+    });
+
+    for (final (label, id, code) in [
+      ('the original is gone', 9204, 'GARMENT_ORIGINAL_NOT_FOUND'),
+      ('the backend predates the endpoint', 9207, null),
+    ]) {
+      test('$label: falls back to the current photo', () async {
+        final imageUrl = _freshSignedUrl();
+        final requests = <String>[];
+        final client = MockClient((request) async {
+          final url = request.url.toString();
+          requests.add('${request.method} $url');
+          if (url == '$_base/$id') {
+            return _jsonResponse(
+              _envelope({
+                ..._garmentJson(id, imageUrl: imageUrl),
+                'has_original_photo': true,
+              }),
+            );
+          }
+          if (url == '$_base/$id/reanalyze') {
+            return _jsonResponse({
+              'success': false,
+              'message': 'gone',
+              'data': null,
+              'error_code': code,
+            }, status: 404);
+          }
+          if (url == imageUrl) return http.Response.bytes([0xFF, 0xD8], 200);
+          return _jsonResponse(
+            _envelope({
+              'metadata': {'category': 'Top'},
+            }),
+          );
+        });
+
+        final result = await http.runWithClient(
+          () => GarmentService().reanalyzeGarment(id),
+          () => client,
+        );
+
+        expect(requests, [
+          'GET $_base/$id',
+          'POST $_base/$id/reanalyze',
+          'GET $imageUrl',
+          'POST $_base/analyze-instant',
+        ]);
+        expect(result.flatLayToken, isNull);
+      });
+    }
+
+    test('a hidden garment with an original re-analyzes its current photo '
+        '(the backend refuses its original)', () async {
+      final imageUrl = _freshSignedUrl();
+      final requests = <String>[];
+      final client = MockClient((request) async {
+        final url = request.url.toString();
+        requests.add('${request.method} $url');
+        if (url == '$_base/9208') {
+          return _jsonResponse(
+            _envelope({
+              ..._garmentJson(9208, imageUrl: imageUrl),
+              'has_original_photo': true,
+              'is_deleted': true,
+            }),
+          );
+        }
+        if (url == imageUrl) return http.Response.bytes([0xFF, 0xD8], 200);
+        return _jsonResponse(
+          _envelope({
+            'metadata': {'category': 'Top'},
+          }),
+        );
+      });
+
+      await http.runWithClient(
+        () => GarmentService().reanalyzeGarment(9208),
+        () => client,
+      );
+      expect(requests, [
+        'GET $_base/9208',
+        'GET $imageUrl',
+        'POST $_base/analyze-instant',
+      ]);
+    });
+
+    test('a garment that is gone is not re-analyzed another way', () async {
+      final requests = <String>[];
+      final client = MockClient((request) async {
+        final url = request.url.toString();
+        requests.add(url);
+        if (url == '$_base/9205') {
+          return _jsonResponse(
+            _envelope({
+              ..._garmentJson(9205, imageUrl: _freshSignedUrl()),
+              'has_original_photo': true,
+            }),
+          );
+        }
+        return _jsonResponse({
+          'success': false,
+          'message': 'gone',
+          'data': null,
+          'error_code': 'GARMENT_NOT_FOUND',
+        }, status: 404);
+      });
+
+      await expectLater(
+        http.runWithClient(
+          () => GarmentService().reanalyzeGarment(9205),
+          () => client,
+        ),
+        throwsA(isA<ApiException>()),
+      );
+      expect(requests, ['$_base/9205', '$_base/9205/reanalyze']);
+    });
 
     test('throws when the photo download fails', () async {
       final imageUrl = _freshSignedUrl();

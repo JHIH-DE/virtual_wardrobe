@@ -20,7 +20,7 @@ void main() {
   });
 
   // Create Outfit's AI Styling card: title and description with the Go pill
-  // on their right, then a temperature stepper tile and a style tile.
+  // on their right, then a temperature band tile and a style tile.
   for (final c in layoutCases) {
     testWidgets('the AI Styling card stays readable '
         'at ${describeCase(c)}', (tester) async {
@@ -37,6 +37,8 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CreateOutfitPage)),
       );
+      // No weather: both tiles read "Auto", temperature first.
+      final temperatureValue = find.text(l10n.temperatureAuto).first;
       final title = find.text(l10n.finishOutfit);
       final pill = find.widgetWithText(AccentPillButton, l10n.finishWithAi);
       final pillLabel = find.descendant(
@@ -55,7 +57,7 @@ void main() {
       expectWithin(tester, description, card);
       expect(
         tester.getRect(description).bottom,
-        lessThanOrEqualTo(tester.getRect(find.text('20°C')).top),
+        lessThanOrEqualTo(tester.getRect(temperatureValue).top),
       );
       expectWithin(tester, pill, card);
       expect(
@@ -64,21 +66,17 @@ void main() {
       );
       expect(
         tester.getRect(pill).bottom,
-        lessThanOrEqualTo(tester.getRect(find.text('20°C')).top),
+        lessThanOrEqualTo(tester.getRect(temperatureValue).top),
       );
 
-      // The temperature reads at full size inside its tile — not clipped
-      // past the tile edge, not scaled down to fit.
-      final value = find.text('20°C');
+      // The temperature reads in full inside its tile.
+      final value = temperatureValue;
       final tile = find
           .ancestor(of: value, matching: find.byType(Material))
           .first;
       expectWithin(tester, value, tile);
-      expect(
-        tester.getRect(value).width,
-        closeTo(tester.renderObject<RenderBox>(value).size.width, 0.5),
-      );
-      final styleValue = find.text(l10n.styleAuto);
+      expect(isTruncated(tester, value), isFalse);
+      final styleValue = find.text(l10n.styleAuto).last;
       expectWithin(
         tester,
         styleValue,

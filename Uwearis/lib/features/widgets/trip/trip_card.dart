@@ -160,17 +160,15 @@ class TripCard extends StatelessWidget {
                 children: [
                   Text(
                     l10n.viewPlan,
-                    style: AppTextStyle.regular12.copyWith(
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
-                      fontVariations: const [FontVariation('wght', 500)],
+                    style: AppTextStyle.medium14.copyWith(
+                      color: AppColors.accent,
                     ),
                   ),
                   const SizedBox(width: 6),
                   const Icon(
                     Icons.arrow_forward_ios,
-                    color: AppColors.hintText,
-                    size: 12,
+                    color: AppColors.accent,
+                    size: 14,
                   ),
                 ],
               ),

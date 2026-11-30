@@ -23,6 +23,11 @@ import '../common/overlays/feedback_overlay.dart';
 import '../common/overlays/loading_overlay.dart';
 import '../common/overlays/photo_source_dialog.dart';
 
+/// Where a flat-lay would go: a garment being added (declining keeps the
+/// original cut-out), or a saved garment being re-analyzed (creating one
+/// replaces its image; declining keeps the current one).
+enum FlatLayOfferTarget { newGarment, savedGarment }
+
 class GarmentUploadHelper {
   static void showAddClothingDialog(
     BuildContext context, {
@@ -143,7 +148,11 @@ class GarmentUploadHelper {
         final flatLayToken = result.flatLayToken;
         if (flatLayToken != null) {
           if (!context.mounted) return null;
-          final choice = await _offerFlatLay(context, flatLayToken);
+          final choice = await offerFlatLay(
+            context,
+            flatLayToken,
+            target: FlatLayOfferTarget.newGarment,
+          );
           if (choice == null) return null;
           resultPath = choice.flatLayPath ?? resultPath;
         }
@@ -188,15 +197,19 @@ class GarmentUploadHelper {
   }
 
   /// A worn photo the backend kept under [token]: asks whether to spend points
-  /// on a flat-lay. Returns the flat-lay's local path, or a null path to use
-  /// the original cut-out; null when the flow should stop (session ended or
-  /// expired, already handled). Declining, or any failure, only ends the
-  /// flat-lay offer: the token is still the analysis token `complete` sends,
-  /// so the original photo is kept either way.
-  static Future<({String? flatLayPath})?> _offerFlatLay(
+  /// on a flat-lay. Returns the flat-lay's local path (and, for
+  /// [FlatLayOfferTarget.savedGarment], the garment with its image replaced),
+  /// or a null path to keep the photo as it is; null when the flow should
+  /// stop (the screen is gone — the token is discarded — or the session
+  /// ended or expired, already handled). For a new garment,
+  /// declining or any failure only ends the offer: the token is still the
+  /// analysis token `complete` sends, so the original photo is kept either way.
+  static Future<({String? flatLayPath, Garment? garment})?> offerFlatLay(
     BuildContext context,
-    String token,
-  ) async {
+    String token, {
+    required FlatLayOfferTarget target,
+  }) async {
+    final keepsCurrent = target == FlatLayOfferTarget.savedGarment;
     final l10n = AppLocalizations.of(context);
     PointsSummary? points;
     try {
@@ -207,7 +220,10 @@ class GarmentUploadHelper {
     } catch (e) {
       debugLog('GarmentUploadHelper._offerFlatLay points: $e');
     }
-    if (!context.mounted) return null;
+    if (!context.mounted) {
+      discardFlatLayQuietly(token);
+      return null;
+    }
     final cost = points?.costOf(PointsAction.flatLay);
     final balance = points?.balance;
 
@@ -216,13 +232,18 @@ class GarmentUploadHelper {
         context: context,
         builder: (_) => AppDialog(
           title: l10n.flatLayOfferTitle,
-          body: l10n.flatLayNotEnoughPointsBody(cost, balance),
+          body: keepsCurrent
+              ? l10n.flatLayNotEnoughPointsKeepBody(cost, balance)
+              : l10n.flatLayNotEnoughPointsBody(cost, balance),
         ),
       );
       discardFlatLayQuietly(token);
-      return (flatLayPath: null);
+      return (flatLayPath: null, garment: null);
     }
-    if (!context.mounted) return null;
+    if (!context.mounted) {
+      discardFlatLayQuietly(token);
+      return null;
+    }
 
     final create = await showDialog<bool>(
       context: context,
@@ -235,24 +256,29 @@ class GarmentUploadHelper {
             ? l10n.flatLayCreateAction(cost)
             : l10n.flatLayCreateActionNoCost,
         onPrimary: () => Navigator.pop(ctx, true),
-        secondaryLabel: l10n.flatLayUseOriginalAction,
+        secondaryLabel: keepsCurrent
+            ? l10n.flatLayKeepCurrentAction
+            : l10n.flatLayUseOriginalAction,
         onSecondary: () => Navigator.pop(ctx, false),
       ),
     );
     if (create != true) {
       discardFlatLayQuietly(token);
-      return (flatLayPath: null);
+      return (flatLayPath: null, garment: null);
     }
-    if (!context.mounted) return null;
+    if (!context.mounted) {
+      discardFlatLayQuietly(token);
+      return null;
+    }
 
     final loading = ModalLoadingOverlay.show(
       context,
       label: l10n.creatingFlatLayEllipsis,
     );
     try {
-      final path = await GarmentService().generateFlatLay(token);
+      final result = await GarmentService().generateFlatLay(token);
       loading.close();
-      return (flatLayPath: path);
+      return (flatLayPath: result.path, garment: result.garment);
     } on AuthExpiredException {
       loading.close();
       if (context.mounted) await AuthExpiredHandler.handle(context);
@@ -266,22 +292,29 @@ class GarmentUploadHelper {
       if (context.mounted) {
         await showErrorDialog(
           context,
-          message: _flatLayFailureMessage(l10n, e),
+          message: _flatLayFailureMessage(l10n, e, keepsCurrent: keepsCurrent),
         );
       }
       discardFlatLayQuietly(token);
-      return (flatLayPath: null);
+      return (flatLayPath: null, garment: null);
     }
   }
 
-  static String _flatLayFailureMessage(AppLocalizations l10n, Object e) {
+  static String _flatLayFailureMessage(
+    AppLocalizations l10n,
+    Object e, {
+    required bool keepsCurrent,
+  }) {
+    final notCreated = keepsCurrent
+        ? l10n.flatLayNotCreatedKeep
+        : l10n.flatLayNotCreated;
     if (isInsufficientPoints(e)) {
-      return apiErrorMessage(l10n, e, fallback: l10n.flatLayNotCreated);
+      return apiErrorMessage(l10n, e, fallback: notCreated);
     }
     if (e is ApiException && e.errorCode == 'FLAT_LAY_FAILED') {
-      return l10n.flatLayFailed;
+      return keepsCurrent ? l10n.flatLayFailedKeep : l10n.flatLayFailed;
     }
-    return l10n.flatLayNotCreated;
+    return notCreated;
   }
 
   /// Drops a photo the backend kept for a flat-lay the user won't make.

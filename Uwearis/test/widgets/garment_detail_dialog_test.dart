@@ -10,6 +10,7 @@ import 'package:uwearis/features/widgets/garment/garment_detail_dialog.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
+import '../helpers/text_scale_harness.dart';
 import '../helpers/widget_harness.dart';
 
 const _base = '${AppConfig.baseUrl}${AppConfig.apiPath}/garments';
@@ -39,15 +40,22 @@ Garment _garment({
 Future<void> _pumpOpener(
   WidgetTester tester,
   Garment garment,
-  void Function(Garment?) onResult,
-) async {
+  void Function(Garment?) onResult, {
+  VoidCallback? onViewDetails,
+}) async {
   await pumpApp(
     tester,
     Builder(
       builder: (context) => Scaffold(
         body: ElevatedButton(
           onPressed: () async {
-            onResult(await GarmentDetailDialog.show(context, garment));
+            onResult(
+              await GarmentDetailDialog.show(
+                context,
+                garment,
+                onViewDetails: onViewDetails,
+              ),
+            );
           },
           child: const Text('open'),
         ),
@@ -109,9 +117,7 @@ void main() {
     }, () => MockClient((_) async => jsonResponse(envelope(null))));
   });
 
-  testWidgets('both rows show when brand and price are present', (
-    tester,
-  ) async {
+  testWidgets('the brand is never shown; the price still is', (tester) async {
     useTallSurface(tester);
     await http.runWithClient(() async {
       await _pumpOpener(
@@ -120,11 +126,82 @@ void main() {
         (_) {},
       );
 
-      expect(find.text('Brand'), findsOneWidget);
-      expect(find.text('Uniqlo'), findsOneWidget);
+      expect(find.text('Brand'), findsNothing);
+      expect(find.text('Uniqlo'), findsNothing);
       expect(find.text('Price'), findsOneWidget);
       expect(find.text(r'$990'), findsOneWidget);
     }, () => MockClient((_) async => jsonResponse(envelope(null))));
+  });
+
+  group('View Details', () {
+    testWidgets('closes the dialog, then runs the callback', (tester) async {
+      useTallSurface(tester);
+      var opened = 0;
+      var popped = false;
+      await http.runWithClient(() async {
+        await _pumpOpener(
+          tester,
+          _garment(id: 8),
+          (_) => popped = true,
+          onViewDetails: () => opened++,
+        );
+
+        await tester.tap(find.text('View Details'));
+        await tester.pumpAndSettle();
+        expect(opened, 1);
+        expect(popped, isTrue);
+        expect(find.byType(GarmentDetailDialog), findsNothing);
+      }, () => MockClient((_) async => jsonResponse(envelope(null))));
+    });
+
+    testWidgets('Close under it only closes the dialog', (tester) async {
+      useTallSurface(tester);
+      var opened = 0;
+      var popped = false;
+      await http.runWithClient(() async {
+        await _pumpOpener(
+          tester,
+          _garment(id: 11),
+          (_) => popped = true,
+          onViewDetails: () => opened++,
+        );
+
+        final viewDetails = tester.getRect(find.text('View Details'));
+        final close = tester.getRect(find.text('Close'));
+        expect(close.top, greaterThan(viewDetails.bottom));
+
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(popped, isTrue);
+        expect(opened, 0);
+        expect(find.byType(GarmentDetailDialog), findsNothing);
+      }, () => MockClient((_) async => jsonResponse(envelope(null))));
+    });
+
+    testWidgets('only shows when the caller asks for it', (tester) async {
+      useTallSurface(tester);
+      await http.runWithClient(() async {
+        await _pumpOpener(tester, _garment(id: 9), (_) {});
+        expect(find.text('View Details'), findsNothing);
+        expect(find.text('Close'), findsNothing);
+      }, () => MockClient((_) async => jsonResponse(envelope(null))));
+    });
+
+    testWidgets('a garment removed from the closet gets Add Back instead', (
+      tester,
+    ) async {
+      useTallSurface(tester);
+      await http.runWithClient(() async {
+        await _pumpOpener(
+          tester,
+          _garment(id: 10, isDeleted: true),
+          (_) {},
+          onViewDetails: () {},
+        );
+        expect(find.text('View Details'), findsNothing);
+        expect(find.text('Add Back to Closet'), findsOneWidget);
+      }, () => MockClient((_) async => jsonResponse(envelope(null))));
+    });
   });
 
   testWidgets('tapping anywhere on the card pops with null', (tester) async {
@@ -251,5 +328,28 @@ void main() {
       expect(find.text('Failed to restore this item'), findsOneWidget);
       expect(find.text('Add Back to Closet'), findsOneWidget);
     }, () => client);
+  });
+
+  group('enlarged text', () {
+    setUpAll(loadAppFont);
+    for (final c in layoutCases) {
+      testWidgets('a priced garment with View Details lays out on a short '
+          'screen at ${describeCase(c)}', (tester) async {
+        applyLayoutCase(tester, c, height: 568);
+        await _pumpOpener(
+          tester,
+          _garment(id: 1, price: 1200),
+          (_) {},
+          onViewDetails: () {},
+        );
+        expect(tester.takeException(), isNull);
+
+        // Scrolls rather than overflowing; Close stays reachable.
+        final close = find.text(c.locale.languageCode == 'en' ? 'Close' : '關閉');
+        await tester.ensureVisible(close);
+        await tester.pumpAndSettle();
+        expect(close.hitTestable(), findsOneWidget);
+      });
+    }
   });
 }
