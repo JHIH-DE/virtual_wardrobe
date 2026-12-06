@@ -5,8 +5,10 @@ import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/weather_provider.dart';
 import 'package:uwearis/data/outfit_temperature_band.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
+import 'package:uwearis/features/widgets/common/fields/picker_field.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
 
+import '../../helpers/ai_styling.dart';
 import '../../helpers/fake_auth.dart';
 import '../../helpers/text_scale_harness.dart';
 import '../../helpers/widget_harness.dart';
@@ -49,7 +51,7 @@ void main() {
   ];
   for (final c in cases) {
     for (final t in _temperatures) {
-      testWidgets('the band of $t°C reads in full inside its tile at '
+      testWidgets('the band of $t°C reads in full inside its picker field at '
           '${describeCase(c)}', (tester) async {
         applyLayoutCase(tester, c, height: 3000);
         await pumpApp(
@@ -64,6 +66,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
+        await openAiStylingDialog(tester);
 
         final l10n = AppLocalizations.of(
           tester.element(find.byType(CreateOutfitPage)),
@@ -71,7 +74,7 @@ void main() {
         final band = OutfitTemperatureBand.forTemperature(t.toDouble());
         final value = find.text(band.labelWithRange(l10n));
         final tile = find
-            .ancestor(of: value, matching: find.byType(Material))
+            .ancestor(of: value, matching: find.byType(PickerField))
             .first;
         expectWithin(tester, value, tile);
         expect(isTruncated(tester, value), isFalse);

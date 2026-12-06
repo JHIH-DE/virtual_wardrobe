@@ -1,14 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_durations.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'nav_bar_tab.dart';
-import 'points_amount.dart';
 import 'pressed_state_mixin.dart';
 
 enum WardrobeTab { home, closet, outfits, tripPlanner }
@@ -47,16 +43,11 @@ class WardrobeNavBar extends StatefulWidget {
   final ValueChanged<WardrobeTab> onSelect;
   final ValueChanged<QuickAction> onQuickAction;
 
-  /// The user's points balance, shown under the center button; null while
-  /// it hasn't loaded (the slot stays reserved).
-  final int? credits;
-
   const WardrobeNavBar({
     super.key,
     required this.current,
     required this.onSelect,
     required this.onQuickAction,
-    this.credits,
   });
 
   @override
@@ -107,16 +98,7 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
                           inactiveIcon: Icons.checkroom_outlined,
                           label: l10n.navCloset,
                         ),
-                        SizedBox(
-                          width: _CreditsBalance.slotWidthFor(
-                            context,
-                            minWidth: _centerButtonSize,
-                          ),
-                          height: NavBarTab.heightFor(context),
-                          child: widget.credits == null
-                              ? null
-                              : _CreditsBalance(credits: widget.credits!),
-                        ),
+                        const SizedBox(width: _centerButtonSize),
                         _tab(
                           WardrobeTab.outfits,
                           activeIcon: Icons.style_rounded,
@@ -284,79 +266,6 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The AI credit balance on the tabs' label line, under the center button.
-class _CreditsBalance extends StatelessWidget {
-  final int credits;
-
-  const _CreditsBalance({required this.credits});
-
-  /// The slot is sized for this (the backend's grant cap), so the tabs
-  /// don't shift as the balance changes.
-  static const _maxCredits = 30000;
-
-  /// At label size the icon at digit height is too small to read as a coin.
-  static const _iconScale = 1.5;
-
-  static TextSpan _span(BuildContext context, int amount) {
-    final style = NavBarTab.labelStyle.copyWith(color: AppColors.textSecondary);
-    return TextSpan(
-      style: style,
-      children: [
-        PointsAmount.span(
-          context,
-          amount,
-          fontSize: style.fontSize!,
-          iconScale: _iconScale,
-        ),
-      ],
-    );
-  }
-
-  /// At least [minWidth], and wide enough for [_maxCredits] at [context]'s
-  /// text scale.
-  static double slotWidthFor(BuildContext context, {required double minWidth}) {
-    final painter =
-        TextPainter(
-            text: _span(context, _maxCredits),
-            textDirection: TextDirection.ltr,
-            textScaler: MediaQuery.textScalerOf(context),
-            maxLines: 1,
-          )
-          ..setPlaceholderDimensions(
-            PointsAmount.placeholderDimensions(
-              context,
-              fontSize: NavBarTab.labelStyle.fontSize!,
-              iconScale: _iconScale,
-            ),
-          )
-          ..layout();
-    final width = painter.width.ceilToDouble();
-    painter.dispose();
-    return math.max(minWidth, width);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final amount = NumberFormat.decimalPattern(l10n.localeName).format(credits);
-    return Semantics(
-      label: '${l10n.aiCreditsLabel} $amount',
-      excludeSemantics: true,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: NavBarTab.labelBottomPadding),
-          child: Text.rich(
-            _span(context, credits),
-            maxLines: 1,
-            softWrap: false,
-          ),
         ),
       ),
     );

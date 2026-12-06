@@ -234,6 +234,7 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage>
               groupId: outfit.groupId,
               outfitId: outfit.id,
               cacheKey: outfit.resultImageCacheKey,
+              garmentIds: outfit.garmentIds,
               errorLabel: _l10n.failedToLoadImage,
             );
           },

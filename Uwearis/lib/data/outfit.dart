@@ -1,4 +1,5 @@
 import '../core/utils/image_cache_bust.dart';
+import 'garment_adjustment.dart';
 
 /// Base key for [ImageCacheBust]; widgets use [outfitImageVersionedCacheKey].
 String outfitImageCacheKey(int outfitId) => 'outfit-job-$outfitId';
@@ -93,6 +94,9 @@ class Outfit {
   /// A manual range is never recalculated from the garments.
   final OutfitTemperatureSource suitableTempSource;
 
+  /// What this version was rendered with; empty for none.
+  final GarmentAdjustments garmentAdjustments;
+
   OutfitTemperature get suitableTemperature => (
     minC: suitableTempMinC,
     maxC: suitableTempMaxC,
@@ -116,6 +120,7 @@ class Outfit {
     this.suitableTempMinC,
     this.suitableTempMaxC,
     this.suitableTempSource = OutfitTemperatureSource.auto,
+    this.garmentAdjustments = const {},
   });
 
   /// The cache key every widget displaying this outfit's image should use:
@@ -154,6 +159,7 @@ class Outfit {
           ? suitableTemperature.maxC
           : suitableTempMaxC,
       suitableTempSource: suitableTemperature?.source ?? suitableTempSource,
+      garmentAdjustments: garmentAdjustments,
     );
   }
 
@@ -211,6 +217,9 @@ class Outfit {
             json['suitable_temp_source'] as String?,
           ) ??
           OutfitTemperatureSource.auto,
+      garmentAdjustments: garmentAdjustmentsFromJson(
+        json['garment_adjustments'],
+      ),
     );
   }
 
@@ -231,6 +240,7 @@ class Outfit {
       'suitable_temp_min_c': suitableTempMinC,
       'suitable_temp_max_c': suitableTempMaxC,
       'suitable_temp_source': suitableTempSource.apiValue,
+      'garment_adjustments': garmentAdjustmentsToJson(garmentAdjustments),
     };
   }
 }

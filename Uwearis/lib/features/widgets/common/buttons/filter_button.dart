@@ -17,12 +17,15 @@ class FilterGroup {
 
   /// A chip's text for an option value; the value itself when null.
   final String Function(String option)? labelOf;
+
+  /// A colour dot shown before an option's label; none when null.
+  final Color? Function(String option)? swatchOf;
   final Set<String> Function() selected;
   final void Function(String option) onToggle;
   final String? emptyMessage;
 
-  /// Pins [FilterButton.allOption] as the row's first chip, labelled
-  /// `filterAll`. Set by [FilterGroup.toggleAll].
+  /// Shows [FilterButton.allOption] as a chip beside the group's title,
+  /// labelled `filterAll`. Set by [FilterGroup.toggleAll].
   final bool leadingAll;
 
   FilterGroup({
@@ -31,6 +34,7 @@ class FilterGroup {
     required this.selected,
     required this.onToggle,
     this.labelOf,
+    this.swatchOf,
     this.emptyMessage,
     this.leadingAll = false,
   });
@@ -43,12 +47,14 @@ class FilterGroup {
     required Set<String> Function() selected,
     required void Function(Set<String> next) onChanged,
     String Function(String option)? labelOf,
+    Color? Function(String option)? swatchOf,
     String? emptyMessage,
   }) {
     return FilterGroup(
       label: label,
       options: options,
       labelOf: labelOf,
+      swatchOf: swatchOf,
       selected: selected,
       onToggle: (option) =>
           onChanged(FilterButton.toggleWithAll(selected(), option)),
@@ -210,6 +216,21 @@ class _ChipGroup extends StatelessWidget {
     required this.onChanged,
   });
 
+  static const _chipPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+
+  Widget _buildChip(String option, String label, {Color? swatch}) {
+    return SelectableChip(
+      label: label,
+      swatch: swatch,
+      selected: group.selected().contains(option),
+      padding: _chipPadding,
+      onTap: () {
+        group.onToggle(option);
+        onChanged();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final rest = group.leadingAll
@@ -217,15 +238,18 @@ class _ChipGroup extends StatelessWidget {
               .where((o) => o != FilterButton.allOption)
               .toList(growable: false)
         : group.options;
-    final options = group.leadingAll && rest.isNotEmpty
-        ? [FilterButton.allOption, ...rest]
-        : rest;
     final labelOf = group.labelOf ?? (String o) => o;
+    final showAll = group.leadingAll && rest.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ChipSheetSectionHeader(group.label),
+        ChipSheetSectionHeader(
+          group.label,
+          trailing: showAll
+              ? _buildChip(FilterButton.allOption, l10n.filterAll)
+              : null,
+        ),
         rest.isEmpty
             ? Text(
                 group.emptyMessage ??
@@ -234,217 +258,15 @@ class _ChipGroup extends StatelessWidget {
                   color: AppColors.textSecondary,
                 ),
               )
-            : _JustifiedChips(
-                options: options,
-                labelOf: (o) => group.leadingAll && o == FilterButton.allOption
-                    ? l10n.filterAll
-                    : labelOf(o),
-                pinFirst: group.leadingAll,
-                selected: group.selected,
-                onToggle: group.onToggle,
-                onChanged: onChanged,
+            : Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  for (final o in rest)
+                    _buildChip(o, labelOf(o), swatch: group.swatchOf?.call(o)),
+                ],
               ),
       ],
-    );
-  }
-}
-
-/// Lays chips out in rows, widest first, filling each row with the widest
-/// chip that still fits before starting the next. A row is justified
-/// edge-to-edge once it's mostly full; sparser rows stay left-aligned.
-/// Widths are measured from a real layout pass (post-frame), so they follow
-/// the font and text scale and a row can't overflow.
-class _JustifiedChips extends StatefulWidget {
-  final List<String> options;
-  final String Function(String option) labelOf;
-  final Set<String> Function() selected;
-  final void Function(String option) onToggle;
-  final VoidCallback onChanged;
-
-  /// Keeps `options.first` first instead of in the widest-first order.
-  final bool pinFirst;
-
-  const _JustifiedChips({
-    required this.options,
-    required this.labelOf,
-    required this.pinFirst,
-    required this.selected,
-    required this.onToggle,
-    required this.onChanged,
-  });
-
-  @override
-  State<_JustifiedChips> createState() => _JustifiedChipsState();
-}
-
-class _JustifiedChipsState extends State<_JustifiedChips> {
-  static const _spacing = 10.0;
-  static const _runSpacing = 8.0;
-
-  static const _justifyFillRatio = 0.62;
-
-  final Map<String, GlobalKey> _keys = {};
-  Map<String, double>? _widths;
-  TextScaler? _textScaler;
-
-  @override
-  void initState() {
-    super.initState();
-    _resetKeys();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final scaler = MediaQuery.textScalerOf(context);
-    if (scaler != _textScaler) {
-      _textScaler = scaler;
-      _remeasure();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _JustifiedChips oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!_sameOptions(oldWidget.options, widget.options) ||
-        oldWidget.pinFirst != widget.pinFirst) {
-      _resetKeys();
-      _remeasure();
-    }
-  }
-
-  bool _sameOptions(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
-  void _resetKeys() {
-    _keys
-      ..clear()
-      ..addEntries(widget.options.map((o) => MapEntry(o, GlobalKey())));
-  }
-
-  void _remeasure() {
-    _widths = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-  }
-
-  void _measure() {
-    if (!mounted || _widths != null) return;
-    final widths = <String, double>{};
-    for (final opt in widget.options) {
-      final renderObject = _keys[opt]?.currentContext?.findRenderObject();
-      if (renderObject is! RenderBox || !renderObject.hasSize) return;
-      widths[opt] = renderObject.size.width;
-    }
-    setState(() => _widths = widths);
-  }
-
-  List<List<String>> _layoutRows(Map<String, double> widths, double maxWidth) {
-    double widthOf(String o) => widths[o]!.clamp(0, maxWidth).toDouble();
-
-    final options = widget.options;
-    final pinned = widget.pinFirst && options.isNotEmpty;
-    final remaining = [...(pinned ? options.skip(1) : options)]
-      ..sort((a, b) => widthOf(b).compareTo(widthOf(a)));
-
-    final rows = <List<String>>[];
-    var row = <String>[if (pinned) options.first];
-    var used = pinned ? widthOf(options.first) : 0.0;
-    while (remaining.isNotEmpty) {
-      final gap = row.isEmpty ? 0.0 : _spacing;
-      final i = remaining.indexWhere(
-        (o) => used + gap + widthOf(o) <= maxWidth,
-      );
-      if (i == -1) {
-        rows.add(row);
-        row = [];
-        used = 0;
-        continue;
-      }
-      final opt = remaining.removeAt(i);
-      row.add(opt);
-      used += gap + widthOf(opt);
-    }
-    if (row.isNotEmpty) rows.add(row);
-    return rows;
-  }
-
-  Widget _buildChip(String opt) {
-    final selected = widget.selected().contains(opt);
-    return SelectableChip(
-      key: _keys[opt],
-      label: widget.labelOf(opt),
-      selected: selected,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      onTap: () {
-        widget.onToggle(opt);
-        widget.onChanged();
-      },
-    );
-  }
-
-  bool _shouldJustify(
-    List<String> rowOptions,
-    Map<String, double> widths,
-    double maxWidth,
-  ) {
-    if (rowOptions.length < 2) return false;
-    final natural =
-        rowOptions.fold<double>(0, (w, o) => w + widths[o]!) +
-        (rowOptions.length - 1) * _spacing;
-    return natural >= maxWidth * _justifyFillRatio;
-  }
-
-  Widget _buildRow(
-    List<String> rowOptions,
-    Map<String, double> widths,
-    double maxWidth,
-  ) {
-    if (_shouldJustify(rowOptions, widths, maxWidth)) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: rowOptions.map(_buildChip).toList(),
-      );
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < rowOptions.length; i++) ...[
-          if (i != 0) const SizedBox(width: _spacing),
-          _buildChip(rowOptions[i]),
-        ],
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final widths = _widths;
-        if (widths == null) {
-          return Wrap(
-            spacing: _spacing,
-            runSpacing: _runSpacing,
-            children: widget.options.map(_buildChip).toList(),
-          );
-        }
-        final maxWidth = constraints.maxWidth;
-        final rows = _layoutRows(widths, maxWidth);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var r = 0; r < rows.length; r++) ...[
-              if (r != 0) const SizedBox(height: _runSpacing),
-              _buildRow(rows[r], widths, maxWidth),
-            ],
-          ],
-        );
-      },
     );
   }
 }

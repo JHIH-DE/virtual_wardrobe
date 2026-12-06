@@ -44,9 +44,9 @@ import '../../widgets/common/overlays/feedback_overlay.dart';
 import '../../widgets/common/wardrobe_nav_bar.dart';
 import '../../widgets/garment/garment_card.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
+import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/trip/trip_card.dart';
-import '../settings/my_outfit_profile_page.dart';
 import '../settings/reference_photos_page.dart';
 import '../settings/personal_details_page.dart';
 import 'create_outfit_page.dart';
@@ -415,8 +415,6 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
     setState(() => _openingAddOutfit = false);
     switch (failure) {
       case null:
-        if (!await ensureVirtualModelReady(context, ref)) return;
-        if (!mounted) return;
         final saved = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
@@ -577,50 +575,27 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
     if (outfit == null) return const SizedBox.shrink();
     final isFallbackOutfit = dailyOutfit == null;
     final options = isFallbackOutfit ? [outfit] : _todayOutfits;
-    final hasImage = outfit.imageUrl.isNotEmpty;
     return _buildOutfitCardFrame(
       label: isFallbackOutfit ? _l10n.latestOutfitTitle : _l10n.todaysOutfit,
       image: Stack(
         fit: StackFit.expand,
         children: [
-          !hasImage
-              ? Container(
+          PageView.builder(
+            controller: _todayOutfitPageController,
+            onPageChanged: (index) => setState(() => _todayOutfitIndex = index),
+            itemCount: options.length,
+            itemBuilder: (_, index) {
+              final option = options[index];
+              final cacheKey = option.displayImageCacheKey;
+              return GestureDetector(
+                onTap: () => isFallbackOutfit
+                    ? _openOutfitDetails(option)
+                    : _openTodayOutfit(index),
+                child: Container(
                   color: AppColors.surface,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.checkroom,
-                          size: 48,
-                          color: AppColors.icon,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _l10n.noOutfitImageYet,
-                          style: AppTextStyle.regular13.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : PageView.builder(
-                  controller: _todayOutfitPageController,
-                  onPageChanged: (index) =>
-                      setState(() => _todayOutfitIndex = index),
-                  itemCount: options.length,
-                  itemBuilder: (_, index) {
-                    final option = options[index];
-                    final cacheKey = option.displayImageCacheKey;
-                    return GestureDetector(
-                      onTap: () => isFallbackOutfit
-                          ? _openOutfitDetails(option)
-                          : _openTodayOutfit(index),
-                      child: Container(
-                        color: AppColors.surface,
-                        child: RefreshableNetworkImage(
+                  child: option.imageUrl.isEmpty
+                      ? OutfitGarmentCollage(garmentIds: option.garmentIds)
+                      : RefreshableNetworkImage(
                           key: ValueKey(cacheKey),
                           imageUrl: option.imageUrl,
                           cacheKey: cacheKey,
@@ -634,35 +609,32 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
                             option.id,
                           ),
                         ),
-                      ),
-                    );
-                  },
                 ),
-          if (hasImage)
-            Positioned(
-              bottom: 12,
-              right: 12,
-              child: CardCornerBadge(
-                icon: outfit.isFavorite
-                    ? Icons.favorite
-                    : Icons.favorite_border,
-                backgroundColor: AppColors.surfaceTranslucent,
-                iconColor: outfit.isFavorite
-                    ? AppColors.favorite
-                    : AppColors.hintText,
-                border: Border.all(color: AppColors.borderSubtle),
-                boxShadow: const [],
-                size: 36,
-                iconSize: 20,
-                discAlignment: Alignment.bottomRight,
-                onTap: () =>
-                    _toggleFavorite(outfit, isFallback: isFallbackOutfit),
-              ),
+              );
+            },
+          ),
+          Positioned(
+            bottom: 12,
+            right: 12,
+            child: CardCornerBadge(
+              icon: outfit.isFavorite ? Icons.favorite : Icons.favorite_border,
+              backgroundColor: AppColors.surfaceTranslucent,
+              iconColor: outfit.isFavorite
+                  ? AppColors.favorite
+                  : AppColors.hintText,
+              border: Border.all(color: AppColors.borderSubtle),
+              boxShadow: const [],
+              size: 36,
+              iconSize: 20,
+              discAlignment: Alignment.bottomRight,
+              onTap: () =>
+                  _toggleFavorite(outfit, isFallback: isFallbackOutfit),
             ),
+          ),
         ],
       ),
       below: [
-        if (hasImage && options.length > 1) ...[
+        if (options.length > 1) ...[
           const SizedBox(height: 10),
           CarouselDotsIndicator(
             count: options.length,

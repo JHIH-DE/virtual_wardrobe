@@ -56,10 +56,10 @@ Future<List<Garment>> loadOutfitGarments(
   final loaded = results.whereType<Garment>();
   final error = lastError;
   if (loaded.isEmpty && error != null) throw error;
-  return _sortGarmentsByCategory(loaded);
+  return sortGarmentsByCategory(loaded);
 }
 
-List<Garment> _sortGarmentsByCategory(Iterable<Garment> garments) {
+List<Garment> sortGarmentsByCategory(Iterable<Garment> garments) {
   int rank(Garment g) {
     final index = _garmentCategoryDisplayOrder.indexOf(g.category);
     return index == -1 ? _garmentCategoryDisplayOrder.length : index;

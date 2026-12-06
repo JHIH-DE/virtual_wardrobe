@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../data/bag_details.dart';
 import '../data/closet_analysis.dart';
 import '../data/garment.dart';
+import '../data/top_details.dart';
 import 'generated/app_localizations.dart';
 
 extension VersatilityLabelLocalization on VersatilityLabel {
@@ -216,6 +217,49 @@ extension StrapWidthClassLocalization on StrapWidthClass {
       StrapWidthClass.medium => l10n.strapWidthMedium,
       StrapWidthClass.wide => l10n.strapWidthWide,
       StrapWidthClass.unknown => l10n.strapWidthUnknown,
+    };
+  }
+}
+
+extension TopNecklineLocalization on TopNeckline {
+  String localizedLabel(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return switch (this) {
+      TopNeckline.crew => l10n.necklineCrew,
+      TopNeckline.vNeck => l10n.necklineVNeck,
+      TopNeckline.scoop => l10n.necklineScoop,
+      TopNeckline.boat => l10n.necklineBoat,
+      TopNeckline.square => l10n.necklineSquare,
+      TopNeckline.henley => l10n.necklineHenley,
+      TopNeckline.polo => l10n.necklinePolo,
+      TopNeckline.shirtCollar => l10n.necklineShirtCollar,
+      TopNeckline.mockNeck => l10n.necklineMockNeck,
+      TopNeckline.turtleneck => l10n.necklineTurtleneck,
+      TopNeckline.hooded => l10n.necklineHooded,
+      TopNeckline.other => l10n.necklineOther,
+    };
+  }
+}
+
+extension NecklineWidthLocalization on NecklineWidth {
+  String localizedLabel(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return switch (this) {
+      NecklineWidth.narrow => l10n.necklineWidthNarrow,
+      NecklineWidth.regular => l10n.necklineWidthRegular,
+      NecklineWidth.wide => l10n.necklineWidthWide,
+    };
+  }
+}
+
+extension NecklineRibLocalization on NecklineRib {
+  String localizedLabel(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return switch (this) {
+      NecklineRib.none => l10n.necklineRibNone,
+      NecklineRib.thin => l10n.necklineRibThin,
+      NecklineRib.regular => l10n.necklineRibRegular,
+      NecklineRib.thick => l10n.necklineRibThick,
     };
   }
 }

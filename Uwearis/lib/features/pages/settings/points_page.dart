@@ -274,9 +274,7 @@ class _PointsPageState extends ConsumerState<PointsPage> {
   /// One row per feature as the user sees it, most expensive first; a row
   /// of several actions (Match a Look's reference analysis + matching run in
   /// one flow) shows their sum. Ties keep this order. Garment analysis is
-  /// free (2026-11-30). Trip packing analysis is left out: the app never
-  /// triggers the charged re-run, only the free one on trip create /
-  /// itinerary edit.
+  /// free (2026-11-30).
   static final _costRows = <_CostRow>[
     _CostRow.single(PointsAction.tryOn),
     _CostRow.single(PointsAction.baseModel),
@@ -288,6 +286,7 @@ class _PointsPageState extends ConsumerState<PointsPage> {
       PointsAction.matchLookMatch,
     ]),
     _CostRow.single(PointsAction.closetAnalysis),
+    _CostRow.single(PointsAction.tripPacking),
   ];
 
   void _showCosts(PointsSummary summary) {

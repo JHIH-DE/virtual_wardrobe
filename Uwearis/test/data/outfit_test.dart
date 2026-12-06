@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uwearis/data/garment_adjustment.dart';
 import 'package:uwearis/data/outfit.dart';
 
 void main() {
@@ -154,6 +155,103 @@ void main() {
       });
       expect(outfit.suitableTempMinC, 15);
       expect(outfit.suitableTempMaxC, isNull);
+    });
+  });
+
+  group('garment_adjustments', () {
+    test('parses each garment\'s applied adjustments', () {
+      final outfit = Outfit.fromJson({
+        'outfit_id': 1,
+        'garment_adjustments': [
+          {
+            'garment_id': 106,
+            'adjustments': {'shirt_buttons': 2},
+          },
+          {
+            'garment_id': 29.0,
+            'adjustments': {'zipper': 1, 'sleeve': 2},
+          },
+        ],
+      });
+      expect(outfit.garmentAdjustments, {
+        106: {'shirt_buttons': 2},
+        29: {'zipper': 1, 'sleeve': 2},
+      });
+    });
+
+    test('a missing, null or malformed field reads as none', () {
+      expect(Outfit.fromJson({'outfit_id': 1}).garmentAdjustments, isEmpty);
+      expect(
+        Outfit.fromJson({
+          'outfit_id': 1,
+          'garment_adjustments': null,
+        }).garmentAdjustments,
+        isEmpty,
+      );
+      expect(
+        garmentAdjustmentsFromJson([
+          'x',
+          {
+            'garment_id': 'a',
+            'adjustments': {'hem': 1},
+          },
+          {'garment_id': 3, 'adjustments': {}},
+          {
+            'garment_id': 4,
+            'adjustments': {'hem': 'tucked', 'sleeve': 2},
+          },
+        ]),
+        {
+          4: {'sleeve': 2},
+        },
+      );
+    });
+
+    test('survives toJson / fromJson and copyWith', () {
+      final outfit = Outfit(
+        id: 1,
+        imageUrl: '',
+        garmentAdjustments: const {
+          5: {'hem': 2},
+        },
+      );
+      expect(Outfit.fromJson(outfit.toJson()).garmentAdjustments, {
+        5: {'hem': 2},
+      });
+      expect(outfit.copyWith(name: 'x').garmentAdjustments, {
+        5: {'hem': 2},
+      });
+    });
+
+    test('garmentAdjustmentsEqual compares by value', () {
+      expect(
+        garmentAdjustmentsEqual(
+          {
+            1: {'a': 1, 'b': 2},
+          },
+          {
+            1: {'b': 2, 'a': 1},
+          },
+        ),
+        isTrue,
+      );
+      expect(
+        garmentAdjustmentsEqual(
+          {
+            1: {'a': 1},
+          },
+          {
+            1: {'a': 2},
+          },
+        ),
+        isFalse,
+      );
+      expect(
+        garmentAdjustmentsEqual({
+          1: {'a': 1},
+        }, {}),
+        isFalse,
+      );
     });
   });
 

@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/features/widgets/common/buttons/filter_button.dart';
 import 'package:uwearis/features/widgets/common/fields/selectable_chip.dart';
 
-import '../helpers/text_scale_harness.dart';
 import '../helpers/widget_harness.dart';
 
 void main() {
@@ -29,17 +28,6 @@ void main() {
   Finder chipWithText(String text) =>
       find.byWidgetPredicate((w) => w is SelectableChip && w.label == text);
 
-  MainAxisAlignment rowAlignmentOf(WidgetTester tester, String chipLabel) {
-    // The chip's own subtree has no Row, so its single Row ancestor is the
-    // one _buildRow produced.
-    final rows = find
-        .ancestor(of: chipWithText(chipLabel), matching: find.byType(Row))
-        .evaluate()
-        .map((e) => e.widget as Row)
-        .toList();
-    return rows.first.mainAxisAlignment;
-  }
-
   void useNarrowSurface(WidgetTester tester) {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -48,50 +36,86 @@ void main() {
   }
 
   group('showChipGroupsSheet — filter (toggleAll) group', () {
-    testWidgets(
-      'the "All" pill leads the option chips\' row, under the title',
-      (tester) async {
-        var seasons = {'All'};
-        await open(
-          tester,
-          (context) =>
-              () => showChipGroupsSheet(
-                context,
-                groups: [
-                  FilterGroup.toggleAll(
-                    label: 'Season',
-                    options: const ['All', 'Summer', 'Winter'],
-                    selected: () => seasons,
-                    onChanged: (next) => seasons = next,
-                  ),
-                ],
-              ),
-        );
-        await tester.tap(find.text('open'));
-        await tester.pumpAndSettle();
+    testWidgets('the "All" pill sits beside the title, above the options', (
+      tester,
+    ) async {
+      var seasons = {'All'};
+      await open(
+        tester,
+        (context) =>
+            () => showChipGroupsSheet(
+              context,
+              groups: [
+                FilterGroup.toggleAll(
+                  label: 'Season',
+                  options: const ['All', 'Summer', 'Winter'],
+                  selected: () => seasons,
+                  onChanged: (next) => seasons = next,
+                ),
+              ],
+            ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
 
-        expect(chipWithText('All'), findsOneWidget);
-        expect(chipWithText('Summer'), findsOneWidget);
-        expect(chipWithText('Winter'), findsOneWidget);
-
+      expect(chipWithText('All'), findsOneWidget);
+      expect(
+        tester.getCenter(chipWithText('All')).dy,
+        moreOrLessEquals(tester.getCenter(find.text('Season')).dy, epsilon: 1),
+      );
+      expect(
+        tester.getTopLeft(chipWithText('All')).dx,
+        greaterThan(tester.getTopRight(find.text('Season')).dx),
+      );
+      for (final option in ['Summer', 'Winter']) {
         expect(
-          tester.getTopLeft(chipWithText('All')).dy,
-          greaterThan(tester.getBottomLeft(find.text('Season')).dy),
+          tester.getTopLeft(chipWithText(option)).dy,
+          greaterThan(tester.getBottomLeft(chipWithText('All')).dy),
         );
-        for (final option in ['Summer', 'Winter']) {
-          expect(
-            tester.getTopLeft(chipWithText(option)).dy,
-            tester.getTopLeft(chipWithText('All')).dy,
-          );
-          expect(
-            tester.getTopLeft(chipWithText(option)).dx,
-            greaterThan(tester.getTopLeft(chipWithText('All')).dx),
-          );
-        }
-      },
-    );
+      }
+    });
 
-    Future<void> openColorSheet(WidgetTester tester, List<String> opts) async {
+    testWidgets('options keep their given order, left-aligned', (tester) async {
+      useNarrowSurface(tester);
+      var temps = {'All'};
+      const opts = ['Cold', 'Chilly', 'Cool', 'Mild', 'Warm', 'Hot'];
+      await open(
+        tester,
+        (context) =>
+            () => showChipGroupsSheet(
+              context,
+              groups: [
+                FilterGroup.toggleAll(
+                  label: 'Temperature',
+                  options: const ['All', ...opts],
+                  selected: () => temps,
+                  onChanged: (n) => temps = n,
+                ),
+              ],
+            ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      Offset at(String l) => tester.getTopLeft(chipWithText(l));
+      for (var i = 1; i < opts.length; i++) {
+        final prev = at(opts[i - 1]);
+        final cur = at(opts[i]);
+        expect(
+          cur.dy > prev.dy || (cur.dy == prev.dy && cur.dx > prev.dx),
+          isTrue,
+          reason: '${opts[i]} should follow ${opts[i - 1]}',
+        );
+      }
+      expect(
+        at('Cold').dx,
+        moreOrLessEquals(tester.getTopLeft(find.text('Temperature')).dx),
+      );
+    });
+
+    testWidgets('swatchOf gives option chips a colour dot; All has none', (
+      tester,
+    ) async {
       var colors = {'All'};
       await open(
         tester,
@@ -101,55 +125,22 @@ void main() {
               groups: [
                 FilterGroup.toggleAll(
                   label: 'Color',
-                  options: ['All', ...opts],
+                  options: const ['All', 'Navy', 'Mystery'],
                   selected: () => colors,
                   onChanged: (n) => colors = n,
+                  swatchOf: (c) => c == 'Navy' ? const Color(0xFF1A237E) : null,
                 ),
               ],
             ),
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-    }
 
-    testWidgets('a single row that fills most of the width is justified '
-        'edge-to-edge', (tester) async {
-      useNarrowSurface(tester);
-      await openColorSheet(tester, const ['Red', 'Blue', 'Tan']);
-      expect(rowAlignmentOf(tester, 'Red'), MainAxisAlignment.spaceBetween);
-    });
-
-    testWidgets('a sparse row (All + 1 short chip) stays left-aligned', (
-      tester,
-    ) async {
-      useNarrowSurface(tester);
-      await openColorSheet(tester, const ['Red']);
-      expect(
-        rowAlignmentOf(tester, 'Red'),
-        isNot(MainAxisAlignment.spaceBetween),
-      );
-    });
-
-    testWidgets('the widest chip that still fits fills a row before the next '
-        'row starts', (tester) async {
-      await loadAppFont();
-      tester.view.physicalSize = const Size(400, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await openColorSheet(tester, const [
-        'Hoodies & Sweatshirts',
-        'T-shirts & Vests',
-        'Polo shirts',
-        'Shirts',
-      ]);
-
-      double rowOf(String label) => tester.getTopLeft(chipWithText(label)).dy;
-      expect(rowOf('Hoodies & Sweatshirts'), rowOf('All'));
-      expect(rowOf('Polo shirts'), rowOf('All'));
-      expect(rowOf('T-shirts & Vests'), greaterThan(rowOf('All')));
-      expect(rowOf('Shirts'), rowOf('T-shirts & Vests'));
+      SelectableChip chip(String l) =>
+          tester.widget<SelectableChip>(chipWithText(l));
+      expect(chip('Navy').swatch, const Color(0xFF1A237E));
+      expect(chip('Mystery').swatch, isNull);
+      expect(chip('All').swatch, isNull);
     });
 
     testWidgets('tapping the "All" pill runs the same toggleWithAll logic', (

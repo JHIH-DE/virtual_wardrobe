@@ -210,10 +210,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _buildLeadingIcon(IconData icon) {
-    return SizedBox.square(
-      dimension: 40,
-      child: Icon(icon, size: 32, color: AppColors.icon),
-    );
+    return Icon(icon, color: AppColors.icon);
   }
 
   Widget _buildPointsCard() {
@@ -318,52 +315,32 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Future<void> _openHelpAndLegal() async {
     final aiConsentGranted = await UserAcknowledgement.aiConsent.isGranted();
     if (!mounted) return;
-    Widget option(
-      BuildContext sheetContext,
-      _HelpAction action,
-      IconData icon,
-      String label,
-    ) => ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: AppColors.icon),
-      title: Text(label, style: AppTextStyle.regular16),
-      onTap: () => Navigator.pop(sheetContext, action),
-    );
-
-    final action = await showPickerSheet<_HelpAction>(
+    final action = await showActionListSheet<_HelpAction>(
       context,
-      builder: (sheetContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PickerSheetHeader(_l10n.helpAndLegal),
-          option(
-            sheetContext,
-            _HelpAction.privacyPolicy,
-            LucideIcons300.shieldCheck,
-            _l10n.privacyPolicy,
+      title: _l10n.helpAndLegal,
+      actions: [
+        SheetAction(
+          value: _HelpAction.privacyPolicy,
+          icon: LucideIcons300.shieldCheck,
+          label: _l10n.privacyPolicy,
+        ),
+        SheetAction(
+          value: _HelpAction.termsOfService,
+          icon: LucideIcons300.fileText,
+          label: _l10n.termsOfService,
+        ),
+        SheetAction(
+          value: _HelpAction.contactSupport,
+          icon: LucideIcons300.mail,
+          label: _l10n.contactSupport,
+        ),
+        if (aiConsentGranted)
+          SheetAction(
+            value: _HelpAction.withdrawAiConsent,
+            icon: LucideIcons300.sparkles,
+            label: _l10n.withdrawAiConsent,
           ),
-          option(
-            sheetContext,
-            _HelpAction.termsOfService,
-            LucideIcons300.fileText,
-            _l10n.termsOfService,
-          ),
-          option(
-            sheetContext,
-            _HelpAction.contactSupport,
-            LucideIcons300.mail,
-            _l10n.contactSupport,
-          ),
-          if (aiConsentGranted)
-            option(
-              sheetContext,
-              _HelpAction.withdrawAiConsent,
-              LucideIcons300.sparkles,
-              _l10n.withdrawAiConsent,
-            ),
-        ],
-      ),
+      ],
     );
     if (!mounted || action == null) return;
     switch (action) {

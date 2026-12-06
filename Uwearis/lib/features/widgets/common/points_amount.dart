@@ -29,28 +29,9 @@ class PointsAmount extends StatelessWidget {
   /// so it lines up with the digits top and bottom.
   static const _digitHeight = 0.73;
 
-  static double _digitSize(BuildContext context, double fontSize) =>
-      MediaQuery.textScalerOf(context).scale(fontSize) * _digitHeight;
-
-  /// What a TextPainter measuring [span] needs for its one placeholder.
-  static List<PlaceholderDimensions> placeholderDimensions(
-    BuildContext context, {
-    required double fontSize,
-    double iconScale = 1,
-  }) {
-    final digits = _digitSize(context, fontSize);
-    return [
-      PlaceholderDimensions(
-        size: Size(digits * iconScale, digits),
-        alignment: PlaceholderAlignment.baseline,
-        baseline: TextBaseline.alphabetic,
-      ),
-    ];
-  }
-
-  /// The same amount as a span, for a caller that measures it or adds text
-  /// after it. Inherits its style from the enclosing span, whose font size
-  /// the caller passes as [fontSize].
+  /// The same amount as a span, for a caller that adds text after it.
+  /// Inherits its style from the enclosing span, whose font size the caller
+  /// passes as [fontSize].
   ///
   /// [iconScale] enlarges the icon relative to the digits for small text; it
   /// stays centred on them and the line keeps its height.
@@ -61,8 +42,7 @@ class PointsAmount extends StatelessWidget {
     double iconScale = 1,
   }) {
     final l10n = AppLocalizations.of(context);
-    // Unscaled: a laid-out WidgetSpan is scaled by the text scaler itself
-    // (unlike placeholderDimensions, which a TextPainter takes as given).
+    // Unscaled: a laid-out WidgetSpan is scaled by the text scaler itself.
     final digits = fontSize * _digitHeight;
     final size = digits * iconScale;
     return TextSpan(

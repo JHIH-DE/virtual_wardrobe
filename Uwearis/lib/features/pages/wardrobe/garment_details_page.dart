@@ -23,6 +23,7 @@ import '../../../data/bag_details.dart';
 import '../../../data/closet_analysis.dart';
 import '../../../data/garment.dart';
 import '../../../data/garment_sub_category.dart';
+import '../../../data/top_details.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_divider.dart';
@@ -57,7 +58,6 @@ import '../../widgets/garment/closet_match_sheet.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
 import '../../widgets/garment/garment_image.dart';
 import '../../widgets/garment/garment_share_sheet.dart';
-import '../settings/my_outfit_profile_page.dart';
 import 'create_outfit_page.dart';
 import 'garment_outfits_page.dart';
 
@@ -81,6 +81,7 @@ typedef _GarmentFormValues = ({
   GarmentCropLength? cropLength,
   BagDetails? bagDetails,
   String bagBodyWidth,
+  TopDetails? topDetails,
   DateTime? purchaseDate,
 });
 
@@ -177,6 +178,9 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   /// Kept when the garment stops being a bag (only
   /// sent while it is one), so switching back restores it.
   BagDetails? _bagDetails;
+
+  /// Cleared when the garment stops being a top, as the backend does.
+  TopDetails? _topDetails;
   GarmentCategory _category = GarmentCategory.top;
 
   /// A value from the backend's fixed list (`SubCategoryCatalog`); `""` =
@@ -240,6 +244,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       garmentCropLengthCategories.contains(_category);
   bool get _showBagFields => isBagGarment(_category, _subCategory);
   BagDetails get _bag => _bagDetails ?? const BagDetails();
+  bool get _showTopDetailsFields => _category == GarmentCategory.top;
+  TopDetails get _top => _topDetails ?? const TopDetails();
   List<GarmentSilhouette> get _silhouetteOptions =>
       garmentSilhouettesByCategory[_category] ?? const [];
 
@@ -336,7 +342,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     style: garment?.style,
     brand: garment?.brand ?? '',
     price: garment?.price?.toString() ?? '',
-    color: _tryParseGarmentColor(garment?.color),
+    color: GarmentColorX.tryParse(garment?.color),
     fit: GarmentFitX.fromApiValue(garment?.fit),
     silhouette: GarmentSilhouetteX.fromApiValue(garment?.silhouette),
     sleeveLength: GarmentSleeveLengthX.fromApiValue(garment?.sleeveLength),
@@ -344,6 +350,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     cropLength: GarmentCropLengthX.fromApiValue(garment?.cropLength),
     bagDetails: garment?.bagDetails,
     bagBodyWidth: _formatCm(garment?.bagDetails?.bodyWidthCm),
+    topDetails: garment?.topDetails,
     purchaseDate: garment?.purchaseDate,
   );
 
@@ -362,6 +369,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     cropLength: _selectedCropLength,
     bagDetails: _bagDetails,
     bagBodyWidth: _bagBodyWidthCtrl.text,
+    topDetails: _topDetails,
     purchaseDate: _purchaseDate,
   );
 
@@ -381,6 +389,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     _selectedCropLength = values.cropLength;
     _bagDetails = values.bagDetails;
     _bagBodyWidthCtrl.text = values.bagBodyWidth;
+    _topDetails = values.topDetails;
     _purchaseDate = values.purchaseDate;
   }
 
@@ -830,6 +839,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
             const SizedBox(height: 20),
             _buildCropLengthField(),
           ],
+          if (_showTopDetailsFields) _buildTopDetailsFields(),
           if (_showBagFields) _buildBagFields(),
           const SizedBox(height: 20),
           _buildBrandField(),
@@ -930,6 +940,11 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     if (!_showSleeveLengthField) _selectedSleeveLength = null;
     if (!_showClosureField) _selectedClosure = null;
     if (!_showCropLengthField) _selectedCropLength = null;
+    if (!_showTopDetailsFields) {
+      _topDetails = null;
+      // Otherwise complete would still send the AI's original values.
+      _metaData?.remove('top_details');
+    }
   }
 
   /// The picker's lists, filtered by the profile's gender. Labels come from
@@ -1159,6 +1174,44 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     );
   }
 
+  Widget _buildTopDetailsFields() {
+    final top = _top;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 20),
+        _buildOptionField<TopNeckline>(
+          label: _l10n.necklineLabel,
+          value: top.neckline,
+          options: TopNeckline.values,
+          labelOf: (v) => v.localizedLabel(context),
+          onSelected: (v) => _updateTop((t) => t.copyWith(neckline: v)),
+        ),
+        const SizedBox(height: 20),
+        _buildOptionField<NecklineWidth>(
+          label: _l10n.necklineWidthLabel,
+          value: top.necklineWidth,
+          options: NecklineWidth.values,
+          labelOf: (v) => v.localizedLabel(context),
+          onSelected: (v) => _updateTop((t) => t.copyWith(necklineWidth: v)),
+        ),
+        const SizedBox(height: 20),
+        _buildOptionField<NecklineRib>(
+          label: _l10n.necklineRibLabel,
+          value: top.necklineRib,
+          options: NecklineRib.values,
+          labelOf: (v) => v.localizedLabel(context),
+          onSelected: (v) => _updateTop((t) => t.copyWith(necklineRib: v)),
+        ),
+      ],
+    );
+  }
+
+  /// Called inside the picker's setState.
+  void _updateTop(TopDetails Function(TopDetails) update) {
+    _topDetails = update(_top);
+  }
+
   Widget _buildBagFields() {
     final bag = _bag;
     return Column(
@@ -1355,7 +1408,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     }
     final String? colorStr = analysisData['color']?.toString();
     if (colorStr != null) {
-      _selectedColor = _tryParseGarmentColor(colorStr);
+      _selectedColor = GarmentColorX.tryParse(colorStr);
     }
     _selectedFit = GarmentFitX.fromApiValue(analysisData['fit']?.toString());
     _selectedSilhouette = GarmentSilhouetteX.fromApiValue(
@@ -1378,8 +1431,11 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
           ? BagDetails.fromJson(raw)
           : null;
     }
+    if (analysisData.containsKey('top_details')) {
+      _topDetails = parseTopDetails(analysisData['top_details']);
+    }
+    _metaData = Map.of(analysisData);
     _dropInapplicableAttributes();
-    _metaData = analysisData;
     _checkModified();
   }
 
@@ -1762,8 +1818,6 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       if (!mounted) return;
       final byId = {for (final g in closet) g.id: g};
       final garments = [for (final g in ideaGarments) ?byId[g.garmentId]];
-      if (!await ensureVirtualModelReady(context, ref)) return;
-      if (!mounted) return;
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -2139,8 +2193,21 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       ..._attributeApiFields,
       'crop_length': _selectedCropLength?.apiValue ?? '',
       'bag_details': _showBagFields ? _bagDetailsToSave(null)?.toJson() : null,
+      'top_details': _topDetailsToComplete(),
     };
     return (temp, metadata);
+  }
+
+  /// The AI's `top_details` as analyzed (a value this app can't read stays),
+  /// with the user's picks over it; null for anything but a top.
+  Map<String, dynamic>? _topDetailsToComplete() {
+    if (!_showTopDetailsFields) return null;
+    final analyzed = _metaData?['top_details'];
+    final merged = <String, dynamic>{
+      if (analyzed is Map<String, dynamic>) ...analyzed,
+      ...?_topDetails?.toJson(),
+    };
+    return merged.isEmpty ? null : merged;
   }
 
   /// The cut attributes under their API keys, null when unset — the upload's
@@ -2232,6 +2299,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       clearCropLength: _selectedCropLength == null,
       bagDetails: bagDetails,
       clearBagDetails: bagDetails == null,
+      topDetails: _topDetails,
+      clearTopDetails: _topDetails == null,
       price: price,
       clearPrice: priceText.isEmpty,
       purchaseDate: _purchaseDate,
@@ -2241,18 +2310,6 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       isOwned: _isOwned,
     );
     return GarmentService().updateGarment(updated);
-  }
-
-  static GarmentColor? _tryParseGarmentColor(String? colorText) {
-    if (colorText == null) return null;
-    final normalized = colorText.trim().toLowerCase();
-    for (final c in GarmentColor.values) {
-      if (normalized.contains(c.name.toLowerCase()) ||
-          normalized.contains(c.label.toLowerCase())) {
-        return c;
-      }
-    }
-    return null;
   }
 }
 

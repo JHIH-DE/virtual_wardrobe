@@ -16,11 +16,16 @@ class GarmentListCard extends StatelessWidget {
   /// suitcase) with the same badge as a soft-deleted one.
   final bool isUnavailable;
 
+  /// An extra secondary line under the colour (e.g. Outfit Details' applied
+  /// adjustment count).
+  final String? note;
+
   const GarmentListCard({
     super.key,
     required this.garment,
     this.onTap,
     this.isUnavailable = false,
+    this.note,
   });
 
   @override
@@ -130,6 +135,17 @@ class GarmentListCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       garment.color!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.regular12.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  if (note != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      note!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.regular12.copyWith(

@@ -108,14 +108,16 @@ void main() {
     ]) {
       expect(find.text(action.localizedLabel(l10n)), findsOneWidget);
     }
+    expect(
+      find.text(PointsAction.tripPacking.localizedLabel(l10n)),
+      findsOneWidget,
+    );
     // Match a Look's two charges are one row priced at their sum; garment
-    // analysis is free and trip packing analysis is never charged from the
-    // app, so neither is listed.
+    // analysis is free, so it isn't listed.
     for (final action in [
       PointsAction.garmentAnalysis,
       PointsAction.matchLookReference,
       PointsAction.matchLookMatch,
-      PointsAction.tripPacking,
     ]) {
       expect(find.text(action.localizedLabel(l10n)), findsNothing);
     }
@@ -138,6 +140,7 @@ void main() {
       'Model generation', // 22
       'Flat-lay photo', // 20
       'Trip outfit suggestions', // 8
+      'Trip packing analysis', // 7
       'Closet analysis', // 3
       'Outfit suggestion', // 2
       'Match a Look', // 1 + 1

@@ -22,7 +22,6 @@ import '../../widgets/outfit/outfit_grid.dart';
 import '../../widgets/outfit/outfit_insights_sheet.dart';
 import 'create_outfit_page.dart';
 import 'outfit_details_page.dart';
-import '../settings/my_outfit_profile_page.dart';
 
 class OutfitsPage extends ConsumerStatefulWidget {
   const OutfitsPage({super.key});
@@ -77,8 +76,6 @@ class _OutfitsPageState extends ConsumerState<OutfitsPage> {
       WardrobeShellScope.of(
         context,
       )?.setLoading(false, tab: WardrobeTab.outfits);
-      if (!await ensureVirtualModelReady(context, ref)) return;
-      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const CreateOutfitPage()),
@@ -113,6 +110,16 @@ class _OutfitsPageState extends ConsumerState<OutfitsPage> {
       centerTitle: false,
       showBackButton: false,
       actions: [
+        // Placeholder: the calendar itself isn't built yet.
+        ActionDiscButton(
+          tooltip: l10n.outfitCalendar,
+          icon: const Icon(
+            Icons.calendar_today_outlined,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
+          ),
+          onPressed: () {},
+        ),
         if (groups.isNotEmpty)
           ActionDiscButton(
             tooltip: l10n.outfitInsights,

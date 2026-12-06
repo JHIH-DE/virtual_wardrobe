@@ -143,15 +143,12 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
     if (!_isCurrent(generation)) return const [];
     if (picked.isNotEmpty) return picked;
 
-    // Same candidates the backend picks from: completed outfits with a
-    // try-on image.
+    // Same candidates the backend picks from: completed outfits, a Manual
+    // one without a try-on included.
     final outfits = outfitGroupCovers(await ref.read(outfitsProvider.future));
     if (!_isCurrent(generation)) return const [];
     final candidateIds =
-        outfits
-            .where((o) => o.status == 'completed' && o.imageUrl.isNotEmpty)
-            .map((o) => o.id)
-            .toList()
+        outfits.where((o) => o.status == 'completed').map((o) => o.id).toList()
           ..sort();
     if (candidateIds.isEmpty) return const [];
     final attempt = '$today|${candidateIds.join(',')}';
@@ -199,8 +196,7 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
       ? null
       : {
           for (final o in outfitGroupCovers(groups))
-            if (o.status == 'completed' && o.imageUrl.isNotEmpty)
-              o.id: o.resultImageCacheKey,
+            if (o.status == 'completed') o.id: o.resultImageCacheKey,
         };
 
   /// Whether a candidates change can alter today's plan as read back: with

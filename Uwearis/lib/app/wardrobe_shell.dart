@@ -25,7 +25,6 @@ import '../features/widgets/common/overlays/loading_overlay.dart';
 import '../features/widgets/common/wardrobe_nav_bar.dart';
 import '../features/widgets/garment/garment_upload_helper.dart';
 import '../l10n/generated/app_localizations.dart';
-import '../features/pages/settings/my_outfit_profile_page.dart';
 
 /// Keeps the 4 wardrobe tabs alive in an [IndexedStack] (scroll position and
 /// filters survive tab switches) and owns the nav bar and its quick actions.
@@ -189,7 +188,6 @@ class _WardrobeShellState extends ConsumerState<WardrobeShell>
             current: _current,
             onSelect: _select,
             onQuickAction: _handleQuickAction,
-            credits: ref.watch(pointsProvider).value?.balance,
           ),
           // Painted last so it also covers WardrobeNavBar.
           if (_loadingLabelByTab[_current] != null)
@@ -215,8 +213,6 @@ Future<void> openAddOutfit(
     // Also lets an expired session surface here.
     await ref.read(garmentsProvider.future);
     loading.close();
-    if (!context.mounted) return;
-    if (!await ensureVirtualModelReady(context, ref)) return;
     if (!context.mounted) return;
     Navigator.push(
       context,

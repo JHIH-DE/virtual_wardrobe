@@ -246,10 +246,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitInsightsTemperatureTab => 'Temperature';
 
   @override
+  String get createOutfitModeAi => 'AI';
+
+  @override
+  String get createOutfitModeManual => 'Manual';
+
+  @override
+  String get createManualOutfitFailed =>
+      'Couldn\'t create this outfit. Please try again.';
+
+  @override
+  String get creatingOutfitEllipsis => 'Creating Outfit…';
+
+  @override
+  String get generateTryOn => 'Generate Try-On';
+
+  @override
+  String get generateTryOnConfirmTitle => 'Generate a try-on photo?';
+
+  @override
+  String get generateTryOnConfirmBody =>
+      'Renders this outfit on your virtual model with AI.';
+
+  @override
+  String get addPhoto => 'Add Photo';
+
+  @override
+  String get addOutfitPhotoSubtitle => 'Use your own photo of this outfit.';
+
+  @override
+  String get uploadingPhotoEllipsis => 'Uploading Photo…';
+
+  @override
+  String get addPhotoFailed => 'Couldn\'t add this photo. Please try again.';
+
+  @override
+  String get changeImage => 'Change Image';
+
+  @override
+  String get useOutfitBoard => 'Use Outfit Board';
+
+  @override
+  String get useOutfitBoardConfirmTitle => 'Use the outfit board?';
+
+  @override
+  String get useOutfitBoardConfirmBody =>
+      'The current image will be deleted, and this outfit will show its garments instead.';
+
+  @override
+  String get removeImageFailed =>
+      'Couldn\'t remove the image. Please try again.';
+
+  @override
   String get moreInfo => 'More info';
 
   @override
   String get outfitInsights => 'Outfit Insights';
+
+  @override
+  String get outfitCalendar => 'Outfit Calendar';
+
+  @override
+  String get closetInsights => 'Closet Insights';
 
   @override
   String get temperatureCoverageCardTitle => 'Outfits by Temperature';
@@ -873,9 +931,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loadingOutfitInsightsEllipsis => 'Loading Outfit Insights…';
 
   @override
-  String get noOutfitImageYet => 'No outfit image yet';
-
-  @override
   String get generateOutfit => 'Generate Outfit';
 
   @override
@@ -1329,6 +1384,72 @@ class AppLocalizationsEn extends AppLocalizations {
   String get strapWidthUnknown => 'Not Sure';
 
   @override
+  String get necklineLabel => 'Neckline';
+
+  @override
+  String get necklineCrew => 'Crew Neck';
+
+  @override
+  String get necklineVNeck => 'V-Neck';
+
+  @override
+  String get necklineScoop => 'Scoop Neck';
+
+  @override
+  String get necklineBoat => 'Boat Neck';
+
+  @override
+  String get necklineSquare => 'Square Neck';
+
+  @override
+  String get necklineHenley => 'Henley';
+
+  @override
+  String get necklinePolo => 'Polo Collar';
+
+  @override
+  String get necklineShirtCollar => 'Shirt Collar';
+
+  @override
+  String get necklineMockNeck => 'Mock Neck';
+
+  @override
+  String get necklineTurtleneck => 'Turtleneck';
+
+  @override
+  String get necklineHooded => 'Hooded';
+
+  @override
+  String get necklineOther => 'Other';
+
+  @override
+  String get necklineWidthLabel => 'Neckline Width';
+
+  @override
+  String get necklineWidthNarrow => 'Narrow';
+
+  @override
+  String get necklineWidthRegular => 'Regular';
+
+  @override
+  String get necklineWidthWide => 'Wide';
+
+  @override
+  String get necklineRibLabel => 'Neckline Rib';
+
+  @override
+  String get necklineRibNone => 'None';
+
+  @override
+  String get necklineRibThin => 'Thin';
+
+  @override
+  String get necklineRibRegular => 'Regular';
+
+  @override
+  String get necklineRibThick => 'Thick';
+
+  @override
   String get cropFullLength => 'Full-length';
 
   @override
@@ -1613,6 +1734,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loadingPackingSuggestions => 'Loading packing suggestions…';
+
+  @override
+  String get packingAnalysisOfferHint =>
+      'Get AI suggestions for this trip: how many of each item to pack, and which ones suit its weather and plans.';
+
+  @override
+  String get packingAnalysisGetAction => 'Get AI Suggestions';
+
+  @override
+  String get packingAnalysisConfirmTitle => 'Get Packing Suggestions?';
+
+  @override
+  String packingAnalysisConfirmBody(int cost, int balance) {
+    return 'AI will suggest what to pack for this trip. It uses $cost points (you have $balance). Editing the itinerary later clears the suggestions.';
+  }
+
+  @override
+  String get packingAnalysisConfirmBodyNoBalance =>
+      'AI will suggest what to pack for this trip. It uses points. Editing the itinerary later clears the suggestions.';
+
+  @override
+  String packingAnalysisConfirmAction(int cost) {
+    return 'Analyze for $cost Points';
+  }
+
+  @override
+  String get packingAnalysisConfirmActionNoCost => 'Analyze';
+
+  @override
+  String packingAnalysisNotEnoughPointsBody(int cost, int balance) {
+    return 'Packing suggestions need $cost points and you have $balance.';
+  }
+
+  @override
+  String get analyzingTripEllipsis => 'Analyzing your trip…';
+
+  @override
+  String get packingAnalysisFailed =>
+      'Couldn\'t get packing suggestions. Your points have been refunded.';
+
+  @override
+  String get packingAnalysisUnavailable =>
+      'Couldn\'t get packing suggestions. Please try again.';
+
+  @override
+  String get packingAnalysisOutcomeUnknown =>
+      'We couldn\'t confirm whether the packing suggestions finished. Check back in a moment before trying again.';
 
   @override
   String recommendedSelectedCount(int recommended, int selected) {
@@ -2159,9 +2327,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tripAiRateLimited =>
       'You\'ve made a lot of AI outfit requests. Please try again later.';
-
-  @override
-  String get aiCreditsLabel => 'AI Credits';
 
   @override
   String get uwearisPoints => 'Uwearis Points';

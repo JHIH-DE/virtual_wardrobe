@@ -153,6 +153,7 @@ class _StoryHero extends StatelessWidget {
                   onSelected: (i) => onAudienceChanged(
                     i == 1 ? MagazineAudience.women : MagazineAudience.men,
                   ),
+                  variant: SegmentedSwitchVariant.soft,
                 ),
               ),
               Text(

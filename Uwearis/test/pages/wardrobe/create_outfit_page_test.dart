@@ -19,6 +19,7 @@ import 'package:uwearis/features/widgets/outfit/outfit_background_field.dart';
 import 'package:uwearis/core/providers/sub_category_provider.dart';
 import 'package:uwearis/data/garment_sub_category.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
+import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/core/providers/weather_provider.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/core/services/auth_storage.dart';
@@ -26,21 +27,25 @@ import 'package:uwearis/core/services/base_service.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/garment_adjustment.dart';
 import 'package:uwearis/data/outfit.dart';
+import 'package:uwearis/data/profile_data.dart';
+import 'package:uwearis/data/user_profile.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/select_garment_page.dart';
 import 'package:uwearis/features/widgets/common/app_divider.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/bottom_action_button.dart';
 import 'package:uwearis/features/widgets/common/cards/swipe_action_card.dart';
 import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
 import 'package:uwearis/features/widgets/common/overlays/picker_sheet.dart';
 import 'package:uwearis/app/theme/app_text_styles.dart';
+import 'package:uwearis/features/widgets/common/cards/app_list_card.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
+import 'package:uwearis/features/widgets/garment/garment_collage.dart';
 
 import '../../helpers/points_fixture.dart';
+import '../../helpers/ai_styling.dart';
 import '../../helpers/fake_auth.dart';
 import '../../helpers/mock_http.dart';
 import '../../helpers/widget_harness.dart';
@@ -160,6 +165,7 @@ void main() {
   List<Override> closetOverride([
     List<Garment>? pool,
     Future<List<BackgroundOption>> Function()? loadBackgrounds,
+    ProfileData profile = SeededProfileNotifier.withVirtualModel,
   ]) => [
     garmentsProvider.overrideWith(
       () => SeededGarmentsNotifier(pool ?? closet, refreshReseeds: true),
@@ -171,6 +177,8 @@ void main() {
     backgroundsProvider.overrideWith(
       (ref, _) => (loadBackgrounds ?? () async => _backgrounds)(),
     ),
+    // A try-on needs a virtual model.
+    profileProvider.overrideWith(() => SeededProfileNotifier(profile)),
   ];
 
   // A viewport tall enough that the whole ListView is laid out at once, so
@@ -295,6 +303,229 @@ void main() {
       find.widgetWithText(BottomActionButton, 'Create Outfit'),
       findsOneWidget,
     );
+  });
+
+  group('Manual mode', () {
+    Future<void> openManual(WidgetTester tester) async {
+      await pumpApp(
+        tester,
+        CreateOutfitPage(initialGarments: [closet[0], closet[1], closet[2]]),
+        overrides: closetOverride(),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Manual'));
+      await tester.pump();
+    }
+
+    testWidgets('hides Finish with AI, the background and the adjust action', (
+      tester,
+    ) async {
+      useTallSurface(tester);
+      await pumpApp(
+        tester,
+        CreateOutfitPage(initialGarments: [closet[0], closet[1], closet[2]]),
+        overrides: closetOverride(),
+      );
+      await tester.pump();
+      expect(find.byType(OutfitBackgroundField), findsOneWidget);
+      expect(find.text('AI Styling'), findsOneWidget);
+
+      await tester.tap(find.text('Manual'));
+      await tester.pump();
+      expect(find.byType(OutfitBackgroundField), findsNothing);
+      expect(find.text('AI Styling'), findsNothing);
+      final rows = tester.widgetList<SwipeActionCard>(
+        find.byType(SwipeActionCard),
+      );
+      expect(rows, isNotEmpty);
+      for (final row in rows) {
+        expect(row.leadingActions, isEmpty);
+      }
+    });
+
+    testWidgets('without a virtual model, Manual still creates; AI asks for '
+        'the model and sends nothing', (tester) async {
+      useTallSurface(tester);
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        final path = request.url.path;
+        if (request.method == 'POST' && path.endsWith('/outfit')) {
+          return jsonResponse(envelope({'group_id': 42}));
+        }
+        if (path.endsWith('/outfit/42/manual')) {
+          return jsonResponse(
+            envelope({
+              'outfit_id': 8,
+              'group_id': 42,
+              'status': 'completed',
+              'garment_ids': [1, 2, 3],
+            }),
+          );
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+      const noModel = ProfileData(profile: UserProfile(name: 'New User'));
+
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          CreateOutfitPage(initialGarments: [closet[0], closet[1], closet[2]]),
+          overrides: closetOverride(null, null, noModel),
+        );
+        await tester.pump();
+
+        await tester.tap(
+          find.widgetWithText(BottomActionButton, 'Create Outfit'),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Create your virtual model first'), findsOneWidget);
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          requests.where(
+            (r) => r.method == 'POST' && r.url.path.contains('/outfit'),
+          ),
+          isEmpty,
+        );
+
+        await tester.tap(find.text('Manual'));
+        await tester.pump();
+        await tester.tap(
+          find.widgetWithText(BottomActionButton, 'Create Outfit'),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }, () => client);
+
+      expect(
+        requests.where((r) => r.url.path.endsWith('/manual')),
+        hasLength(1),
+      );
+      expect(find.byType(OutfitDetailsPage), findsOneWidget);
+    });
+
+    testWidgets(
+      'Create saves without a try-on and opens it, nothing rendered',
+      (tester) async {
+        useTallSurface(tester);
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          final path = request.url.path;
+          if (request.method == 'POST' && path.endsWith('/outfit')) {
+            return jsonResponse(envelope({'group_id': 41}));
+          }
+          if (path.endsWith('/outfit/41/manual')) {
+            return jsonResponse(
+              envelope({
+                'outfit_id': 7,
+                'group_id': 41,
+                'status': 'completed',
+                'result_image_url': null,
+                'garment_ids': [1, 2, 3],
+              }),
+            );
+          }
+          return jsonResponse(envelope({'items': []}));
+        });
+
+        await http.runWithClient(() async {
+          await openManual(tester);
+          await tester.tap(
+            find.widgetWithText(BottomActionButton, 'Create Outfit'),
+          );
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+        }, () => client);
+
+        final manual = requests.singleWhere(
+          (r) => r.url.path.endsWith('/manual'),
+        );
+        expect(jsonDecode(manual.body), {
+          'garment_ids': [1, 2, 3],
+          'is_favorite': false,
+        });
+        expect(
+          requests.where((r) => r.url.path.endsWith('/generate')),
+          isEmpty,
+        );
+        expect(find.byType(OutfitDetailsPage), findsOneWidget);
+        expect(find.byType(GarmentCollage), findsOneWidget);
+      },
+    );
+
+    testWidgets('an outfit saved after the user left still refreshes '
+        'Outfits', (tester) async {
+      useTallSurface(tester);
+      final reply = Completer<http.Response>();
+      final listReads = <String>[];
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (request.method == 'POST' && path.endsWith('/outfit')) {
+          return jsonResponse(envelope({'group_id': 41}));
+        }
+        if (path.endsWith('/outfit/41/manual')) return reply.future;
+        if (request.method == 'GET' && path.endsWith('/outfit')) {
+          listReads.add(path);
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CreateOutfitPage(
+                      initialGarments: [closet[0], closet[1], closet[2]],
+                    ),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+          overrides: closetOverride(),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Manual'));
+        await tester.pump();
+        await tester.tap(
+          find.widgetWithText(BottomActionButton, 'Create Outfit'),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        await tester.binding.handlePopRoute();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(CreateOutfitPage), findsNothing);
+        final readsBefore = listReads.length;
+
+        reply.complete(
+          jsonResponse(
+            envelope({
+              'outfit_id': 7,
+              'group_id': 41,
+              'status': 'completed',
+              'garment_ids': [1, 2, 3],
+            }),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(listReads.length, greaterThan(readsBefore));
+      }, () => client);
+    });
   });
 
   testWidgets(
@@ -882,23 +1113,25 @@ void main() {
     expect(_lockedCount(tester), 1);
   });
 
-  testWidgets(
-    'the Complete with AI pill is enabled with zero garments picked',
-    (tester) async {
-      useTallSurface(tester);
-      await pumpApp(
-        tester,
-        const CreateOutfitPage(),
-        overrides: closetOverride(),
-      );
-      await tester.pump();
+  testWidgets('the AI Styling row is enabled with zero garments picked', (
+    tester,
+  ) async {
+    useTallSurface(tester);
+    await pumpApp(
+      tester,
+      const CreateOutfitPage(),
+      overrides: closetOverride(),
+    );
+    await tester.pump();
 
-      final pill = tester.widget<AccentPillButton>(
-        find.widgetWithText(AccentPillButton, 'Go'),
-      );
-      expect(pill.enabled, isTrue);
-    },
-  );
+    final row = tester.widget<AppListCard>(
+      find.ancestor(
+        of: find.text('AI Styling'),
+        matching: find.byType(AppListCard),
+      ),
+    );
+    expect(row.onTap, isNotNull);
+  });
 
   testWidgets(
     "the Finish Outfit card's temperature defaults to the band of today's "
@@ -914,6 +1147,7 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
+      await openAiStylingDialog(tester);
 
       // High 28 / low 18 → 23 (Mild), not the current reading (30, Hot).
       expect(find.text('Mild · 20–25°C'), findsOneWidget);
@@ -922,7 +1156,8 @@ void main() {
   );
 
   testWidgets(
-    'the Finish Outfit card holds the temperature + style knobs, no occasion',
+    'the AI Styling dialog holds the temperature + style knobs and Done; '
+    'Cancel discards its picks',
     (tester) async {
       useTallSurface(tester);
       await pumpApp(
@@ -934,33 +1169,23 @@ void main() {
       await tester.pump(const Duration(seconds: 6)); // weather lookup settles
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.info_outline), findsNothing);
+      expect(find.text('AI Styling'), findsOneWidget);
+      expect(find.text('Let AI complete your outfit.'), findsOneWidget);
+      expect(find.text('TEMPERATURE'), findsNothing);
+      expect(find.text('Go'), findsNothing);
+
+      await openAiStylingDialog(tester);
+      await tester.pumpAndSettle();
       expect(find.text('OCCASION'), findsNothing);
       expect(find.text('TEMPERATURE'), findsOneWidget);
+      expect(find.text('STYLE'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
       // No weather: the temperature reads Auto too (nothing is sent).
       expect(find.text('Auto'), findsNWidgets(2));
       expect(find.textContaining('°C'), findsNothing);
-      expect(find.text('STYLE'), findsOneWidget);
-      final finish = find.widgetWithText(AccentPillButton, 'Go');
-      expect(finish, findsOneWidget);
-      // Pill to the right of the title/description, all above the tiles.
-      expect(find.text('AI Styling'), findsOneWidget);
-      final description = find.text('Let AI complete your outfit.');
       expect(
-        tester.getRect(description).bottom,
-        lessThan(tester.getRect(find.text('TEMPERATURE')).top),
-      );
-      expect(
-        tester.getRect(finish).left,
-        greaterThan(tester.getRect(description).right),
-      );
-      expect(
-        tester.getRect(finish).bottom,
-        lessThan(tester.getRect(find.text('TEMPERATURE')).top),
-      );
-      expect(
-        tester.getCenter(find.text('STYLE')).dy,
-        closeTo(tester.getCenter(find.text('TEMPERATURE')).dy, 1),
+        tester.getRect(find.text('TEMPERATURE')).bottom,
+        lessThan(tester.getRect(find.text('STYLE')).top),
       );
 
       await tester.tap(find.text('Auto').first);
@@ -987,6 +1212,12 @@ void main() {
       expect(find.text('Streetwear'), findsOneWidget);
       expect(find.text('Auto'), findsNothing);
       expect(find.text('Cool · 15–20°C'), findsOneWidget);
+
+      await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+      await tester.pumpAndSettle();
+      await openAiStylingDialog(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Auto'), findsNWidgets(2));
     },
   );
 
@@ -1015,7 +1246,7 @@ void main() {
       // Plain pumps after the tap: _completeWithAi's LoadingOverlay spinner
       // animates forever, so pumpAndSettle would time out.
       Future<void> runFinishWithAi() async {
-        await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+        await runAiStyling(tester);
         await tester.pump();
         await tester.pump(const Duration(seconds: 6));
         await tester.pump();
@@ -1103,7 +1334,7 @@ void main() {
         }
         expect(_lockedCount(tester), 2);
 
-        await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+        await runAiStyling(tester);
         await tester.pump();
         await tester.pump(const Duration(seconds: 6));
         await tester.pump();
@@ -1134,7 +1365,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+      await runAiStyling(tester);
       await tester.pump();
       await tester.pump(const Duration(seconds: 6));
       await tester.pump();
@@ -2775,7 +3006,7 @@ void main() {
     }
 
     Future<void> runFinishWithAi(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+      await runAiStyling(tester);
       await tester.pump();
       await tester.pump(const Duration(seconds: 6));
       await tester.pump();
@@ -3101,6 +3332,54 @@ void main() {
       ]);
     });
 
+    testWidgets('starts from the source\'s adjustments; clearing one is a '
+        'change', (tester) async {
+      useTallSurface(tester);
+      final generateBodies = <Map<String, dynamic>>[];
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/generate')) {
+          generateBodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        }
+        return jsonResponse(envelope(null), status: 400);
+      });
+
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          CreateOutfitPage(
+            initialGarments: [closet[0], closet[1], closet[2]],
+            targetGroupId: 40,
+            initialAdjustments: const {
+              1: {'sleeve': 2},
+            },
+          ),
+          overrides: closetOverride(),
+        );
+        await tester.pump();
+
+        expect(find.textContaining('1 adjustment'), findsOneWidget);
+        await tester.tap(
+          find.widgetWithText(BottomActionButton, 'Create Version'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Nothing Changed Yet'), findsOneWidget);
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pumpAndSettle();
+
+        await _pickAdjustment(tester, 'Tee', 'Default');
+        await tester.tap(
+          find.widgetWithText(BottomActionButton, 'Create Version'),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+      }, () => client);
+
+      expect(find.text('Nothing Changed Yet'), findsNothing);
+      expect(generateBodies, hasLength(1));
+      expect(generateBodies.single.containsKey('garment_adjustments'), isFalse);
+    });
+
     testWidgets('a pick put back to Default is no change again', (
       tester,
     ) async {
@@ -3234,7 +3513,7 @@ void main() {
     ];
 
     Future<void> startFinishWithAi(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+      await runAiStyling(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -3506,7 +3785,7 @@ void main() {
         ],
       );
       await tester.pump();
-      await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+      await runAiStyling(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(overlay(), findsOneWidget);
@@ -3564,11 +3843,12 @@ void main() {
           ],
         );
         await tester.pump();
+        await openAiStylingDialog(tester);
         await tester.tap(find.text('Auto').first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Freezing · Below 0°C'));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+        await runAiStyling(tester);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump();
@@ -3723,7 +4003,7 @@ void main() {
             'items': <Object?>[],
           }),
         );
-        await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+        await runAiStyling(tester);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump();

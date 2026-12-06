@@ -23,6 +23,7 @@ import '../../widgets/common/images/fullscreen_image_viewer.dart';
 import '../../widgets/common/images/refreshable_network_image.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
+import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_garment_section.dart';
 import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/outfit/outfit_tag_row.dart';
@@ -145,6 +146,9 @@ class _TodayOutfitPageState extends ConsumerState<TodayOutfitPage> {
               itemCount: options.length,
               itemBuilder: (_, index) {
                 final outfit = options[index];
+                if (outfit.imageUrl.isEmpty) {
+                  return OutfitGarmentCollage(garmentIds: outfit.garmentIds);
+                }
                 final cacheKey = outfit.displayImageCacheKey;
                 return GestureDetector(
                   onTap: () => showFullscreenImage(

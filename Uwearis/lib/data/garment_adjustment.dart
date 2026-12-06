@@ -117,3 +117,36 @@ List<Map<String, dynamic>> garmentAdjustmentsToJson(
   for (final e in adjustments.entries)
     if (e.value.isNotEmpty) {'garment_id': e.key, 'adjustments': e.value},
 ];
+
+/// Backend `OutfitOut.garment_adjustments`: what the outfit was rendered with
+/// (picks plus any default the backend applied). Malformed entries are dropped;
+/// a missing field reads as none.
+GarmentAdjustments garmentAdjustmentsFromJson(dynamic json) {
+  final result = <int, Map<String, int>>{};
+  if (json is! List) return result;
+  for (final entry in json) {
+    if (entry is! Map) continue;
+    final id = entry['garment_id'];
+    final raw = entry['adjustments'];
+    if (id is! num || raw is! Map) continue;
+    final picks = <String, int>{
+      for (final e in raw.entries)
+        if (e.key is String && e.value is num)
+          e.key as String: (e.value as num).toInt(),
+    };
+    if (picks.isNotEmpty) result[id.toInt()] = picks;
+  }
+  return result;
+}
+
+bool garmentAdjustmentsEqual(GarmentAdjustments a, GarmentAdjustments b) {
+  if (a.length != b.length) return false;
+  for (final e in a.entries) {
+    final other = b[e.key];
+    if (other == null || other.length != e.value.length) return false;
+    for (final p in e.value.entries) {
+      if (other[p.key] != p.value) return false;
+    }
+  }
+  return true;
+}

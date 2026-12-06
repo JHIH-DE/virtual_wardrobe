@@ -60,6 +60,7 @@ class OutfitCard extends StatelessWidget {
                     groupId: outfit.groupId,
                     outfitId: outfit.id,
                     cacheKey: outfit.resultImageCacheKey,
+                    garmentIds: outfit.garmentIds,
                     fit: BoxFit.cover,
                     alignment: Alignment.topCenter,
                     noImageLabel: l10n.noImage,

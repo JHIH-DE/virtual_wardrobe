@@ -54,4 +54,25 @@ void main() {
     expect(find.text('Tee'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
   });
+
+  testWidgets('an adjusted garment shows its applied adjustment count', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: OutfitGarmentSection(
+          garments: const [tee],
+          garmentCount: 1,
+          isLoading: false,
+          onGarmentTap: (_) {},
+          adjustments: const {
+            1: {'sleeve': 2, 'hem': 1},
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('2 adjustments'), findsOneWidget);
+  });
 }

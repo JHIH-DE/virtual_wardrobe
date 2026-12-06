@@ -7,7 +7,7 @@ import '../../../data/trip_outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/cards/category_tag.dart';
 import '../common/images/refreshable_network_image.dart';
-import '../garment/garment_image.dart';
+import '../garment/garment_collage.dart';
 
 /// One outfit in Trip Details' grid (laid out with `OutfitGrid.gridDelegate`).
 /// Same chrome and height as `OutfitCard`, but a trip outfit often has no
@@ -61,7 +61,9 @@ class TripOutfitTile extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      outfit.hasImage ? _buildImage() : _buildGarments(),
+                      outfit.hasImage
+                          ? _buildImage()
+                          : GarmentCollage(garments: outfit.garments),
                       Positioned(
                         top: 8,
                         left: 8,
@@ -136,46 +138,6 @@ class TripOutfitTile extends StatelessWidget {
                 .ceil(),
         cacheKey: outfit.displayImageCacheKey,
         onRefreshUrl: onRefreshImageUrl,
-      ),
-    );
-  }
-
-  /// Up to four garments in a 2×2 grid, until the outfit has a try-on.
-  Widget _buildGarments() {
-    final shown = outfit.garments.take(4).toList();
-    return ColoredBox(
-      color: AppColors.surface,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: GridView.count(
-          crossAxisCount: 2,
-          mainAxisSpacing: 6,
-          crossAxisSpacing: 6,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            for (final g in shown)
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) => GarmentImage(
-                    url: g.imageUrl,
-                    garmentId: g.id,
-                    cacheKey: g.imageCacheKey,
-                    memCacheWidth:
-                        (constraints.maxWidth *
-                                MediaQuery.devicePixelRatioOf(context))
-                            .ceil(),
-                    fit: BoxFit.contain,
-                    borderRadius: 0,
-                  ),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }

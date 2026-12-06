@@ -1,3 +1,4 @@
+import 'api_enum.dart';
 import 'garment.dart';
 
 /// Backend `BagType`: the body's design, not how it's carried.
@@ -18,23 +19,12 @@ enum BagType {
 /// How wide the strap looks (an AI classification, not a measurement).
 enum StrapWidthClass { extraThin, thin, medium, wide, unknown }
 
-String _snake(String camel) =>
-    camel.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
-
-T? _fromSnake<T extends Enum>(Object? value, List<T> values) {
-  if (value is! String) return null;
-  for (final v in values) {
-    if (_snake(v.name) == value) return v;
-  }
-  return null;
-}
-
 extension BagTypeX on BagType {
-  String get apiValue => _snake(name);
+  String get apiValue => snakeApiValue(this);
 }
 
 extension StrapWidthClassX on StrapWidthClass {
-  String get apiValue => _snake(name);
+  String get apiValue => snakeApiValue(this);
 }
 
 /// Backend range for the user-measured body width
@@ -77,9 +67,9 @@ class BagDetails {
   factory BagDetails.fromJson(Map<String, dynamic> json) {
     final width = json['body_width_cm'];
     return BagDetails(
-      bagType: _fromSnake(json['bag_type'], BagType.values),
+      bagType: enumFromSnakeApiValue(json['bag_type'], BagType.values),
       bodyWidthCm: width is num ? width.toDouble() : null,
-      strapWidthClass: _fromSnake(
+      strapWidthClass: enumFromSnakeApiValue(
         json['strap_width_class'],
         StrapWidthClass.values,
       ),

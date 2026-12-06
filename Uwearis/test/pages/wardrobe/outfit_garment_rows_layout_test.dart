@@ -118,16 +118,20 @@ void _expectReadableRow(WidgetTester tester, String name) {
 final _spare = _garment(4, GarmentCategory.accessory, 'Wool Scarf', 'Scarf');
 
 void _expectAddGarmentRowReadable(WidgetTester tester, AppLocalizations l10n) {
+  final card = find.ancestor(
+    of: find.text(l10n.addGarment),
+    matching: find.byType(AppListCard),
+  );
   expect(
     find.descendant(
-      of: find.byType(AppListCard),
+      of: card,
       matching: find.byIcon(Icons.arrow_forward_ios_rounded),
     ),
     findsOneWidget,
     reason: 'Add Garment is enabled, arrow included',
   );
   final title = find.text(l10n.addGarment);
-  expectWithin(tester, title, find.byType(AppListCard));
+  expectWithin(tester, title, card);
   expectNoBrokenWords(tester, title);
   expectNoBrokenWords(tester, find.text(l10n.browseYourClosetHint));
 }

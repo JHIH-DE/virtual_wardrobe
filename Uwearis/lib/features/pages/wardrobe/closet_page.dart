@@ -9,6 +9,7 @@ import '../../../data/garment.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_tool_bar.dart';
+import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/filter_button.dart';
 import '../../widgets/common/overlays/empty_state_placeholder.dart';
 import '../../widgets/common/wardrobe_nav_bar.dart';
@@ -27,6 +28,8 @@ class ClosetPage extends ConsumerStatefulWidget {
 }
 
 class _ClosetPageState extends ConsumerState<ClosetPage> {
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
   GarmentCategory _selectedCategory = GarmentCategory.top;
   Set<String> _selectedColors = {'All'};
   Set<String> _selectedProductTypes = {'All'};
@@ -41,7 +44,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final report = wardrobeTabReporter(
         context,
-        loadingLabel: AppLocalizations.of(context).loadingClosetEllipsis,
+        loadingLabel: _l10n.loadingClosetEllipsis,
         tab: WardrobeTab.closet,
       );
       report(ref.read(garmentsProvider));
@@ -111,7 +114,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
       }.toList()..sort((a, b) => typeLabel(a).compareTo(typeLabel(b))),
     ];
 
-    final l10n = AppLocalizations.of(context);
+    final l10n = _l10n;
 
     return FilterButton(
       isFiltered: _isFiltered,
@@ -119,6 +122,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
         FilterGroup.toggleAll(
           label: l10n.color,
           options: availableColors,
+          swatchOf: (c) => GarmentColorX.tryParse(c)?.color,
           selected: () => _selectedColors,
           onChanged: (next) => setState(() => _selectedColors = next),
         ),
@@ -146,11 +150,23 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
     final available = _availableCategories(all);
     final effectiveCategory = _effectiveCategory(available);
     return AppToolBar(
-      title: AppLocalizations.of(context).navCloset,
+      title: _l10n.navCloset,
       titleCount: _currentListCount(all),
       centerTitle: false,
       showBackButton: false,
-      actions: [_buildFilterButton(all)],
+      actions: [
+        // Placeholder: closet insights aren't built yet.
+        ActionDiscButton(
+          tooltip: _l10n.closetInsights,
+          icon: const Icon(
+            Icons.bar_chart,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
+          ),
+          onPressed: () {},
+        ),
+        _buildFilterButton(all),
+      ],
       bottom: available.isEmpty
           ? null
           : CategorySelector(
@@ -223,7 +239,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
     required bool closetIsEmpty,
   }) {
     if (garments.isEmpty) {
-      final l10n = AppLocalizations.of(context);
+      final l10n = _l10n;
       return EmptyStatePlaceholder(
         icon: Icons.inventory_2_outlined,
         title: closetIsEmpty

@@ -3,11 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/providers/points_provider.dart';
 import '../../../core/providers/trip_suggestion_provider.dart';
+import '../../../core/services/api_exception.dart';
 import '../../../core/services/auth_handler.dart';
+import '../../../core/services/auth_storage.dart';
+import '../../../core/services/base_service.dart';
+import '../../../core/services/trip_service.dart';
+import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../../core/utils/try_on_request.dart' show mayStillBeRunning;
 import '../../../data/garment.dart';
 import '../../../data/packing_analysis.dart';
+import '../../../data/points.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/providers/sub_category_provider.dart';
@@ -15,7 +23,13 @@ import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/garment_color_type_filter.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
 import '../../widgets/common/expandable_insight_body.dart';
+import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/overlays/ai_consent_dialog.dart';
+import '../../widgets/common/overlays/app_dialog.dart';
 import '../../widgets/common/overlays/app_snack_bar.dart';
+import '../../widgets/common/overlays/confirm_dialog.dart';
+import '../../widgets/common/overlays/error_dialog.dart';
+import '../../widgets/common/overlays/loading_overlay.dart';
 import '../../widgets/common/overlays/empty_state_placeholder.dart';
 import '../../widgets/garment/category_selector.dart';
 import '../../widgets/garment/garment_card.dart';
@@ -61,6 +75,15 @@ class _TripGarmentSelectionPageState
   bool _loadingAdvice = true;
   bool _reasoningExpanded = false;
 
+  /// No analysis is stored (never paid for, or cleared by an itinerary edit),
+  /// so the tips card offers one.
+  bool _analysisMissing = false;
+
+  /// Charged AI call: raised before the first await (see CLAUDE.md).
+  bool _isAnalyzing = false;
+
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
   final _filter = GarmentColorTypeFilter();
 
   /// [TripSuitcasePage] stages the diff and confirms it.
@@ -78,9 +101,7 @@ class _TripGarmentSelectionPageState
       final analysis = await ref.read(
         tripSuggestionProvider(widget.tripId).future,
       );
-      _adviceByCategory
-        ..clear()
-        ..addEntries(analysis.categories.map((c) => MapEntry(c.category, c)));
+      _applyAnalysis(analysis);
     } on AuthExpiredException {
       if (mounted) await AuthExpiredHandler.handle(context);
       return;
@@ -89,6 +110,121 @@ class _TripGarmentSelectionPageState
     } finally {
       if (mounted) setState(() => _loadingAdvice = false);
     }
+  }
+
+  void _applyAnalysis(PackingAnalysis? analysis) {
+    _analysisMissing = analysis == null;
+    _adviceByCategory
+      ..clear()
+      ..addEntries(
+        (analysis?.categories ?? const <PackingCategory>[]).map(
+          (c) => MapEntry(c.category, c),
+        ),
+      );
+  }
+
+  /// Asks before spending points, then runs and stores the analysis.
+  Future<void> _runAnalysis() async {
+    if (_isAnalyzing) return;
+    final session = AuthStorage.sessionEpoch;
+    setState(() => _isAnalyzing = true);
+    try {
+      if (!await ensureAiConsent(context) || !mounted) return;
+      if (!await _confirmAnalysis() || !mounted) return;
+      // Charged: never send it under the next account.
+      if (AuthStorage.sessionEpoch != session) return;
+      // The overlay closes on system back while this keeps running, so the
+      // page may be gone when the charged reply lands; the cache must still
+      // learn about it, or the paid offer would come back.
+      final container = ProviderScope.containerOf(context, listen: false);
+      final suggestion = tripSuggestionProvider(widget.tripId);
+      final loading = ModalLoadingOverlay.show(
+        context,
+        label: _l10n.analyzingTripEllipsis,
+      );
+      try {
+        final analysis = await TripService().analyzeTrip(widget.tripId);
+        loading.close();
+        container.invalidate(suggestion);
+        if (!mounted) return;
+        setState(() => _applyAnalysis(analysis));
+      } on AuthExpiredException {
+        loading.close();
+        if (mounted) await AuthExpiredHandler.handle(context);
+      } on SessionChangedException {
+        loading.close();
+      } catch (e) {
+        debugLog('TripGarmentSelectionPage._runAnalysis failed: $e');
+        if (!mayStillBeRunning(e)) {
+          loading.close();
+          if (!mounted) return;
+          showErrorDialog(
+            context,
+            message: apiErrorMessage(
+              _l10n,
+              e,
+              // Only a server error comes after the charge (refunded);
+              // anything else was refused before it.
+              fallback: e is ApiException && e.statusCode >= 500
+                  ? _l10n.packingAnalysisFailed
+                  : _l10n.packingAnalysisUnavailable,
+            ),
+          );
+          return;
+        }
+        // No reply: it may have finished and been charged. Read the stored
+        // one before saying anything, and never promise a refund.
+        container.invalidate(suggestion);
+        PackingAnalysis? landed;
+        try {
+          landed = await container.read(suggestion.future);
+        } catch (readError) {
+          debugLog('TripGarmentSelectionPage re-read failed: $readError');
+        }
+        loading.close();
+        if (!mounted) return;
+        if (landed != null) {
+          setState(() => _applyAnalysis(landed));
+          return;
+        }
+        showErrorDialog(context, message: _l10n.packingAnalysisOutcomeUnknown);
+      }
+    } finally {
+      if (mounted) setState(() => _isAnalyzing = false);
+    }
+  }
+
+  /// The cost and balance from `/points`; without them, still asks.
+  Future<bool> _confirmAnalysis() async {
+    PointsSummary? points;
+    try {
+      points = await ref.read(pointsProvider.future);
+    } catch (e) {
+      debugLog('TripGarmentSelectionPage points: $e');
+    }
+    if (!mounted) return false;
+    final cost = points?.costOf(PointsAction.tripPacking);
+    final balance = points?.balance;
+    if (cost != null && balance != null && balance < cost) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => AppDialog(
+          title: _l10n.packingAnalysisConfirmTitle,
+          body: _l10n.packingAnalysisNotEnoughPointsBody(cost, balance),
+        ),
+      );
+      return false;
+    }
+    return showConfirmDialog(
+      context,
+      title: _l10n.packingAnalysisConfirmTitle,
+      body: cost != null && balance != null
+          ? _l10n.packingAnalysisConfirmBody(cost, balance)
+          : _l10n.packingAnalysisConfirmBodyNoBalance,
+      confirmLabel: cost != null
+          ? _l10n.packingAnalysisConfirmAction(cost)
+          : _l10n.packingAnalysisConfirmActionNoCost,
+    );
   }
 
   void _toggle(Garment garment) {
@@ -107,7 +243,7 @@ class _TripGarmentSelectionPageState
       widget.garments.where((g) => g.category == _selectedCategory).toList();
 
   AppToolBar _buildAppBar() {
-    final l10n = AppLocalizations.of(context);
+    final l10n = _l10n;
     return AppToolBar(
       title: l10n.selectGarmentsTitle,
       onBack: _returnSelection,
@@ -162,7 +298,7 @@ class _TripGarmentSelectionPageState
         appBar: _buildAppBar(),
         body: CustomScrollView(
           slivers: [
-            if (_loadingAdvice || advice != null)
+            if (_loadingAdvice || advice != null || _analysisMissing)
               SliverToBoxAdapter(
                 child: _buildSelectionTipsCard(advice, selectedInCategory),
               ),
@@ -224,10 +360,8 @@ class _TripGarmentSelectionPageState
       top: 8,
       left: 8,
       child: GestureDetector(
-        onTap: () => showAppSnackBar(
-          context,
-          advice?.reasoning ?? AppLocalizations.of(context).suggestedByAi,
-        ),
+        onTap: () =>
+            showAppSnackBar(context, advice?.reasoning ?? _l10n.suggestedByAi),
         child: const Icon(Icons.auto_awesome, size: 18, color: AppColors.icon),
       ),
     );
@@ -240,21 +374,41 @@ class _TripGarmentSelectionPageState
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: AppCardShell(
-        title: AppLocalizations.of(context).selectionTips,
+        title: _l10n.selectionTips,
         child: _loadingAdvice
             ? Text(
-                AppLocalizations.of(context).loadingPackingSuggestions,
+                _l10n.loadingPackingSuggestions,
                 style: AppTextStyle.insightCardBody,
               )
+            : _analysisMissing
+            ? _buildAnalysisOffer()
             : _buildAdviceContent(advice!, selectedInCategory),
       ),
+    );
+  }
+
+  Widget _buildAnalysisOffer() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _l10n.packingAnalysisOfferHint,
+          style: AppTextStyle.insightCardBody,
+        ),
+        const SizedBox(height: 12),
+        AccentPillButton(
+          label: _l10n.packingAnalysisGetAction,
+          enabled: !_isAnalyzing,
+          onPressed: _runAnalysis,
+        ),
+      ],
     );
   }
 
   Widget _buildAdviceContent(PackingCategory advice, int selectedInCategory) {
     return ExpandableInsightBody(
       title: Text(
-        AppLocalizations.of(context).recommendedSelectedCount(
+        _l10n.recommendedSelectedCount(
           advice.recommendedQuantity,
           selectedInCategory,
         ),

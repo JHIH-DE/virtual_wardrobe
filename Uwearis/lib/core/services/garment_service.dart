@@ -379,6 +379,10 @@ class GarmentService with BaseService {
       // the garment stops being one.
       if (garment.isBag && garment.bagDetails != null)
         'bag_details': garment.bagDetails!.toJson(),
+      // Tops only (400 otherwise); merged field by field, and cleared by the
+      // backend when the garment stops being a top.
+      if (category == GarmentCategory.top && garment.topDetails != null)
+        'top_details': garment.topDetails!.toJson(),
     };
   }
 

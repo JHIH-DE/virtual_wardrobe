@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
-import 'package:uwearis/features/widgets/common/cards/app_card_shell.dart';
+import 'package:uwearis/features/widgets/common/cards/app_list_card.dart';
+import 'package:uwearis/features/widgets/common/fields/picker_field.dart';
+import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -19,10 +19,10 @@ void main() {
     setUpFakeAuth();
   });
 
-  // Create Outfit's AI Styling card: title and description with the Go pill
-  // on their right, then a temperature band tile and a style tile.
+  // Create Outfit's AI Styling row (styled like Add Garment) opens a dialog
+  // with temperature band and style picker fields and Done.
   for (final c in layoutCases) {
-    testWidgets('the AI Styling card stays readable '
+    testWidgets('the AI Styling row and dialog stay readable '
         'at ${describeCase(c)}', (tester) async {
       applyLayoutCase(tester, c, height: 3000);
       await pumpApp(
@@ -37,52 +37,46 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CreateOutfitPage)),
       );
-      // No weather: both tiles read "Auto", temperature first.
-      final temperatureValue = find.text(l10n.temperatureAuto).first;
       final title = find.text(l10n.finishOutfit);
-      final pill = find.widgetWithText(AccentPillButton, l10n.finishWithAi);
-      final pillLabel = find.descendant(
-        of: pill,
-        matching: find.text(l10n.finishWithAi),
-      );
-      final card = find
-          .ancestor(of: pill, matching: find.byType(AppCardShell))
-          .first;
-
-      expect(isTruncated(tester, pillLabel), isFalse);
       final description = find.text(l10n.finishOutfitDescription);
+      final row = find
+          .ancestor(of: title, matching: find.byType(AppListCard))
+          .first;
       expectNoBrokenWords(tester, title);
       expectNoBrokenWords(tester, description);
-      expectWithin(tester, title, card);
-      expectWithin(tester, description, card);
-      expect(
-        tester.getRect(description).bottom,
-        lessThanOrEqualTo(tester.getRect(temperatureValue).top),
-      );
-      expectWithin(tester, pill, card);
-      expect(
-        tester.getRect(pill).left,
-        greaterThanOrEqualTo(tester.getRect(description).right),
-      );
-      expect(
-        tester.getRect(pill).bottom,
-        lessThanOrEqualTo(tester.getRect(temperatureValue).top),
-      );
+      expectWithin(tester, title, row);
+      expectWithin(tester, description, row);
 
-      // The temperature reads in full inside its tile.
-      final value = temperatureValue;
-      final tile = find
-          .ancestor(of: value, matching: find.byType(Material))
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(AppDialog);
+      expect(dialog, findsOneWidget);
+      // No weather: both tiles read "Auto", temperature first.
+      final temperatureValue = find
+          .descendant(of: dialog, matching: find.text(l10n.temperatureAuto))
           .first;
-      expectWithin(tester, value, tile);
-      expect(isTruncated(tester, value), isFalse);
-      final styleValue = find.text(l10n.styleAuto).last;
-      expectWithin(
-        tester,
-        styleValue,
-        find.ancestor(of: styleValue, matching: find.byType(Material)).first,
+      final styleValue = find
+          .descendant(of: dialog, matching: find.text(l10n.styleAuto))
+          .last;
+      for (final value in [temperatureValue, styleValue]) {
+        expectWithin(
+          tester,
+          value,
+          find.ancestor(of: value, matching: find.byType(PickerField)).first,
+        );
+        expect(isTruncated(tester, value), isFalse);
+      }
+      expect(
+        tester.getRect(temperatureValue).bottom,
+        lessThanOrEqualTo(tester.getRect(styleValue).top),
       );
-      expect(isTruncated(tester, styleValue), isFalse);
+      final done = find.descendant(
+        of: dialog,
+        matching: find.text(l10n.doneLabel),
+      );
+      expect(done, findsOneWidget);
+      expect(isTruncated(tester, done), isFalse);
     });
   }
 }

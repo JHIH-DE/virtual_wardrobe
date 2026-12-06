@@ -220,10 +220,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outfitInsightsTemperatureTab => '溫度';
 
   @override
+  String get createOutfitModeAi => 'AI';
+
+  @override
+  String get createOutfitModeManual => '手動';
+
+  @override
+  String get createManualOutfitFailed => '無法建立這套穿搭，請再試一次。';
+
+  @override
+  String get creatingOutfitEllipsis => '建立穿搭中…';
+
+  @override
+  String get generateTryOn => '產生試穿照';
+
+  @override
+  String get generateTryOnConfirmTitle => '要產生試穿照嗎？';
+
+  @override
+  String get generateTryOnConfirmBody => '系統會用 AI 把這套穿搭穿到你的虛擬模特兒身上。';
+
+  @override
+  String get addPhoto => '新增照片';
+
+  @override
+  String get addOutfitPhotoSubtitle => '用你自己拍的這套穿搭照片。';
+
+  @override
+  String get uploadingPhotoEllipsis => '上傳照片中…';
+
+  @override
+  String get addPhotoFailed => '無法新增這張照片，請再試一次。';
+
+  @override
+  String get changeImage => '更換圖片';
+
+  @override
+  String get useOutfitBoard => '使用穿搭拼貼';
+
+  @override
+  String get useOutfitBoardConfirmTitle => '改用穿搭拼貼？';
+
+  @override
+  String get useOutfitBoardConfirmBody => '目前的圖片會被刪除，這套穿搭改以單品拼貼顯示。';
+
+  @override
+  String get removeImageFailed => '無法移除圖片，請再試一次。';
+
+  @override
   String get moreInfo => '更多資訊';
 
   @override
   String get outfitInsights => '穿搭分析';
+
+  @override
+  String get outfitCalendar => '穿搭日曆';
+
+  @override
+  String get closetInsights => '衣櫥分析';
 
   @override
   String get temperatureCoverageCardTitle => '溫度與穿搭';
@@ -819,9 +873,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loadingOutfitInsightsEllipsis => '載入穿搭分析中…';
 
   @override
-  String get noOutfitImageYet => '尚無穿搭圖片';
-
-  @override
   String get generateOutfit => '產生穿搭';
 
   @override
@@ -1266,6 +1317,72 @@ class AppLocalizationsZh extends AppLocalizations {
   String get strapWidthUnknown => '不確定';
 
   @override
+  String get necklineLabel => '領型';
+
+  @override
+  String get necklineCrew => '圓領';
+
+  @override
+  String get necklineVNeck => 'V 領';
+
+  @override
+  String get necklineScoop => '大圓領';
+
+  @override
+  String get necklineBoat => '一字領';
+
+  @override
+  String get necklineSquare => '方領';
+
+  @override
+  String get necklineHenley => '亨利領';
+
+  @override
+  String get necklinePolo => 'Polo 領';
+
+  @override
+  String get necklineShirtCollar => '襯衫領';
+
+  @override
+  String get necklineMockNeck => '半高領';
+
+  @override
+  String get necklineTurtleneck => '高領';
+
+  @override
+  String get necklineHooded => '連帽';
+
+  @override
+  String get necklineOther => '其他';
+
+  @override
+  String get necklineWidthLabel => '領口大小';
+
+  @override
+  String get necklineWidthNarrow => '小';
+
+  @override
+  String get necklineWidthRegular => '一般';
+
+  @override
+  String get necklineWidthWide => '大';
+
+  @override
+  String get necklineRibLabel => '領口羅紋';
+
+  @override
+  String get necklineRibNone => '無';
+
+  @override
+  String get necklineRibThin => '細';
+
+  @override
+  String get necklineRibRegular => '一般';
+
+  @override
+  String get necklineRibThick => '粗';
+
+  @override
   String get cropFullLength => '全長';
 
   @override
@@ -1542,6 +1659,49 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get loadingPackingSuggestions => '載入打包建議中…';
+
+  @override
+  String get packingAnalysisOfferHint => '让 AI 依这趟旅行的天气和行程，建议每类衣物带几件、带哪几件。';
+
+  @override
+  String get packingAnalysisGetAction => '获取 AI 建议';
+
+  @override
+  String get packingAnalysisConfirmTitle => '获取打包建议？';
+
+  @override
+  String packingAnalysisConfirmBody(int cost, int balance) {
+    return 'AI 会依这趟旅行建议要带的衣物，将使用 $cost 点（目前有 $balance 点）。之后修改行程，建议会被清除。';
+  }
+
+  @override
+  String get packingAnalysisConfirmBodyNoBalance =>
+      'AI 会依这趟旅行建议要带的衣物，会使用点数。之后修改行程，建议会被清除。';
+
+  @override
+  String packingAnalysisConfirmAction(int cost) {
+    return '使用 $cost 点分析';
+  }
+
+  @override
+  String get packingAnalysisConfirmActionNoCost => '分析';
+
+  @override
+  String packingAnalysisNotEnoughPointsBody(int cost, int balance) {
+    return '打包建议需要 $cost 点，你目前有 $balance 点。';
+  }
+
+  @override
+  String get analyzingTripEllipsis => '正在分析行程…';
+
+  @override
+  String get packingAnalysisFailed => '无法获取打包建议，点数已退回。';
+
+  @override
+  String get packingAnalysisUnavailable => '无法获取打包建议，请再试一次。';
+
+  @override
+  String get packingAnalysisOutcomeUnknown => '无法确认打包建议是否已完成。请稍后回来查看，再决定是否重试。';
 
   @override
   String recommendedSelectedCount(int recommended, int selected) {
@@ -2015,9 +2175,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tripAiRateLimited => 'AI 穿搭请求次数较多，请稍后再试。';
-
-  @override
-  String get aiCreditsLabel => 'AI 点数';
 
   @override
   String get uwearisPoints => 'Uwearis 点数';
@@ -2515,10 +2672,64 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get outfitInsightsTemperatureTab => '溫度';
 
   @override
+  String get createOutfitModeAi => 'AI';
+
+  @override
+  String get createOutfitModeManual => '手動';
+
+  @override
+  String get createManualOutfitFailed => '無法建立這套穿搭，請再試一次。';
+
+  @override
+  String get creatingOutfitEllipsis => '建立穿搭中…';
+
+  @override
+  String get generateTryOn => '產生試穿照';
+
+  @override
+  String get generateTryOnConfirmTitle => '要產生試穿照嗎？';
+
+  @override
+  String get generateTryOnConfirmBody => '系統會用 AI 把這套穿搭穿到你的虛擬模特兒身上。';
+
+  @override
+  String get addPhoto => '新增照片';
+
+  @override
+  String get addOutfitPhotoSubtitle => '用你自己拍的這套穿搭照片。';
+
+  @override
+  String get uploadingPhotoEllipsis => '上傳照片中…';
+
+  @override
+  String get addPhotoFailed => '無法新增這張照片，請再試一次。';
+
+  @override
+  String get changeImage => '更換圖片';
+
+  @override
+  String get useOutfitBoard => '使用穿搭拼貼';
+
+  @override
+  String get useOutfitBoardConfirmTitle => '改用穿搭拼貼？';
+
+  @override
+  String get useOutfitBoardConfirmBody => '目前的圖片會被刪除，這套穿搭改以單品拼貼顯示。';
+
+  @override
+  String get removeImageFailed => '無法移除圖片，請再試一次。';
+
+  @override
   String get moreInfo => '更多資訊';
 
   @override
   String get outfitInsights => '穿搭分析';
+
+  @override
+  String get outfitCalendar => '穿搭日曆';
+
+  @override
+  String get closetInsights => '衣櫥分析';
 
   @override
   String get temperatureCoverageCardTitle => '溫度與穿搭';
@@ -3114,9 +3325,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get loadingOutfitInsightsEllipsis => '載入穿搭分析中…';
 
   @override
-  String get noOutfitImageYet => '尚無穿搭圖片';
-
-  @override
   String get generateOutfit => '產生穿搭';
 
   @override
@@ -3561,6 +3769,72 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get strapWidthUnknown => '不確定';
 
   @override
+  String get necklineLabel => '領型';
+
+  @override
+  String get necklineCrew => '圓領';
+
+  @override
+  String get necklineVNeck => 'V 領';
+
+  @override
+  String get necklineScoop => '大圓領';
+
+  @override
+  String get necklineBoat => '一字領';
+
+  @override
+  String get necklineSquare => '方領';
+
+  @override
+  String get necklineHenley => '亨利領';
+
+  @override
+  String get necklinePolo => 'Polo 領';
+
+  @override
+  String get necklineShirtCollar => '襯衫領';
+
+  @override
+  String get necklineMockNeck => '半高領';
+
+  @override
+  String get necklineTurtleneck => '高領';
+
+  @override
+  String get necklineHooded => '連帽';
+
+  @override
+  String get necklineOther => '其他';
+
+  @override
+  String get necklineWidthLabel => '領口大小';
+
+  @override
+  String get necklineWidthNarrow => '小';
+
+  @override
+  String get necklineWidthRegular => '一般';
+
+  @override
+  String get necklineWidthWide => '大';
+
+  @override
+  String get necklineRibLabel => '領口羅紋';
+
+  @override
+  String get necklineRibNone => '無';
+
+  @override
+  String get necklineRibThin => '細';
+
+  @override
+  String get necklineRibRegular => '一般';
+
+  @override
+  String get necklineRibThick => '粗';
+
+  @override
   String get cropFullLength => '全長';
 
   @override
@@ -3837,6 +4111,49 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get loadingPackingSuggestions => '載入打包建議中…';
+
+  @override
+  String get packingAnalysisOfferHint => '讓 AI 依這趟旅行的天氣和行程，建議每類衣物帶幾件、帶哪幾件。';
+
+  @override
+  String get packingAnalysisGetAction => '取得 AI 建議';
+
+  @override
+  String get packingAnalysisConfirmTitle => '取得打包建議？';
+
+  @override
+  String packingAnalysisConfirmBody(int cost, int balance) {
+    return 'AI 會依這趟旅行建議要帶的衣物，將使用 $cost 點（目前有 $balance 點）。之後修改行程，建議會被清除。';
+  }
+
+  @override
+  String get packingAnalysisConfirmBodyNoBalance =>
+      'AI 會依這趟旅行建議要帶的衣物，會使用點數。之後修改行程，建議會被清除。';
+
+  @override
+  String packingAnalysisConfirmAction(int cost) {
+    return '使用 $cost 點分析';
+  }
+
+  @override
+  String get packingAnalysisConfirmActionNoCost => '分析';
+
+  @override
+  String packingAnalysisNotEnoughPointsBody(int cost, int balance) {
+    return '打包建議需要 $cost 點，你目前有 $balance 點。';
+  }
+
+  @override
+  String get analyzingTripEllipsis => '正在分析行程…';
+
+  @override
+  String get packingAnalysisFailed => '無法取得打包建議，點數已退回。';
+
+  @override
+  String get packingAnalysisUnavailable => '無法取得打包建議，請再試一次。';
+
+  @override
+  String get packingAnalysisOutcomeUnknown => '無法確認打包建議是否已完成。請稍後回來查看，再決定是否重試。';
 
   @override
   String recommendedSelectedCount(int recommended, int selected) {
@@ -4310,9 +4627,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get tripAiRateLimited => 'AI 穿搭請求次數較多，請稍後再試。';
-
-  @override
-  String get aiCreditsLabel => 'AI 點數';
 
   @override
   String get uwearisPoints => 'Uwearis 點數';

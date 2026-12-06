@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -29,6 +30,10 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../settings/my_outfit_profile_page.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
+import '../../widgets/common/overlays/picker_sheet.dart';
+import '../../widgets/common/overlays/photo_source_dialog.dart';
+import '../common/camera_capture_page.dart';
 import '../../widgets/common/buttons/accent_pill_button.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/cards/card_corner_badge.dart';
@@ -45,6 +50,7 @@ import '../../widgets/common/overlays/text_input_dialog.dart';
 import '../../widgets/common/overlays/try_on_dialogs.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
 import 'garment_details_page.dart';
+import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_garment_section.dart';
 import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/outfit/outfit_share_sheet.dart';
@@ -55,7 +61,9 @@ import 'create_outfit_page.dart';
 
 enum _OutfitMenuAction { rename, share, delete }
 
-enum _VersionMenuAction { setCover, regenerate, delete }
+enum _VersionMenuAction { setCover, changeImage, delete }
+
+enum _ImageAction { useOutfitBoard, addPhoto, generateTryOn }
 
 class OutfitDetailsPage extends ConsumerStatefulWidget {
   final Outfit outfit;
@@ -114,6 +122,12 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   // [isNew] only: Save was tapped, so leaving no longer prompts.
   bool _saved = false;
   bool _isRegenerating = false;
+  // Add Photo / Use Outfit Board: one guard (raised before the picker or
+  // confirm) and the overlay label while its request runs.
+  bool _isImageFlowActive = false;
+  // A double tap on the badge must not stack two sheets.
+  bool _isImageSheetOpen = false;
+  String? _imageBusyLabel;
   // Held from the tap until the flow ends, so a tap during its confirm or
   // consent check (before [_isRegenerating] is set) opens no second confirm.
   bool _isRegenerateFlowActive = false;
@@ -324,7 +338,8 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
           ),
           label: _l10n.rename,
         ),
-      if (!_isRegenerating)
+      // The share card is built around the try-on photo.
+      if (!_isRegenerating && _current.imageUrl.isNotEmpty)
         AppPopupMenu.item(
           value: _OutfitMenuAction.share,
           icon: const Icon(
@@ -398,11 +413,6 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   Future<void> _openCreateAnotherVersion() async {
     if (_isAddingVersion || _atVersionLimit) return;
     setState(() => _isAddingVersion = true);
-    if (!await ensureVirtualModelReady(context, ref)) {
-      if (mounted) setState(() => _isAddingVersion = false);
-      return;
-    }
-    if (!mounted) return;
     final outfit = await Navigator.push<Outfit>(
       context,
       MaterialPageRoute(
@@ -414,6 +424,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
           ],
           targetGroupId: _current.groupId,
           initialBackgroundId: _current.backgroundId,
+          initialAdjustments: _current.garmentAdjustments,
         ),
       ),
     );
@@ -655,6 +666,13 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
     // dialog already says so, in place of the plain confirm.
     final ok = retryingUnknown && _regenerateStatusUnavailable
         ? await showRetryWhileUnknownDialog(context)
+        : target.imageUrl.isEmpty
+        ? await showConfirmDialog(
+            context,
+            title: _l10n.generateTryOnConfirmTitle,
+            body: _l10n.generateTryOnConfirmBody,
+            confirmLabel: _l10n.generateTryOn,
+          )
         : await showConfirmDialog(
             context,
             title: _l10n.regenerateOutfitConfirmTitle,
@@ -737,6 +755,148 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
     }
   }
 
+  /// The user's own photo becomes this version's image (free). Mostly for a
+  /// Manual outfit, which has none.
+  Future<void> _addPhoto() async {
+    if (_isImageFlowActive || _isRegenerating) return;
+    setState(() => _isImageFlowActive = true);
+    try {
+      final path = await showPhotoSourceDialog(
+        context,
+        title: _l10n.addPhoto,
+        subtitle: _l10n.addOutfitPhotoSubtitle,
+        cameraFrameRatio: CameraFrameRatio.portrait,
+      );
+      if (path == null || !mounted || _isRegenerating) return;
+      final target = _current;
+      // Read before the await: the page may be gone when it lands.
+      final outfits = ref.read(outfitsProvider.notifier);
+      setState(() => _imageBusyLabel = _l10n.uploadingPhotoEllipsis);
+      final updated = await OutfitService().uploadOutfitPhoto(
+        target.groupId,
+        target.id,
+        path,
+      );
+      ImageCacheBust.bump(outfitImageCacheKey(target.id));
+      unawaited(outfits.refresh());
+      if (!mounted) return;
+      final i = _versions.indexWhere((v) => v.id == target.id);
+      if (i >= 0) setState(() => _versions[i] = updated);
+    } on AuthExpiredException {
+      if (!mounted) return;
+      await AuthExpiredHandler.handle(context);
+    } on SessionChangedException {
+      // Its session ended meanwhile; whatever ended it owns the UI now.
+    } catch (e) {
+      debugLog('OutfitDetailsPage._addPhoto failed: $e');
+      if (!mounted) return;
+      showErrorDialog(
+        context,
+        message: apiErrorMessage(_l10n, e, fallback: _l10n.addPhotoFailed),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isImageFlowActive = false;
+          _imageBusyLabel = null;
+        });
+      }
+    }
+  }
+
+  /// The image badge / version menu: what this version shows instead.
+  Future<void> _showImageOptions() async {
+    if (_isImageSheetOpen ||
+        _isImageFlowActive ||
+        _isRegenerateFlowActive ||
+        _isRegenerating) {
+      return;
+    }
+    _isImageSheetOpen = true;
+    final _ImageAction? action;
+    try {
+      action = await showActionListSheet<_ImageAction>(
+        context,
+        title: _l10n.changeImage,
+        actions: [
+          if (_current.imageUrl.isNotEmpty)
+            SheetAction(
+              value: _ImageAction.useOutfitBoard,
+              icon: Icons.dashboard_outlined,
+              label: _l10n.useOutfitBoard,
+            ),
+          SheetAction(
+            value: _ImageAction.addPhoto,
+            icon: Icons.add_a_photo_outlined,
+            label: _l10n.addPhoto,
+          ),
+          SheetAction(
+            value: _ImageAction.generateTryOn,
+            icon: Icons.auto_awesome_outlined,
+            label: _l10n.generateTryOn,
+          ),
+        ],
+      );
+    } finally {
+      _isImageSheetOpen = false;
+    }
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _ImageAction.useOutfitBoard:
+        await _useOutfitBoard();
+      case _ImageAction.addPhoto:
+        await _addPhoto();
+      case _ImageAction.generateTryOn:
+        await _regenerateImage();
+    }
+  }
+
+  /// Drops this version's image (try-on or photo) for the garment collage.
+  Future<void> _useOutfitBoard() async {
+    if (_isImageFlowActive || _isRegenerating) return;
+    setState(() => _isImageFlowActive = true);
+    try {
+      final ok = await showConfirmDialog(
+        context,
+        title: _l10n.useOutfitBoardConfirmTitle,
+        body: _l10n.useOutfitBoardConfirmBody,
+        confirmLabel: _l10n.useOutfitBoard,
+        destructive: true,
+      );
+      if (!ok || !mounted || _isRegenerating) return;
+      final target = _current;
+      final outfits = ref.read(outfitsProvider.notifier);
+      setState(() => _imageBusyLabel = _l10n.savingChangesEllipsis);
+      final updated = await OutfitService().removeOutfitImage(
+        target.groupId,
+        target.id,
+      );
+      unawaited(outfits.refresh());
+      if (!mounted) return;
+      final i = _versions.indexWhere((v) => v.id == target.id);
+      if (i >= 0) setState(() => _versions[i] = updated);
+    } on AuthExpiredException {
+      if (!mounted) return;
+      await AuthExpiredHandler.handle(context);
+    } on SessionChangedException {
+      // Its session ended meanwhile; whatever ended it owns the UI now.
+    } catch (e) {
+      debugLog('OutfitDetailsPage._useOutfitBoard failed: $e');
+      if (!mounted) return;
+      showErrorDialog(
+        context,
+        message: apiErrorMessage(_l10n, e, fallback: _l10n.removeImageFailed),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isImageFlowActive = false;
+          _imageBusyLabel = null;
+        });
+      }
+    }
+  }
+
   /// Leaves mid-regenerate; the render goes on and is applied if it lands.
   Future<void> _stopWaitingForRegenerate() async {
     final stop = await showStopWaitingDialog(context);
@@ -764,6 +924,11 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
                   itemCount: _shown.length,
                   itemBuilder: (_, index) {
                     final outfit = _shown[index];
+                    if (outfit.imageUrl.isEmpty) {
+                      return OutfitGarmentCollage(
+                        garmentIds: outfit.garmentIds,
+                      );
+                    }
                     // Survives URL re-signing; versioned by _regenerateImage.
                     final cacheKey = outfit.displayImageCacheKey;
                     return GestureDetector(
@@ -784,7 +949,10 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
                     );
                   },
                 ),
-                if (!_isRegenerating)
+                // A single version without a photo has its actions below.
+                if (!_isRegenerating &&
+                    _imageBusyLabel == null &&
+                    (_hasMultipleVersions || _current.imageUrl.isNotEmpty))
                   Positioned(
                     top: 12,
                     right: 12,
@@ -845,12 +1013,39 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
                       ),
                     ),
                   ),
+                if (_imageBusyLabel != null)
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        AppDimens.outfitPhotoRadius,
+                      ),
+                      child: LoadingOverlay(
+                        label: _imageBusyLabel!,
+                        frosted: true,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 4),
         _buildVersionIndicator(),
+        if (_current.imageUrl.isEmpty && !_isRegenerating)
+          TextActionBar(
+            actions: [
+              TextAction(
+                icon: Icons.add_a_photo_outlined,
+                label: _l10n.addPhoto,
+                onPressed: _isImageFlowActive ? null : _addPhoto,
+              ),
+              TextAction(
+                icon: Icons.auto_awesome_outlined,
+                label: _l10n.generateTryOn,
+                onPressed: _isImageFlowActive ? null : _regenerateImage,
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -884,7 +1079,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
 
   Widget _buildRegenerateBadge() {
     return CardCornerBadge(
-      icon: Icons.refresh,
+      icon: LucideIcons400.images,
       backgroundColor: AppColors.surfaceTranslucent,
       iconColor: AppColors.hintText,
       border: Border.all(color: AppColors.borderSubtle),
@@ -892,7 +1087,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       size: 36,
       iconSize: 20,
       discAlignment: Alignment.topRight,
-      onTap: _regenerateImage,
+      onTap: _showImageOptions,
     );
   }
 
@@ -912,9 +1107,13 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
             label: _l10n.setAsCover,
           ),
         AppPopupMenu.item(
-          value: _VersionMenuAction.regenerate,
-          icon: const Icon(Icons.refresh, size: 20, color: AppColors.icon),
-          label: _l10n.regenerate,
+          value: _VersionMenuAction.changeImage,
+          icon: const Icon(
+            LucideIcons400.images,
+            size: 20,
+            color: AppColors.icon,
+          ),
+          label: _l10n.changeImage,
         ),
         if (_hasMultipleVersions)
           AppPopupMenu.item(
@@ -952,8 +1151,8 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       case _VersionMenuAction.setCover:
         _setCover();
         break;
-      case _VersionMenuAction.regenerate:
-        _regenerateImage();
+      case _VersionMenuAction.changeImage:
+        _showImageOptions();
         break;
       case _VersionMenuAction.delete:
         _deleteThisOutfit();
@@ -969,6 +1168,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       onGarmentTap: _openGarmentDetail,
       error: _garmentsError,
       onRetry: _loadGarments,
+      adjustments: _current.garmentAdjustments,
     );
   }
 
@@ -1014,12 +1214,16 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   }
 
   Future<void> _fetchOutfitDetails() async {
+    final requested = _versions[0];
     try {
       final outfit = await OutfitService().getOutfit(
         widget.outfit.groupId,
         widget.outfit.id,
       );
       if (!mounted) return;
+      // A local edit (Add Photo, favorite, …) replaced the version meanwhile:
+      // this older read must not undo it.
+      if (!identical(_versions[0], requested)) return;
       // isNew never loads sibling versions.
       setState(() => _versions[0] = outfit);
     } catch (_) {

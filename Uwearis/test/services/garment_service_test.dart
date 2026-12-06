@@ -14,6 +14,7 @@ import 'package:uwearis/core/services/garment_service.dart';
 import 'package:uwearis/data/bag_details.dart';
 import 'package:uwearis/data/closet_analysis.dart';
 import 'package:uwearis/data/garment.dart';
+import 'package:uwearis/data/top_details.dart';
 
 import '../helpers/fake_auth.dart';
 
@@ -882,6 +883,38 @@ void main() {
       });
       expect(bodies[1].containsKey('bag_details'), isFalse);
       expect(bodies[2].containsKey('bag_details'), isFalse);
+    });
+
+    test('sends top_details, set fields only, only for a top', () async {
+      final bodies = <Map<String, dynamic>>[];
+      final client = MockClient((request) async {
+        bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return _jsonResponse(_envelope(_garmentJson(310)));
+      });
+      const tee = Garment(
+        id: 310,
+        name: 'Tee',
+        category: GarmentCategory.top,
+        subCategory: 'T-shirt',
+        uploadUrl: '',
+        objectName: '',
+        topDetails: TopDetails(necklineRib: NecklineRib.thin),
+      );
+
+      await http.runWithClient(() async {
+        await GarmentService().updateGarment(tee);
+        // No longer a top: the backend clears it, sending it would 400.
+        await GarmentService().updateGarment(
+          tee.copyWith(category: GarmentCategory.outer),
+        );
+        await GarmentService().updateGarment(
+          tee.copyWith(clearTopDetails: true),
+        );
+      }, () => client);
+
+      expect(bodies[0]['top_details'], {'neckline_rib': 'thin'});
+      expect(bodies[1].containsKey('top_details'), isFalse);
+      expect(bodies[2].containsKey('top_details'), isFalse);
     });
 
     test('never sends a null crop_length', () async {

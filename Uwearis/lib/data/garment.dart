@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'bag_details.dart';
+import 'top_details.dart';
 
 /// Stable cache key for a garment's photo; use it everywhere it's cached so
 /// replacing the image busts every copy.
@@ -63,6 +64,20 @@ enum GarmentColor {
 }
 
 extension GarmentColorX on GarmentColor {
+  /// The palette colour named in free text ("Charcoal Grey" → charcoal),
+  /// or null when none is.
+  static GarmentColor? tryParse(String? colorText) {
+    if (colorText == null) return null;
+    final normalized = colorText.trim().toLowerCase();
+    for (final c in GarmentColor.values) {
+      if (normalized.contains(c.name.toLowerCase()) ||
+          normalized.contains(c.label.toLowerCase())) {
+        return c;
+      }
+    }
+    return null;
+  }
+
   String get label {
     final n = name;
     return n[0].toUpperCase() + n.substring(1);
@@ -406,6 +421,9 @@ class Garment {
   /// the field existed.
   final BagDetails? bagDetails;
 
+  /// Tops only; null for every other garment and for tops not analyzed yet.
+  final TopDetails? topDetails;
+
   const Garment({
     required this.name,
     required this.category,
@@ -421,6 +439,7 @@ class Garment {
     this.hasOriginalPhoto = false,
     this.adjustmentOptions = const [],
     this.bagDetails,
+    this.topDetails,
     this.id,
     this.garmentId,
     this.brand,
@@ -466,6 +485,7 @@ class Garment {
     bool? hasOriginalPhoto,
     List<String>? adjustmentOptions,
     BagDetails? bagDetails,
+    TopDetails? topDetails,
     bool clearId = false,
     bool clearGarmentId = false,
     bool clearBrand = false,
@@ -479,6 +499,7 @@ class Garment {
     bool clearPurchaseDate = false,
     bool clearMetadata = false,
     bool clearBagDetails = false,
+    bool clearTopDetails = false,
     bool clearStyle = false,
   }) {
     return Garment(
@@ -514,6 +535,7 @@ class Garment {
       hasOriginalPhoto: hasOriginalPhoto ?? this.hasOriginalPhoto,
       adjustmentOptions: adjustmentOptions ?? this.adjustmentOptions,
       bagDetails: clearBagDetails ? null : (bagDetails ?? this.bagDetails),
+      topDetails: clearTopDetails ? null : (topDetails ?? this.topDetails),
     );
   }
 
@@ -583,6 +605,7 @@ class Garment {
         final Map<String, dynamic> details => BagDetails.fromJson(details),
         _ => null,
       },
+      topDetails: parseTopDetails(json['top_details']),
     );
   }
 
@@ -665,6 +688,7 @@ class Garment {
       'is_owned': isOwned,
       'adjustment_options': adjustmentOptions,
       'bag_details': bagDetails?.toJson(),
+      'top_details': topDetails?.toJson(),
     };
   }
 }

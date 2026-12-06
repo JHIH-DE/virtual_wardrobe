@@ -485,6 +485,102 @@ abstract class AppLocalizations {
   /// **'Temperature'**
   String get outfitInsightsTemperatureTab;
 
+  /// No description provided for @createOutfitModeAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI'**
+  String get createOutfitModeAi;
+
+  /// No description provided for @createOutfitModeManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get createOutfitModeManual;
+
+  /// No description provided for @createManualOutfitFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create this outfit. Please try again.'**
+  String get createManualOutfitFailed;
+
+  /// No description provided for @creatingOutfitEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating Outfit…'**
+  String get creatingOutfitEllipsis;
+
+  /// No description provided for @generateTryOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate Try-On'**
+  String get generateTryOn;
+
+  /// No description provided for @generateTryOnConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate a try-on photo?'**
+  String get generateTryOnConfirmTitle;
+
+  /// No description provided for @generateTryOnConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Renders this outfit on your virtual model with AI.'**
+  String get generateTryOnConfirmBody;
+
+  /// No description provided for @addPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Photo'**
+  String get addPhoto;
+
+  /// No description provided for @addOutfitPhotoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your own photo of this outfit.'**
+  String get addOutfitPhotoSubtitle;
+
+  /// No description provided for @uploadingPhotoEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading Photo…'**
+  String get uploadingPhotoEllipsis;
+
+  /// No description provided for @addPhotoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add this photo. Please try again.'**
+  String get addPhotoFailed;
+
+  /// No description provided for @changeImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Image'**
+  String get changeImage;
+
+  /// No description provided for @useOutfitBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Outfit Board'**
+  String get useOutfitBoard;
+
+  /// No description provided for @useOutfitBoardConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the outfit board?'**
+  String get useOutfitBoardConfirmTitle;
+
+  /// No description provided for @useOutfitBoardConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The current image will be deleted, and this outfit will show its garments instead.'**
+  String get useOutfitBoardConfirmBody;
+
+  /// No description provided for @removeImageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t remove the image. Please try again.'**
+  String get removeImageFailed;
+
   /// No description provided for @moreInfo.
   ///
   /// In en, this message translates to:
@@ -496,6 +592,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Outfit Insights'**
   String get outfitInsights;
+
+  /// No description provided for @outfitCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit Calendar'**
+  String get outfitCalendar;
+
+  /// No description provided for @closetInsights.
+  ///
+  /// In en, this message translates to:
+  /// **'Closet Insights'**
+  String get closetInsights;
 
   /// No description provided for @temperatureCoverageCardTitle.
   ///
@@ -713,7 +821,7 @@ abstract class AppLocalizations {
   /// **'Default'**
   String get adjustmentDefault;
 
-  /// Create Outfit garment row subtitle suffix: how many adjustments the user picked
+  /// Garment row note: how many adjustments are picked (Create Outfit) or were applied (Outfit Details)
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 adjustment} other{{count} adjustments}}'**
@@ -1637,12 +1745,6 @@ abstract class AppLocalizations {
   /// **'Loading Outfit Insights…'**
   String get loadingOutfitInsightsEllipsis;
 
-  /// No description provided for @noOutfitImageYet.
-  ///
-  /// In en, this message translates to:
-  /// **'No outfit image yet'**
-  String get noOutfitImageYet;
-
   /// No description provided for @generateOutfit.
   ///
   /// In en, this message translates to:
@@ -2525,6 +2627,138 @@ abstract class AppLocalizations {
   /// **'Not Sure'**
   String get strapWidthUnknown;
 
+  /// No description provided for @necklineLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Neckline'**
+  String get necklineLabel;
+
+  /// No description provided for @necklineCrew.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew Neck'**
+  String get necklineCrew;
+
+  /// No description provided for @necklineVNeck.
+  ///
+  /// In en, this message translates to:
+  /// **'V-Neck'**
+  String get necklineVNeck;
+
+  /// No description provided for @necklineScoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Scoop Neck'**
+  String get necklineScoop;
+
+  /// No description provided for @necklineBoat.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat Neck'**
+  String get necklineBoat;
+
+  /// No description provided for @necklineSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square Neck'**
+  String get necklineSquare;
+
+  /// No description provided for @necklineHenley.
+  ///
+  /// In en, this message translates to:
+  /// **'Henley'**
+  String get necklineHenley;
+
+  /// No description provided for @necklinePolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Polo Collar'**
+  String get necklinePolo;
+
+  /// No description provided for @necklineShirtCollar.
+  ///
+  /// In en, this message translates to:
+  /// **'Shirt Collar'**
+  String get necklineShirtCollar;
+
+  /// No description provided for @necklineMockNeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Mock Neck'**
+  String get necklineMockNeck;
+
+  /// No description provided for @necklineTurtleneck.
+  ///
+  /// In en, this message translates to:
+  /// **'Turtleneck'**
+  String get necklineTurtleneck;
+
+  /// No description provided for @necklineHooded.
+  ///
+  /// In en, this message translates to:
+  /// **'Hooded'**
+  String get necklineHooded;
+
+  /// No description provided for @necklineOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get necklineOther;
+
+  /// No description provided for @necklineWidthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Neckline Width'**
+  String get necklineWidthLabel;
+
+  /// No description provided for @necklineWidthNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrow'**
+  String get necklineWidthNarrow;
+
+  /// No description provided for @necklineWidthRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get necklineWidthRegular;
+
+  /// No description provided for @necklineWidthWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get necklineWidthWide;
+
+  /// No description provided for @necklineRibLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Neckline Rib'**
+  String get necklineRibLabel;
+
+  /// No description provided for @necklineRibNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get necklineRibNone;
+
+  /// No description provided for @necklineRibThin.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin'**
+  String get necklineRibThin;
+
+  /// No description provided for @necklineRibRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get necklineRibRegular;
+
+  /// No description provided for @necklineRibThick.
+  ///
+  /// In en, this message translates to:
+  /// **'Thick'**
+  String get necklineRibThick;
+
   /// No description provided for @cropFullLength.
   ///
   /// In en, this message translates to:
@@ -3076,6 +3310,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading packing suggestions…'**
   String get loadingPackingSuggestions;
+
+  /// No description provided for @packingAnalysisOfferHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Get AI suggestions for this trip: how many of each item to pack, and which ones suit its weather and plans.'**
+  String get packingAnalysisOfferHint;
+
+  /// No description provided for @packingAnalysisGetAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Get AI Suggestions'**
+  String get packingAnalysisGetAction;
+
+  /// No description provided for @packingAnalysisConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Packing Suggestions?'**
+  String get packingAnalysisConfirmTitle;
+
+  /// No description provided for @packingAnalysisConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'AI will suggest what to pack for this trip. It uses {cost} points (you have {balance}). Editing the itinerary later clears the suggestions.'**
+  String packingAnalysisConfirmBody(int cost, int balance);
+
+  /// No description provided for @packingAnalysisConfirmBodyNoBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'AI will suggest what to pack for this trip. It uses points. Editing the itinerary later clears the suggestions.'**
+  String get packingAnalysisConfirmBodyNoBalance;
+
+  /// No description provided for @packingAnalysisConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze for {cost} Points'**
+  String packingAnalysisConfirmAction(int cost);
+
+  /// No description provided for @packingAnalysisConfirmActionNoCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze'**
+  String get packingAnalysisConfirmActionNoCost;
+
+  /// No description provided for @packingAnalysisNotEnoughPointsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Packing suggestions need {cost} points and you have {balance}.'**
+  String packingAnalysisNotEnoughPointsBody(int cost, int balance);
+
+  /// No description provided for @analyzingTripEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing your trip…'**
+  String get analyzingTripEllipsis;
+
+  /// No description provided for @packingAnalysisFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get packing suggestions. Your points have been refunded.'**
+  String get packingAnalysisFailed;
+
+  /// No description provided for @packingAnalysisUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get packing suggestions. Please try again.'**
+  String get packingAnalysisUnavailable;
+
+  /// No description provided for @packingAnalysisOutcomeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm whether the packing suggestions finished. Check back in a moment before trying again.'**
+  String get packingAnalysisOutcomeUnknown;
 
   /// No description provided for @recommendedSelectedCount.
   ///
@@ -3940,12 +4246,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You\'ve made a lot of AI outfit requests. Please try again later.'**
   String get tripAiRateLimited;
-
-  /// No description provided for @aiCreditsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'AI Credits'**
-  String get aiCreditsLabel;
 
   /// No description provided for @uwearisPoints.
   ///

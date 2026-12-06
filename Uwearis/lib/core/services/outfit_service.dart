@@ -236,6 +236,139 @@ class OutfitService with BaseService {
     return Outfit.fromJson(data);
   }
 
+  /// Create Outfit's Manual mode: saves the outfit without a try-on photo
+  /// (free; the backend only names and styles it from the garments). Omit
+  /// [groupId] to create a new general group, removed again if the outfit
+  /// can't be saved into it.
+  Future<Outfit> createManualOutfit({
+    required List<int> garmentIds,
+    int? groupId,
+    bool isFavorite = false,
+    GarmentAdjustments adjustments = const {},
+  }) async {
+    final ensureSession = sessionGuard();
+    final newGroupId = groupId == null ? await createGroup() : null;
+    final targetGroupId = groupId ?? newGroupId!;
+    final adjustmentsJson = garmentAdjustmentsToJson(adjustments);
+    debugLog(
+      '--- createManualOutfit: groupId=$targetGroupId '
+      'garmentIds=$garmentIds '
+      'adjusted=${adjustmentsJson.map((e) => e['garment_id']).toList()} ---',
+    );
+    try {
+      ensureSession();
+      final uri = Uri.parse('$_baseUrl/$targetGroupId/manual');
+      final res = await withAuth(
+        (token) => http
+            .post(
+              uri,
+              headers: authHeaders(token),
+              body: jsonEncode({
+                'garment_ids': garmentIds,
+                'is_favorite': isFavorite,
+                if (adjustmentsJson.isNotEmpty)
+                  'garment_adjustments': adjustmentsJson,
+              }),
+            )
+            // Includes one text-only AI analysis.
+            .timeout(const Duration(seconds: 60)),
+      );
+      final envelope = decodeMap(res, op: 'createManualOutfit');
+      final data = envelope['data'];
+      if (data is! Map<String, dynamic>) {
+        throw Exception('createManualOutfit: response missing outfit data');
+      }
+      _groupCache.remove(targetGroupId);
+      _garmentLinkChanges.add(null);
+      return Outfit.fromJson(data);
+    } on SessionChangedException {
+      rethrow;
+    } catch (_) {
+      // A lost reply may have saved it; free, so dropping it beats a
+      // duplicate on retry.
+      if (newGroupId != null) unawaited(_deleteGroupQuietly(newGroupId));
+      rethrow;
+    }
+  }
+
+  /// Makes the user's own photo this outfit's image (free; replaces any
+  /// try-on). init-upload → PUT → complete, bound to the session it started
+  /// in: no step after it ended is sent ([SessionChangedException]).
+  Future<Outfit> uploadOutfitPhoto(
+    int groupId,
+    int outfitId,
+    String localPath,
+  ) async {
+    final ensureSession = sessionGuard();
+    debugLog('--- uploadOutfitPhoto: groupId=$groupId outfitId=$outfitId ---');
+    final base = '$_baseUrl/$groupId/$outfitId/photo';
+    final initRes = await withAuth(
+      (token) => http
+          .post(
+            Uri.parse('$base/init-upload'),
+            headers: authHeaders(token),
+            body: jsonEncode({'content_type': 'image/jpeg'}),
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
+    final init = decodeMap(initRes, op: 'outfitPhotoInitUpload')['data'];
+    final uploadUrl = init is Map<String, dynamic>
+        ? init['upload_url'] as String?
+        : null;
+    final objectName = init is Map<String, dynamic>
+        ? init['object_name'] as String?
+        : null;
+    if (uploadUrl == null || objectName == null) {
+      throw Exception('outfitPhotoInitUpload: response missing upload data');
+    }
+    ensureSession();
+    await putJpegToSignedUrl(uploadUrl, localPath);
+    ensureSession();
+    final res = await withAuth(
+      (token) => http
+          .post(
+            Uri.parse('$base/complete'),
+            headers: authHeaders(token),
+            body: jsonEncode({'object_name': objectName}),
+          )
+          .timeout(const Duration(seconds: 30)),
+    );
+    final data = decodeMap(res, op: 'outfitPhotoComplete')['data'];
+    if (data is! Map<String, dynamic>) {
+      throw Exception('outfitPhotoComplete: response missing outfit data');
+    }
+    _groupCache.remove(groupId);
+    return Outfit.fromJson(data);
+  }
+
+  /// Drops the outfit's image (try-on or photo); it then shows as a garment
+  /// collage.
+  Future<Outfit> removeOutfitImage(int groupId, int outfitId) async {
+    debugLog('--- removeOutfitImage: groupId=$groupId outfitId=$outfitId ---');
+    final res = await withAuth(
+      (token) => http
+          .delete(
+            Uri.parse('$_baseUrl/$groupId/$outfitId/image'),
+            headers: authHeaders(token),
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
+    final data = decodeMap(res, op: 'removeOutfitImage')['data'];
+    if (data is! Map<String, dynamic>) {
+      throw Exception('removeOutfitImage: response missing outfit data');
+    }
+    _groupCache.remove(groupId);
+    return Outfit.fromJson(data);
+  }
+
+  Future<void> _deleteGroupQuietly(int groupId) async {
+    try {
+      await deleteGroup(groupId);
+    } catch (e) {
+      debugLog('createManualOutfit: couldn\'t remove empty group $groupId: $e');
+    }
+  }
+
   /// Re-renders in place (same id and metadata, new image). Omit
   /// [backgroundId] to reuse the current background.
   Future<Outfit> regenerateOutfit(

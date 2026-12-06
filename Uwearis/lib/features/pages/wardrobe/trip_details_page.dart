@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
@@ -22,6 +23,7 @@ import '../../../l10n/trip_outfit_generate_text.dart';
 import '../../widgets/common/app_divider.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/buttons/action_button.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
 import '../../widgets/common/cards/app_list_card.dart';
@@ -366,8 +368,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
     final legsChanged = !identical(updated.legs, previous.legs);
     setState(() => _trip = updated);
     ref.read(tripsProvider.notifier).updateTrip(updated);
-    // The packing analysis is derived from legs/dates/activities.
-    ref.invalidate(tripSuggestionProvider(int.parse(previous.id)));
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       // The backend doesn't resize `days` from `legs`, so resend the dates.
       // Temperature is filled in server-side.
@@ -379,17 +380,16 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
       await TripService().updateTrip(
         int.parse(previous.id),
         name: updated.name != previous.name ? updated.name : null,
-        legs: updated.legs,
+        // Sending legs clears the paid packing analysis: only when changed.
+        legs: legsChanged ? updated.legs : null,
         days: days,
       );
-      if (legsChanged && mounted) {
+      if (legsChanged) {
+        // The PATCH cleared the packing analysis (it no longer fits the
+        // itinerary); the picker offers a new one, even if this page is gone.
+        container.invalidate(tripSuggestionProvider(int.parse(previous.id)));
         // New weather can make other saved outfits fit.
-        await _reloadCollection(syncSavedOutfits: true);
-        // The PATCH re-ran the packing analysis (free, unlike a manual
-        // POST), so the earlier invalidate may have read the old one.
-        if (mounted) {
-          ref.invalidate(tripSuggestionProvider(int.parse(previous.id)));
-        }
+        if (mounted) await _reloadCollection(syncSavedOutfits: true);
       }
     } on AuthExpiredException {
       if (!mounted) return;
@@ -528,36 +528,25 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
                 ],
                 if (showsTextActions) ...[
                   if (showsStatus || showsFindMore) const SizedBox(height: 4),
-                  Center(
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (canAdd)
-                          _OutfitPlannerTextAction(
-                            icon: Icons.add,
-                            label: _l10n.addTripOutfit,
-                            onPressed: locked ? null : _createOutfit,
-                          ),
-                        if (canAdd && canRefresh)
-                          Container(
-                            width: 1,
-                            height: 20,
-                            margin: const EdgeInsets.symmetric(horizontal: 8),
-                            color: AppColors.borderSubtle,
-                          ),
-                        if (canRefresh)
-                          _OutfitPlannerTextAction(
-                            icon: Icons.autorenew,
-                            label: _l10n.refreshAiButton,
-                            onPressed: locked
-                                ? null
-                                : () => _generateOutfits(
-                                    TripOutfitGenerateMode.refresh,
-                                  ),
-                          ),
-                      ],
-                    ),
+                  TextActionBar(
+                    actions: [
+                      if (canAdd)
+                        TextAction(
+                          icon: Icons.add,
+                          label: _l10n.addTripOutfit,
+                          onPressed: locked ? null : _createOutfit,
+                        ),
+                      if (canRefresh)
+                        TextAction(
+                          icon: Icons.autorenew,
+                          label: _l10n.refreshAiButton,
+                          onPressed: locked
+                              ? null
+                              : () => _generateOutfits(
+                                  TripOutfitGenerateMode.refresh,
+                                ),
+                        ),
+                    ],
                   ),
                 ],
               ],
@@ -650,7 +639,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
 
   Widget _buildSuitcaseSection() {
     final packedCount = _detail.suitcaseIds.length;
-    const leading = Icon(Icons.luggage_outlined, color: AppColors.icon);
+    const leading = Icon(LucideIcons300.luggage, color: AppColors.icon);
     if (packedCount == 0) {
       return AppListCard(
         title: _l10n.suitcaseLabel,
@@ -746,35 +735,6 @@ class _TripItineraryHeader extends StatelessWidget {
       child: Container(
         width: _lineWidth,
         color: visible ? AppColors.borderSubtle : Colors.transparent,
-      ),
-    );
-  }
-}
-
-/// A low-emphasis Outfit Planner action under its primary button: icon +
-/// label in secondary text, full touch target.
-class _OutfitPlannerTextAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onPressed;
-
-  const _OutfitPlannerTextAction({
-    required this.icon,
-    required this.label,
-    this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = onPressed == null ? AppColors.hintText : AppColors.accent;
-    return TextButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 20, color: color),
-      label: Text(label, style: AppTextStyle.medium14.copyWith(color: color)),
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, AppDimens.minTouchTarget),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        foregroundColor: AppColors.accent,
       ),
     );
   }

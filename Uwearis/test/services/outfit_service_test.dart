@@ -847,6 +847,36 @@ void main() {
     );
 
     test(
+      'createManualOutfit sends garment_adjustments only when set',
+      () async {
+        final bodies = <Map<String, dynamic>>[];
+        final client = MockClient((request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return _jsonResponse(_envelope(_outfitJson()));
+        });
+
+        await http.runWithClient(() async {
+          await OutfitService().createManualOutfit(garmentIds: [1], groupId: 7);
+          await OutfitService().createManualOutfit(
+            garmentIds: [106],
+            groupId: 7,
+            adjustments: {
+              106: {'shirt_buttons': 1},
+            },
+          );
+        }, () => client);
+
+        expect(bodies[0].containsKey('garment_adjustments'), isFalse);
+        expect(bodies[1]['garment_adjustments'], [
+          {
+            'garment_id': 106,
+            'adjustments': {'shirt_buttons': 1},
+          },
+        ]);
+      },
+    );
+
+    test(
       'reuses an existing groupId and omits background_id when null',
       () async {
         late http.Request captured;

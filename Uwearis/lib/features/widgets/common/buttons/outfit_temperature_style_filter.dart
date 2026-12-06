@@ -93,7 +93,7 @@ class OutfitTemperatureStyleFilter {
               ? const []
               : [all, for (final b in bands) b.apiValue],
           labelOf: (v) =>
-              OutfitTemperatureBand.fromApiValue(v)?.label(l10n) ?? v,
+              OutfitTemperatureBand.fromApiValue(v)?.labelWithRange(l10n) ?? v,
           selected: () => temperatures,
           onChanged: (next) {
             temperatures = next;

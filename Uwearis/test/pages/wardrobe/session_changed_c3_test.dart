@@ -28,11 +28,11 @@ import 'package:uwearis/features/pages/settings/reference_photos_page.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_suitcase_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
 import 'package:uwearis/features/widgets/common/cards/swipe_action_card.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
 
+import '../../helpers/ai_styling.dart';
 import '../../helpers/mock_http.dart';
 import '../../helpers/scripted_auth_storage.dart';
 import '../../helpers/widget_harness.dart';
@@ -370,7 +370,7 @@ final _entries = <_Entry>[
     overrides: _createOutfitOverrides(),
     open: (tester, root) => _pushPage(tester, root, const CreateOutfitPage()),
     trigger: (tester) async {
-      await tester.tap(find.widgetWithText(AccentPillButton, 'Go'));
+      await runAiStyling(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     },

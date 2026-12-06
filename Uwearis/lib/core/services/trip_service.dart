@@ -10,6 +10,7 @@ import '../../data/trip_outfit.dart';
 import '../config/app_config.dart';
 import '../utils/analytics.dart';
 import '../utils/debug_log.dart';
+import 'api_exception.dart';
 import 'base_service.dart';
 import 'points_service.dart';
 
@@ -171,7 +172,8 @@ class TripService with BaseService {
     );
   }
 
-  /// Re-runs the AI packing analysis; [getTripSuggestion] reads the last one.
+  /// Runs the AI packing analysis (charged, so only after the user agreed)
+  /// and stores it; [getTripSuggestion] reads the stored one.
   Future<PackingAnalysis> analyzeTrip(int tripId) async {
     debugLog('--- analyzeTrip id=$tripId ---');
     final uri = Uri.parse('$_baseUrl/$tripId/packing-analysis');
@@ -189,7 +191,9 @@ class TripService with BaseService {
     return PackingAnalysis.fromJson(_dataObject(res, op: 'analyzeTrip'));
   }
 
-  Future<PackingAnalysis> getTripSuggestion(int tripId) async {
+  /// The stored packing analysis; null when there is none (never run, or
+  /// cleared by an itinerary edit).
+  Future<PackingAnalysis?> getTripSuggestion(int tripId) async {
     debugLog('--- getTripSuggestion id=$tripId ---');
     final uri = Uri.parse('$_baseUrl/$tripId/packing-analysis');
 
@@ -199,9 +203,19 @@ class TripService with BaseService {
           .timeout(const Duration(seconds: 15)),
       retryOnTimeout: true,
     );
-
-    return PackingAnalysis.fromJson(_dataObject(res, op: 'getTripSuggestion'));
+    try {
+      return PackingAnalysis.fromJson(
+        _dataObject(res, op: 'getTripSuggestion'),
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 404 && e.errorCode == packingAnalysisNotFoundCode) {
+        return null;
+      }
+      rethrow;
+    }
   }
+
+  static const packingAnalysisNotFoundCode = 'PACKING_ANALYSIS_NOT_FOUND';
 
   // ---- Trip Outfit Collection: every call returns the whole collection ----
 

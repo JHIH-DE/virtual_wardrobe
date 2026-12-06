@@ -75,6 +75,9 @@ class AppColors {
   static const Color headerChipText = Color(0xFF514D49);
   static const Color headerChipIcon = Color(0xFF817A73);
 
+  // SegmentedSwitchVariant.soft's track.
+  static const Color segmentedTrack = Color(0xFFE6E3E0);
+
   // AI call-out background.
   static const Color uwearisCardTint = Color(0xFFF3EFE6);
   static const LinearGradient uwearisGradient = LinearGradient(

@@ -17,6 +17,7 @@ import '../../../core/providers/locale_provider.dart';
 import '../../../core/providers/outfits_provider.dart';
 import '../../../core/providers/weather_provider.dart';
 import '../../../core/services/auth_handler.dart';
+import '../../../core/services/outfit_service.dart';
 import '../../../core/services/auth_storage.dart';
 import '../../../core/services/base_service.dart';
 import '../../../core/services/garment_recommendation_service.dart';
@@ -37,14 +38,16 @@ import '../../../l10n/style_type_localization.dart';
 import '../../widgets/common/app_divider.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
 import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
-import '../../widgets/common/cards/app_card_shell.dart';
+import '../../widgets/common/buttons/segmented_switch.dart';
+import '../settings/my_outfit_profile_page.dart';
 import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/cards/swipe_action_card.dart';
 import '../../widgets/common/cards/category_tag.dart';
 import '../../widgets/common/field_label.dart';
+import '../../widgets/common/fields/labeled_field.dart';
+import '../../widgets/common/fields/picker_field.dart';
 import '../../widgets/common/images/dashed_border_painter.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/app_dialog.dart';
@@ -97,6 +100,10 @@ class CreateOutfitPage extends ConsumerStatefulWidget {
   /// the user changes it.
   final int? initialBackgroundId;
 
+  /// Version mode's starting adjustments: what the source version was
+  /// rendered with, shown as picks the user can change.
+  final GarmentAdjustments initialAdjustments;
+
   /// Home's getting-started checklist: once the new outfit is saved, pop
   /// `true` straight back to it instead of staying here to create another.
   final bool returnAfterSave;
@@ -108,6 +115,7 @@ class CreateOutfitPage extends ConsumerStatefulWidget {
     this.initialMatchALookImagePath,
     this.targetGroupId,
     this.initialBackgroundId,
+    this.initialAdjustments = const {},
     this.returnAfterSave = false,
   });
 
@@ -142,6 +150,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   Future<List<BackgroundOption>>? _backgroundRefresh;
   // Version mode only enables Create once the pick differs from these.
   late final Set<int> _initialGarmentIds;
+  late final GarmentAdjustments _initialAdjustments;
 
   // Finish Outfit: locked ids are kept; excluded ids are past AI picks so a
   // re-run suggests something else. A null style lets the backend infer it.
@@ -151,7 +160,6 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   // null = the band of `WeatherData.todayMeanTemp`; set once the user picks
   // one (this outfit only, not persisted).
   OutfitTemperatureBand? _temperatureBandOverride;
-  ((TextScaler, Locale), double)? _widestTemperatureWidth;
   bool _isCompletingWithAi = false;
   // Bumped by a start or a Cancel, so a stale reply can't land.
   int _completeWithAiRun = 0;
@@ -164,7 +172,12 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   // Adjust Details' re-entrancy guard: a double tap while the table loads
   // would stack two sheets that overwrite each other's picks.
   bool _adjustSheetInFlight = false;
+  bool _aiStylingDialogOpen = false;
   bool _waitingForCloset = false;
+  // Manual hides Finish with AI and the background picker; the render then
+  // uses the starting background, never a pick made in AI mode.
+  bool _isManualMode = false;
+  bool _isCreatingManually = false;
 
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
@@ -315,6 +328,14 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         ? OutfitSelection.fromGarments(widget.initialGarments)
         : OutfitSelection();
     _initialGarmentIds = _selectedGarmentIds().toSet();
+    _initialAdjustments = {
+      for (final e in widget.initialAdjustments.entries)
+        if (_initialGarmentIds.contains(e.key) && e.value.isNotEmpty)
+          e.key: {...e.value},
+    };
+    for (final e in _initialAdjustments.entries) {
+      _garmentAdjustments[e.key] = {...e.value};
+    }
     // No closet refresh here: Add Garment checks freshness itself, so
     // opening the page doesn't block on a reload.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -509,6 +530,8 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     final points = ref.read(pointsProvider.notifier);
     final l10n = _l10n;
     try {
+      // Only a try-on needs the model; Manual and the page itself don't.
+      if (!await ensureVirtualModelReady(context, ref) || !mounted) return;
       if (!await ensureAiConsent(context) || !mounted) return;
       final ids = _selectedGarmentIds();
       if (ids.isEmpty) return;
@@ -536,7 +559,14 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       if (outfit != null && _isVersionMode) {
         Navigator.pop<Outfit>(context, outfit);
       } else if (tryOnResultUrl != null) {
-        await _showTryOnResult(ids);
+        await _showNewOutfit(
+          Outfit(
+            id: tryOnOutfitId,
+            groupId: tryOnGroupId,
+            imageUrl: tryOnResultUrl!,
+            garmentIds: ids,
+          ),
+        );
       } else if (tryOnErrorMessage != null) {
         if (tryOnErrorCode == backgroundNotFoundErrorCode) {
           // Deleted after the list loaded: reload it, and drop a pick of it.
@@ -554,20 +584,66 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     }
   }
 
-  Future<void> _showTryOnResult(List<int> garmentIds) async {
+  /// Manual mode: saved without a try-on photo, so nothing is charged and no
+  /// virtual model is needed. Shares [_tryOnRequested] as its guard.
+  Future<void> _createManually() async {
+    if (_tryOnRequested || isOutfitLoading || _isCompletingWithAi) return;
+    setState(() => _tryOnRequested = true);
+    try {
+      // The backend still names and styles it with AI, from the garments.
+      if (!await ensureAiConsent(context) || !mounted) return;
+      final ids = _selectedGarmentIds();
+      if (ids.isEmpty) return;
+      setState(() => _isCreatingManually = true);
+      // Back still leaves mid-request; an outfit saved after that must
+      // still show up in Outfits (and on Outfit Details for a version).
+      final outfits = ref.read(outfitsProvider.notifier);
+      final outfit = await OutfitService().createManualOutfit(
+        garmentIds: ids,
+        groupId: widget.targetGroupId,
+      );
+      if (!mounted) {
+        unawaited(outfits.refresh());
+        return;
+      }
+      setState(() => _isCreatingManually = false);
+      if (_isVersionMode) {
+        Navigator.pop<Outfit>(context, outfit);
+      } else {
+        await _showNewOutfit(outfit);
+      }
+    } on AuthExpiredException {
+      if (!mounted) return;
+      await AuthExpiredHandler.handle(context);
+    } on SessionChangedException {
+      // Its session ended meanwhile; whatever ended it owns the UI now.
+    } catch (e) {
+      debugLog('CreateOutfitPage._createManually failed: $e');
+      if (!mounted) return;
+      showErrorDialog(
+        context,
+        message: apiErrorMessage(
+          _l10n,
+          e,
+          fallback: _l10n.createManualOutfitFailed,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _tryOnRequested = false;
+          _isCreatingManually = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _showNewOutfit(Outfit outfit) async {
     // OutfitDetailsPage pops `true` only when the user saves the outfit.
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => OutfitDetailsPage(
-          outfit: Outfit(
-            id: tryOnOutfitId,
-            groupId: tryOnGroupId,
-            imageUrl: tryOnResultUrl!,
-            garmentIds: garmentIds,
-          ),
-          isNew: true,
-        ),
+        builder: (_) => OutfitDetailsPage(outfit: outfit, isNew: true),
       ),
     );
     if (!mounted) return;
@@ -597,13 +673,21 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   bool get _isVersionMode => widget.targetGroupId != null;
 
   /// A new version identical to its source would just be a re-render —
-  /// Regenerate already covers that. Version mode starts with no
-  /// adjustment picks, so any pick is a change.
+  /// Regenerate already covers that. Version mode starts from the source's
+  /// adjustments, so only a difference from them is a change.
   bool get _isUnchangedVersion {
     if (!_isVersionMode) return false;
+    final sameGarments = setEquals(
+      _selectedGarmentIds().toSet(),
+      _initialGarmentIds,
+    );
+    if (_isManualMode) return sameGarments;
     final background = _resolveBackground();
-    return setEquals(_selectedGarmentIds().toSet(), _initialGarmentIds) &&
-        _effectiveAdjustments().isEmpty &&
+    return sameGarments &&
+        garmentAdjustmentsEqual(
+          _effectiveAdjustments(),
+          _effectiveOf(_initialAdjustments),
+        ) &&
         background.shown?.id == background.starting?.id;
   }
 
@@ -629,11 +713,12 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     final starting =
         byId(widget.initialBackgroundId) ??
         (visible == null ? null : defaultBackground(visible));
-    final shown = byId(_pickedBackgroundId) ?? starting;
+    final picked = _isManualMode ? null : _pickedBackgroundId;
+    final shown = byId(picked) ?? starting;
     final initial = widget.initialBackgroundId;
     final toSend = visible != null
         ? shown?.id
-        : _pickedBackgroundId ??
+        : picked ??
               (initial != null && !_goneBackgroundIds.contains(initial)
                   ? initial
                   : null);
@@ -804,6 +889,10 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
           Positioned.fill(
             child: LoadingOverlay(label: _l10n.matchingLookEllipsis),
           ),
+        if (_isCreatingManually)
+          Positioned.fill(
+            child: LoadingOverlay(label: _l10n.creatingOutfitEllipsis),
+          ),
         if (_isCompletingWithAi)
           Positioned.fill(
             child: LoadingOverlay(
@@ -820,6 +909,16 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     Map<String, AdjustmentDefinition>? adjustmentTable,
   ) {
     return [
+      _hInset(
+        SegmentedSwitch(
+          labels: [_l10n.createOutfitModeAi, _l10n.createOutfitModeManual],
+          selectedIndex: _isManualMode ? 1 : 0,
+          onSelected: (i) => setState(() => _isManualMode = i == 1),
+          expand: true,
+          variant: SegmentedSwitchVariant.soft,
+        ),
+      ),
+      const SizedBox(height: AppDimens.sectionSpacing),
       if (_referenceImagePath != null) ...[
         _hInset(
           _ReferenceLookCard(
@@ -831,19 +930,23 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         ),
         const SizedBox(height: AppDimens.sectionSpacing),
       ],
-      _hInset(_buildFinishOutfitCard()),
-      const SizedBox(height: AppDimens.sectionSpacing),
+      if (!_isManualMode) ...[
+        _hInset(_buildAiStylingRow()),
+        const SizedBox(height: AppDimens.sectionSpacing),
+      ],
       _hInset(FieldLabel(_l10n.outfitItemsLabel.toUpperCase())),
       const SizedBox(height: AppDimens.cardHeaderGap),
       _hInset(_buildYourOutfitRow(adjustmentTable)),
-      _hInset(const AppDivider(spacing: AppDimens.sectionSpacing)),
-      _hInset(
-        OutfitBackgroundField(
-          selected: _resolveBackground().shown,
-          isLoading: ref.read(_backgroundsSource).isLoading,
-          onTap: isOutfitLoading ? null : _openBackgroundPicker,
+      if (!_isManualMode) ...[
+        _hInset(const AppDivider(spacing: AppDimens.sectionSpacing)),
+        _hInset(
+          OutfitBackgroundField(
+            selected: _resolveBackground().shown,
+            isLoading: ref.read(_backgroundsSource).isLoading,
+            onTap: isOutfitLoading ? null : _openBackgroundPicker,
+          ),
         ),
-      ),
+      ],
     ];
   }
 
@@ -910,8 +1013,11 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   ) {
     final g = entry.garment;
     final locked = _isLocked(g);
-    final adjustedCount = _effectiveAdjustments()[g.id]?.length ?? 0;
-    final canAdjust = _canAdjust(g, adjustmentTable);
+    // Adjustments only shape the render, which Manual doesn't make.
+    final adjustedCount = _isManualMode
+        ? 0
+        : _effectiveAdjustments()[g.id]?.length ?? 0;
+    final canAdjust = !_isManualMode && _canAdjust(g, adjustmentTable);
 
     return SwipeActionCard(
       key: ValueKey((entry.slot, entry.topIndex, entry.accessoryIndex, g.id)),
@@ -927,11 +1033,12 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       ],
       actions: [
         // The icon shows the current state; the label names the toggle.
-        SwipeAction(
-          icon: locked ? Icons.lock_outline : Icons.lock_open,
-          label: locked ? _l10n.unlockGarment : _l10n.lockGarment,
-          onPressed: () => _toggleLock(g),
-        ),
+        if (!_isManualMode)
+          SwipeAction(
+            icon: locked ? Icons.lock_outline : Icons.lock_open,
+            label: locked ? _l10n.unlockGarment : _l10n.lockGarment,
+            onPressed: () => _toggleLock(g),
+          ),
         SwipeAction(
           icon: Icons.delete_outline,
           label: _l10n.remove,
@@ -1101,9 +1208,12 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   /// The picks this outfit can send: garments still in it, keys whose outfit
   /// condition is met. The only source for a request, so a stale or pending
   /// pick can't 400.
-  GarmentAdjustments _effectiveAdjustments() {
+  GarmentAdjustments _effectiveAdjustments() =>
+      _effectiveOf(_garmentAdjustments);
+
+  GarmentAdjustments _effectiveOf(GarmentAdjustments picks) {
     final result = <int, Map<String, int>>{};
-    for (final e in _garmentAdjustments.entries) {
+    for (final e in picks.entries) {
       final g = _outfitGarment(e.key);
       if (g == null) continue;
       final picks = {
@@ -1333,205 +1443,145 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     _pruneGarmentAdjustments();
   }
 
-  Widget _buildFinishOutfitCard() {
-    final liveTemp = ref
-        .watch(weatherProvider)
-        .maybeWhen(data: (w) => w.todayMeanTemp, orElse: () => null);
-    // Null (no pick, no weather) reads "Auto": the request then carries no
-    // temperature either.
-    final band =
-        _temperatureBandOverride ??
-        (liveTemp == null
-            ? null
-            : OutfitTemperatureBand.forTemperature(liveTemp));
+  Widget _buildAiStylingRow() {
     final enabled =
         !isOutfitLoading && !_isCompletingWithAi && !_garmentPoolLoading;
-    return AppCardShell(
-      title: _l10n.finishOutfit,
-      subtitle: _l10n.finishOutfitDescription,
-      trailing: AccentPillButton(
-        label: _l10n.finishWithAi,
-        enabled: enabled,
-        onPressed: _completeWithAi,
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final temperatureTile = _buildFinishOutfitTile(
-            label: _l10n.temperatureFieldLabel,
-            onTap: () => _openTemperaturePicker(band),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      text: band?.label(_l10n) ?? _l10n.temperatureAuto,
-                      style: AppTextStyle.bold16,
-                      children: [
-                        if (band != null)
-                          TextSpan(
-                            text: ' · ${band.rangeLabel(_l10n)}',
-                            style: AppTextStyle.medium14.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 20,
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ),
-          );
-          final styleTile = _buildFinishOutfitTile(
-            label: _l10n.styleLabel,
-            onTap: _openStylePicker,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _completeWithAiStyle?.localizedName(context) ??
-                        _l10n.styleAuto,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyle.bold16,
-                  ),
-                ),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 20,
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ),
-          );
-          // Side by side only while half the row still fits every band's
-          // name and range at full size (minus the tile's 12px padding).
-          final tileContentWidth =
-              (constraints.maxWidth - AppDimens.cardSpacing) / 2 - 2 * 12;
-          final sideBySide =
-              tileContentWidth >= _widestTemperatureTileContent(context);
-          if (!sideBySide) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                temperatureTile,
-                const SizedBox(height: AppDimens.cardSpacing),
-                styleTile,
-              ],
-            );
-          }
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: temperatureTile),
-                const SizedBox(width: AppDimens.cardSpacing),
-                Expanded(child: styleTile),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildFinishOutfitTile({
-    required String label,
-    required Widget child,
-    VoidCallback? onTap,
-  }) {
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-        side: const BorderSide(color: AppColors.borderSubtle),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FieldLabel(label.toUpperCase()),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppDimens.minTouchTarget,
-                ),
-                child: Align(alignment: Alignment.centerLeft, child: child),
-              ),
-            ],
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: AppListCard(
+        onTap: enabled ? _openAiStylingDialog : null,
+        showArrow: true,
+        minHeight: OutfitGarmentRow.minHeight,
+        leading: Container(
+          width: _addGarmentIconSize,
+          height: _addGarmentIconSize,
+          decoration: BoxDecoration(
+            color: AppColors.accentTint,
+            borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+          ),
+          child: const Icon(
+            Icons.auto_awesome,
+            size: 22,
+            color: AppColors.accent,
+          ),
+        ),
+        title: _l10n.finishOutfit,
+        child: Text(
+          _l10n.finishOutfitDescription,
+          style: AppTextStyle.regular14.copyWith(
+            color: AppColors.textSecondary,
           ),
         ),
       ),
     );
   }
 
-  /// The temperature tile's text plus its chevron, for the band whose name
-  /// or range is widest. Fixed strings: measured once per text scale and
-  /// locale.
-  double _widestTemperatureTileContent(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final measuredFor = (scaler, Localizations.localeOf(context));
-    final cached = _widestTemperatureWidth;
-    if (cached != null && cached.$1 == measuredFor) return cached.$2;
-    double widthOf(String text, TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
+  /// Done keeps the picks and runs AI Styling; Cancel discards them.
+  Future<void> _openAiStylingDialog() async {
+    // A double tap would stack two dialogs, each able to start a charged run.
+    if (_aiStylingDialogOpen) return;
+    _aiStylingDialogOpen = true;
+    OutfitTemperatureBand? pickedBand;
+    var style = _completeWithAiStyle;
 
-    var widest = widthOf(_l10n.temperatureAuto, AppTextStyle.bold16);
-    for (final b in OutfitTemperatureBand.values) {
-      widest = [
-        widest,
-        widthOf(b.label(_l10n), AppTextStyle.bold16),
-        widthOf(b.rangeLabel(_l10n), AppTextStyle.medium14),
-      ].reduce((a, c) => a > c ? a : c);
+    final bool? confirmed;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => Consumer(
+            builder: (ctx, ref, _) {
+              final liveTemp = ref
+                  .watch(weatherProvider)
+                  .maybeWhen(data: (w) => w.todayMeanTemp, orElse: () => null);
+              // Null (no pick, no weather) reads "Auto": the request then
+              // carries no temperature either.
+              final band =
+                  pickedBand ??
+                  _temperatureBandOverride ??
+                  (liveTemp == null
+                      ? null
+                      : OutfitTemperatureBand.forTemperature(liveTemp));
+              return AppDialog(
+                title: _l10n.finishOutfit,
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LabeledField(
+                      label: _l10n.temperatureFieldLabel,
+                      child: PickerField(
+                        text:
+                            band?.labelWithRange(_l10n) ??
+                            _l10n.temperatureAuto,
+                        onTap: () async {
+                          final picked = await _pickTemperatureBand(ctx, band);
+                          if (picked == null || !ctx.mounted) return;
+                          setDialogState(() => pickedBand = picked);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    LabeledField(
+                      label: _l10n.styleLabel,
+                      child: PickerField(
+                        text: style?.localizedName(ctx) ?? _l10n.styleAuto,
+                        onTap: () async {
+                          final picked = await _pickStyle(ctx, style);
+                          if (picked == null || !ctx.mounted) return;
+                          setDialogState(() => style = picked.style);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                primaryLabel: _l10n.doneLabel,
+                onPrimary: () => Navigator.pop(ctx, true),
+              );
+            },
+          ),
+        ),
+      );
+    } finally {
+      _aiStylingDialogOpen = false;
     }
-    final width = widest + 20;
-    _widestTemperatureWidth = (measuredFor, width);
-    return width;
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      if (pickedBand != null) _temperatureBandOverride = pickedBand;
+      _completeWithAiStyle = style;
+    });
+    await _completeWithAi();
   }
 
-  Future<void> _openTemperaturePicker(OutfitTemperatureBand? current) async {
-    final picked = await showSingleChoiceSheet<OutfitTemperatureBand>(
+  Future<OutfitTemperatureBand?> _pickTemperatureBand(
+    BuildContext context,
+    OutfitTemperatureBand? current,
+  ) {
+    return showSingleChoiceSheet<OutfitTemperatureBand>(
       context,
       title: _l10n.temperatureFieldLabel,
       options: OutfitTemperatureBand.values,
       selected: current,
       labelOf: (b) => b.labelWithRange(_l10n),
     );
-    if (picked == null || !mounted) return;
-    setState(() => _temperatureBandOverride = picked);
   }
 
   /// Options are records so "Auto" (null style) differs from a dismissed
   /// sheet.
-  Future<void> _openStylePicker() async {
-    final picked = await showSingleChoiceSheet<({StyleType? style})>(
+  Future<({StyleType? style})?> _pickStyle(
+    BuildContext context,
+    StyleType? current,
+  ) {
+    return showSingleChoiceSheet<({StyleType? style})>(
       context,
       title: _l10n.styleLabel,
       options: [
         (style: null),
         for (final style in StyleType.values) (style: style),
       ],
-      selected: (style: _completeWithAiStyle),
+      selected: (style: current),
       labelOf: (o) => o.style?.localizedName(context) ?? _l10n.styleAuto,
     );
-    if (picked == null || !mounted) return;
-    setState(() => _completeWithAiStyle = picked.style);
   }
 
   /// Never throws.
@@ -1630,7 +1680,11 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       await _showVersionUnchangedDialog();
       return;
     }
-    await _startTryOn();
+    if (_isManualMode) {
+      await _createManually();
+    } else {
+      await _startTryOn();
+    }
   }
 
   /// Empty [missing] means the "at least 2 garments" fallback.

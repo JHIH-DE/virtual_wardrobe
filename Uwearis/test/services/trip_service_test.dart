@@ -498,8 +498,48 @@ void main() {
 
       expect(captured.method, 'GET');
       expect(captured.url.toString(), '$_base/9/packing-analysis');
-      expect(analysis.categories, isEmpty);
+      expect(analysis!.categories, isEmpty);
       expect(analysis.recommendedTotal, 0);
+    });
+
+    test('getTripSuggestion is null when no analysis is stored', () async {
+      final client = MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'success': false,
+            'message': 'not found',
+            'data': null,
+            'error_code': 'PACKING_ANALYSIS_NOT_FOUND',
+          }),
+          404,
+        ),
+      );
+      final analysis = await http.runWithClient(
+        () => TripService().getTripSuggestion(9),
+        () => client,
+      );
+      expect(analysis, isNull);
+    });
+
+    test('getTripSuggestion still throws on any other 404', () async {
+      final client = MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'success': false,
+            'message': 'not found',
+            'data': null,
+            'error_code': 'TRIP_NOT_FOUND',
+          }),
+          404,
+        ),
+      );
+      await expectLater(
+        http.runWithClient(
+          () => TripService().getTripSuggestion(9),
+          () => client,
+        ),
+        throwsA(isA<ApiException>()),
+      );
     });
   });
 

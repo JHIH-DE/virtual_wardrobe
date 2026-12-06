@@ -22,6 +22,7 @@ import 'package:uwearis/core/utils/original_photo_cache.dart';
 import 'package:uwearis/data/bag_details.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/garment_sub_category.dart';
+import 'package:uwearis/data/top_details.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
 import 'package:uwearis/features/widgets/common/app_divider.dart';
@@ -672,6 +673,107 @@ void main() {
         });
       });
     });
+
+    group('top details', () {
+      const tee = Garment(
+        id: 289,
+        name: 'Ribbed Tee',
+        category: GarmentCategory.top,
+        subCategory: 'T-shirt',
+        uploadUrl: '',
+        objectName: '',
+        imageUrl: '',
+        topDetails: TopDetails(
+          neckline: TopNeckline.crew,
+          necklineWidth: NecklineWidth.narrow,
+          necklineRib: NecklineRib.thick,
+        ),
+      );
+
+      Future<void> openTop(WidgetTester tester, Garment garment) async {
+        useTallSurface(tester);
+        await pumpApp(tester, GarmentDetailsPage(initialGarment: garment));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('show the stored values', (tester) async {
+        await runWithEmptyCloset(() async {
+          await openTop(tester, tee);
+
+          expect(find.text('NECKLINE'), findsOneWidget);
+          expect(find.text('Crew Neck'), findsOneWidget);
+          expect(find.text('Narrow'), findsOneWidget);
+          expect(find.text('Thick'), findsOneWidget);
+        });
+      });
+
+      testWidgets('a pick saves top_details right away', (tester) async {
+        final patches = <Map<String, dynamic>>[];
+        await http.runWithClient(() async {
+          await openTop(tester, tee);
+
+          await pick(tester, 'Crew Neck', 'V-Neck');
+          expect(patches.last['top_details'], {
+            'neckline': 'v_neck',
+            'neckline_width': 'narrow',
+            'neckline_rib': 'thick',
+          });
+        }, () => _garmentBackend(tee, patches));
+      });
+
+      testWidgets('leaving Top hides them and stops sending them', (
+        tester,
+      ) async {
+        final patches = <Map<String, dynamic>>[];
+        await http.runWithClient(() async {
+          await openTop(tester, tee);
+
+          await pick(tester, 'Top', 'Outer');
+          expect(find.text('NECKLINE'), findsNothing);
+          expect(patches.last.containsKey('top_details'), isFalse);
+        }, () => _garmentBackend(tee, patches));
+      });
+
+      testWidgets('another category never shows them', (tester) async {
+        await runWithEmptyCloset(() async {
+          await openTop(
+            tester,
+            tee.copyWith(
+              category: GarmentCategory.bottom,
+              clearTopDetails: true,
+            ),
+          );
+          expect(find.text('NECKLINE'), findsNothing);
+        });
+      });
+
+      testWidgets('add mode pre-fills them from AI metadata', (tester) async {
+        await runWithEmptyCloset(() async {
+          useTallSurface(tester);
+          await pumpApp(
+            tester,
+            const GarmentDetailsPage(
+              initialGarment: _draftGarment,
+              initialAnalysisData: {
+                'name': 'Ribbed Tee',
+                'category': 'Top',
+                'sub_category': 'T-shirt',
+                'top_details': {
+                  'neckline': 'crew',
+                  'neckline_width': 'regular',
+                  'neckline_rib': 'thick',
+                },
+              },
+            ),
+          );
+          await tester.pump();
+
+          expect(find.text('Crew Neck'), findsOneWidget);
+          expect(find.text('Thick'), findsOneWidget);
+        });
+      });
+    });
   });
 
   group('add mode: form values', () {
@@ -995,10 +1097,121 @@ void main() {
           'closure': 'Button',
           'crop_length': '',
           'bag_details': null,
+          'top_details': null,
         });
         for (final key in ['fit', 'silhouette', 'sleeve_length', 'closure']) {
           expect(metadata[key], preview![key], reason: key);
         }
+      },
+    );
+
+    testWidgets(
+      'Add to Closet sends the AI\'s top_details with the user\'s picks over '
+      'it, keeping a value the app can\'t read',
+      (tester) async {
+        // Real file I/O never completes inside testWidgets' fake-async zone.
+        final tempDir = Directory.systemTemp.createTempSync('garment_photo');
+        final photo = File('${tempDir.path}/photo.jpg')
+          ..writeAsBytesSync(
+            base64Decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
+              '+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            ),
+          );
+        addTearDown(() => tempDir.deleteSync(recursive: true));
+
+        Map<String, dynamic>? complete;
+        final client = MockClient((request) async {
+          final path = request.url.path;
+          if (request.method == 'POST' &&
+              path.endsWith('/garments/init-upload')) {
+            return jsonResponse(
+              envelope({
+                'upload_url': 'https://example.com/upload-b6',
+                'object_name': 'obj-b6',
+              }),
+            );
+          }
+          if (request.method == 'PUT') return http.Response('', 200);
+          if (request.method == 'POST' && path.endsWith('/garments/complete')) {
+            complete = jsonDecode(request.body) as Map<String, dynamic>;
+            return jsonResponse(
+              envelope({
+                'id': 700601,
+                'category': 'Outer',
+                'name': 'Coach Jacket',
+                'sub_category': 'Jacket',
+                'image_url': 'https://cdn.example.com/700601.jpg',
+              }),
+            );
+          }
+          return jsonResponse(envelope({'items': []}));
+        });
+
+        await http.runWithClient(() async {
+          useTallSurface(tester);
+          await pumpApp(
+            tester,
+            Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () => Navigator.push<Garment>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => GarmentDetailsPage(
+                        initialGarment: Garment(
+                          name: '',
+                          category: GarmentCategory.top,
+                          subCategory: '',
+                          uploadUrl: '',
+                          objectName: '',
+                          imageUrl: photo.path,
+                        ),
+                        initialAnalysisData: const {
+                          'name': 'Coach Jacket',
+                          'category': 'Top',
+                          'sub_category': 'T-shirt',
+                          'top_details': {
+                            'neckline': 'crew',
+                            'neckline_width': 'cowl',
+                            'neckline_rib': 'thin',
+                          },
+                        },
+                        analysisToken: 'an-b6',
+                      ),
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
+
+          await tester.ensureVisible(find.text('Thin'));
+          await tester.tap(find.text('Thin'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Thick').last);
+          await tester.pumpAndSettle();
+
+          await tester.tap(addToCloset());
+          for (var i = 0; i < 6; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 50)),
+            );
+            await tester.pump();
+          }
+          await tester.pump(const Duration(milliseconds: 500));
+        }, () => client);
+
+        expect(complete, isNotNull);
+        final metadata = complete!['metadata'] as Map<String, dynamic>;
+        expect(metadata['top_details'], {
+          'neckline': 'crew',
+          'neckline_width': 'cowl',
+          'neckline_rib': 'thick',
+        });
       },
     );
   });

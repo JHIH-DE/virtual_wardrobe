@@ -7,6 +7,7 @@ import '../../../core/services/outfit_service.dart';
 import '../../../core/utils/image_cache_bust.dart';
 import '../../../data/outfit.dart';
 import '../common/images/refreshable_network_image.dart';
+import 'outfit_garment_collage.dart';
 
 /// A freshly-signed image URL for the outfit.
 Future<String> fetchFreshOutfitImageUrl(int groupId, int outfitId) async {
@@ -33,6 +34,10 @@ class OutfitImage extends StatelessWidget {
   final String? errorLabel;
   final Widget Function(BuildContext context)? placeholderBuilder;
 
+  /// Shown as a [OutfitGarmentCollage] when there's no image (a Manual
+  /// outfit); empty keeps the no-image placeholder.
+  final List<int> garmentIds;
+
   const OutfitImage({
     super.key,
     required this.imageUrl,
@@ -47,6 +52,7 @@ class OutfitImage extends StatelessWidget {
     this.noImageLabel,
     this.errorLabel,
     this.placeholderBuilder,
+    this.garmentIds = const [],
   });
 
   Widget _fallback(IconData icon, String? label) {
@@ -81,7 +87,9 @@ class OutfitImage extends StatelessWidget {
     // backend's own key, when available, takes priority over that fallback.
     final key = imageCacheKey(cacheKey, outfitImageVersionedCacheKey(outfitId));
     final image = imageUrl.isEmpty
-        ? _fallback(Icons.image_outlined, noImageLabel)
+        ? (garmentIds.isNotEmpty
+              ? OutfitGarmentCollage(garmentIds: garmentIds)
+              : _fallback(Icons.image_outlined, noImageLabel))
         : RefreshableNetworkImage(
             key: ValueKey(key),
             imageUrl: imageUrl,

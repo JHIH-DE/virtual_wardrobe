@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -9,6 +10,8 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
+import 'package:uwearis/features/widgets/common/buttons/text_action_bar.dart';
+import 'package:uwearis/features/widgets/garment/garment_collage.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -71,6 +74,19 @@ Outfit _outfit({
   );
 }
 
+/// The image badge opens Change Image; this waits for the sheet.
+Future<void> openImageOptions(WidgetTester tester) async {
+  await tester.tap(find.byIcon(LucideIcons400.images).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// Change Image → Generate Try-On (Regenerate's way in).
+Future<void> openRegenerate(WidgetTester tester) async {
+  await openImageOptions(tester);
+  await tester.tap(find.text('Generate Try-On').last);
+}
+
 void main() {
   setUp(setUpFakeAuth);
 
@@ -86,6 +102,19 @@ void main() {
   // benign error response keeps the seed version showing.
   http.Client stubClient() =>
       MockClient((_) async => jsonResponse(envelope({'items': []})));
+
+  // A new try-on's outfit read back with its photo (no photo means a Manual
+  // outfit, which offers nothing to share).
+  http.Client renderedOutfitClient() => MockClient(
+    (_) async => jsonResponse(
+      envelope({
+        'outfit_id': 1,
+        'group_id': 3,
+        'status': 'completed',
+        'result_image_url': 'https://img.example/1.png',
+      }),
+    ),
+  );
 
   testWidgets('a group passed in shows every version at once, on the tapped '
       'one, even if the group fetch fails', (tester) async {
@@ -796,9 +825,79 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('Rename'), findsOneWidget);
         expect(find.text('Delete Outfit'), findsOneWidget);
-      }, stubClient);
+      }, renderedOutfitClient);
     },
   );
+
+  testWidgets('an outfit without a photo shows its garments with Add Photo '
+      'and Generate Try-On below, and no regenerate badge', (tester) async {
+    useTallSurface(tester);
+    await http.runWithClient(() async {
+      await pumpApp(
+        tester,
+        OutfitDetailsPage(
+          outfit: Outfit(id: 1, groupId: 3, imageUrl: '', garmentIds: const []),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(GarmentCollage), findsOneWidget);
+      expect(find.byType(TextActionBar), findsOneWidget);
+      expect(find.text('Add Photo'), findsOneWidget);
+      expect(find.text('Generate Try-On'), findsOneWidget);
+      expect(find.byIcon(LucideIcons400.images), findsNothing);
+    }, stubClient);
+  });
+
+  testWidgets('the image badge offers Use Outfit Board, Add Photo and '
+      'Generate Try-On; Use Outfit Board drops the image after a confirm', (
+    tester,
+  ) async {
+    useTallSurface(tester);
+    final deletes = <http.Request>[];
+    final client = MockClient((request) async {
+      if (request.method == 'DELETE' && request.url.path.endsWith('/1/image')) {
+        deletes.add(request);
+        return jsonResponse(
+          envelope({
+            'outfit_id': 1,
+            'group_id': 3,
+            'status': 'completed',
+            'garment_ids': [],
+          }),
+        );
+      }
+      return jsonResponse(envelope({'items': []}));
+    });
+    await http.runWithClient(() async {
+      await pumpApp(tester, OutfitDetailsPage(outfit: _outfit()));
+      await tester.pump();
+      await tester.pump();
+
+      await openImageOptions(tester);
+      expect(find.text('Change Image'), findsOneWidget);
+      expect(find.text('Use Outfit Board'), findsOneWidget);
+      expect(find.text('Add Photo'), findsOneWidget);
+      expect(find.text('Generate Try-On'), findsOneWidget);
+
+      await tester.tap(find.text('Use Outfit Board'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester.widget<AppDialog>(find.byType(AppDialog)).destructive,
+        isTrue,
+      );
+      expect(deletes, isEmpty);
+      await tester.tap(find.text('Use Outfit Board').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(deletes, hasLength(1));
+      expect(find.byType(GarmentCollage), findsOneWidget);
+      expect(find.byIcon(LucideIcons400.images), findsNothing);
+    }, () => client);
+  });
 
   testWidgets('the pill reads "Add Version" with only a single version', (
     tester,
@@ -1540,7 +1639,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
-        await tester.tap(find.byIcon(Icons.refresh).first);
+        await openRegenerate(tester);
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.text('Regenerate').last);
         await tester.pump();
@@ -1588,7 +1687,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.refresh).first);
+      await openRegenerate(tester);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Regenerate').last);
       await tester.pump();
@@ -1666,7 +1765,7 @@ void main() {
           await tester.tap(find.byKey(AppDialog.dismissButtonKey));
           await tester.pump(const Duration(milliseconds: 300));
 
-          await tester.tap(find.byIcon(Icons.refresh).first);
+          await openRegenerate(tester);
           await tester.pump(const Duration(milliseconds: 300));
           expect(find.text('Try Again?'), findsOneWidget);
           await tester.tap(find.byKey(AppDialog.dismissButtonKey));
@@ -1674,7 +1773,7 @@ void main() {
           expect(keys, hasLength(1));
 
           timeOut = false;
-          await tester.tap(find.byIcon(Icons.refresh).first);
+          await openRegenerate(tester);
           await tester.pump(const Duration(milliseconds: 300));
           await tester.tap(find.text('Retry'));
           await pumpFor(tester, 2);
@@ -1710,8 +1809,9 @@ void main() {
 
       /// Two taps inside one frame, before the first confirm is laid out.
       Future<void> doubleTap(WidgetTester tester) async {
-        await tester.tap(find.byIcon(Icons.refresh).first);
-        await tester.tap(find.byIcon(Icons.refresh).first);
+        await openImageOptions(tester);
+        await tester.tap(find.text('Generate Try-On').last);
+        await tester.tap(find.text('Generate Try-On').last);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
       }
@@ -1734,7 +1834,7 @@ void main() {
 
             await cancel(tester);
             expect(confirms, findsNothing);
-            await tester.tap(find.byIcon(Icons.refresh).first);
+            await openRegenerate(tester);
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 300));
             expect(confirmTitle, findsOneWidget);
@@ -1791,7 +1891,7 @@ void main() {
         final pending = Completer<http.Response>();
         await http.runWithClient(() async {
           await openPage(tester);
-          await tester.tap(find.byIcon(Icons.refresh).first);
+          await openRegenerate(tester);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           expect(confirmTitle, findsOneWidget);
@@ -1801,7 +1901,7 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 50));
           await tester.tap(
-            find.byIcon(Icons.refresh).first,
+            find.byIcon(LucideIcons400.images).first,
             warnIfMissed: false,
           );
           await tester.pump();
@@ -1845,7 +1945,7 @@ void main() {
         await http.runWithClient(
           () async {
             await openPage(tester);
-            await tester.tap(find.byIcon(Icons.refresh).first);
+            await openRegenerate(tester);
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 300));
             await tester.tap(find.text('Regenerate').last);
@@ -1854,7 +1954,7 @@ void main() {
             await cancel(tester);
             expect(confirms, findsNothing);
 
-            await tester.tap(find.byIcon(Icons.refresh).first);
+            await openRegenerate(tester);
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 300));
             expect(confirmTitle, findsOneWidget);
@@ -1877,7 +1977,7 @@ void main() {
         await http.runWithClient(
           () async {
             await openPage(tester);
-            await tester.tap(find.byIcon(Icons.refresh).first);
+            await openRegenerate(tester);
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 300));
             final dialogRoute = ModalRoute.of(tester.element(confirmTitle))!;
@@ -1888,7 +1988,7 @@ void main() {
             await tester.pump(const Duration(milliseconds: 300));
             expect(confirms, findsNothing);
 
-            await tester.tap(find.byIcon(Icons.refresh).first);
+            await openRegenerate(tester);
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 300));
             expect(confirmTitle, findsOneWidget);
@@ -1908,7 +2008,7 @@ void main() {
         await http.runWithClient(
           () async {
             await openPage(tester);
-            await tester.tap(find.byIcon(Icons.refresh).first);
+            await openRegenerate(tester);
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 300));
             expect(confirmTitle, findsOneWidget);
@@ -1982,7 +2082,7 @@ void main() {
                   {
                     'id': id,
                     'group_id': groupId,
-                    'image_url': 'https://img.example/$id.png',
+                    'result_image_url': 'https://img.example/$id.png',
                   },
               ],
             }),
@@ -2077,7 +2177,7 @@ void main() {
       final regenerates = <http.Request>[];
       await http.runWithClient(() async {
         await openPage(tester, groupId);
-        await tester.tap(find.byIcon(Icons.refresh).first);
+        await openRegenerate(tester);
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(dialog(tester).title, 'Regenerate this image?');
@@ -2116,7 +2216,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.refresh).first);
+      await openRegenerate(tester);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Regenerate').last);
       await tester.pump();

@@ -5,6 +5,7 @@ import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 
 /// Rounded pill: filled [selectedColor] when [selected], outlined otherwise.
+/// A [swatch] adds a colour dot before the label.
 /// The tap target is padded to [AppDimens.minTouchTarget] tall, so a
 /// horizontal strip hosting it needs that much height.
 class SelectableChip extends StatelessWidget {
@@ -18,6 +19,7 @@ class SelectableChip extends StatelessWidget {
   final Color unselectedTextColor;
   final TextStyle textStyle;
   final EdgeInsetsGeometry padding;
+  final Color? swatch;
 
   const SelectableChip({
     super.key,
@@ -31,10 +33,21 @@ class SelectableChip extends StatelessWidget {
     this.unselectedTextColor = AppColors.textPrimary,
     this.textStyle = AppTextStyle.semibold14,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    this.swatch,
   });
+
+  static const double _swatchSize = 14;
 
   @override
   Widget build(BuildContext context) {
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: textStyle.copyWith(
+        color: selected ? selectedTextColor : unselectedTextColor,
+      ),
+    );
+    final swatch = this.swatch;
     final pill = Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -44,13 +57,28 @@ class SelectableChip extends StatelessWidget {
           color: selected ? selectedColor : unselectedBorderColor,
         ),
       ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: textStyle.copyWith(
-          color: selected ? selectedTextColor : unselectedTextColor,
-        ),
-      ),
+      child: swatch == null
+          ? text
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: _swatchSize,
+                  height: _swatchSize,
+                  decoration: BoxDecoration(
+                    color: swatch,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected
+                          ? selectedTextColor
+                          : unselectedBorderColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(child: text),
+              ],
+            ),
     );
 
     return GestureDetector(

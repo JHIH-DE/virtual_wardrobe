@@ -99,6 +99,45 @@ Future<T?> showPickerSheet<T>(
   );
 }
 
+/// One row of [showActionListSheet].
+class SheetAction<T> {
+  final T value;
+  final IconData icon;
+  final String label;
+
+  const SheetAction({
+    required this.value,
+    required this.icon,
+    required this.label,
+  });
+}
+
+/// A titled list of actions (icon + label); resolves to the tapped one's
+/// value, or `null` if dismissed.
+Future<T?> showActionListSheet<T>(
+  BuildContext context, {
+  required String title,
+  required List<SheetAction<T>> actions,
+}) {
+  return showPickerSheet<T>(
+    context,
+    builder: (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PickerSheetHeader(title),
+        for (final action in actions)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(action.icon, color: AppColors.icon),
+            title: Text(action.label, style: AppTextStyle.regular16),
+            onTap: () => Navigator.pop(sheetContext, action.value),
+          ),
+      ],
+    ),
+  );
+}
+
 /// Resolves to the tapped option, or `null` if dismissed.
 Future<T?> showSingleChoiceSheet<T>(
   BuildContext context, {

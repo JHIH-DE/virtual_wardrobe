@@ -76,6 +76,7 @@ class GarmentColorTypeFilter {
         FilterGroup.toggleAll(
           label: l10n.color,
           options: availableColors(pool),
+          swatchOf: (c) => GarmentColorX.tryParse(c)?.color,
           selected: () => colors,
           onChanged: (next) {
             colors = next;

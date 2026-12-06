@@ -80,15 +80,14 @@ class _OutfitInsightsSheetContentState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: SegmentedSwitch(
-            labels: [
-              l10n.outfitInsightsStyleTab,
-              l10n.outfitInsightsTemperatureTab,
-            ],
-            selectedIndex: _tabIndex,
-            onSelected: (i) => setState(() => _tabIndex = i),
-          ),
+        SegmentedSwitch(
+          labels: [
+            l10n.outfitInsightsStyleTab,
+            l10n.outfitInsightsTemperatureTab,
+          ],
+          selectedIndex: _tabIndex,
+          onSelected: (i) => setState(() => _tabIndex = i),
+          expand: true,
         ),
         const SizedBox(height: AppDimens.cardSpacing),
         // IndexedStack keeps each tab's scroll position across switches.

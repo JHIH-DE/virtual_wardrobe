@@ -81,7 +81,7 @@ void main() {
     expect(selected, {'smart_casual'});
   });
 
-  testWidgets('All is the first chip of its row, not beside the title', (
+  testWidgets('All sits beside the title, not in the options rows', (
     tester,
   ) async {
     var selected = {'Blue'};
@@ -109,14 +109,13 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    final all = tester.getTopLeft(find.text('All'));
-    expect(all.dy, greaterThan(tester.getBottomLeft(find.text('Color')).dy));
-    expect(all.dy, tester.getTopLeft(find.text('Blue')).dy);
-    expect(all.dx, lessThan(tester.getTopLeft(find.text('Blue')).dx));
+    final all = tester.getCenter(find.text('All'));
     expect(
-      all.dx,
-      lessThan(tester.getTopLeft(find.text('Extremely Long Green')).dx),
+      all.dy,
+      moreOrLessEquals(tester.getCenter(find.text('Color')).dy, epsilon: 1),
     );
+    expect(all.dx, greaterThan(tester.getTopRight(find.text('Color')).dx));
+    expect(tester.getTopLeft(find.text('Blue')).dy, greaterThan(all.dy));
 
     await tester.tap(find.text('All'));
     await tester.pump();
