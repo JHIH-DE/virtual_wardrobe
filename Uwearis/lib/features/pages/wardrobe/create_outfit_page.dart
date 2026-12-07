@@ -915,7 +915,6 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
           selectedIndex: _isManualMode ? 1 : 0,
           onSelected: (i) => setState(() => _isManualMode = i == 1),
           expand: true,
-          variant: SegmentedSwitchVariant.soft,
         ),
       ),
       const SizedBox(height: AppDimens.sectionSpacing),

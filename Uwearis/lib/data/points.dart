@@ -67,6 +67,13 @@ class PointsSummary {
   /// Keyed by `PointsAction.apiValue`; prices are server config.
   final Map<String, int> costs;
 
+  /// Free uses per Taipei day before [costs] applies (garment analysis),
+  /// keyed like [costs].
+  final Map<String, int> freePerDay;
+
+  /// Free uses still left today, keyed like [freePerDay].
+  final Map<String, int> freeLeftToday;
+
   const PointsSummary({
     required this.balance,
     required this.cap,
@@ -77,14 +84,24 @@ class PointsSummary {
     this.subscriptionActive = false,
     this.subscriptionExpiresAt,
     this.costs = const {},
+    this.freePerDay = const {},
+    this.freeLeftToday = const {},
   });
 
   int? costOf(PointsAction action) => costs[action.apiValue];
 
+  int freePerDayOf(PointsAction action) => freePerDay[action.apiValue] ?? 0;
+
+  /// Null when the backend didn't say.
+  int? freeLeftTodayOf(PointsAction action) => freeLeftToday[action.apiValue];
+
   factory PointsSummary.fromJson(Map<String, dynamic> json) {
     final subscription = json['subscription'] as Map<String, dynamic>?;
     final rawExpiry = subscription?['expires_at'] as String?;
-    final rawCosts = json['costs'] as Map<String, dynamic>? ?? const {};
+    Map<String, int> intMap(Object? raw) => {
+      for (final entry in (raw as Map<String, dynamic>? ?? const {}).entries)
+        if (entry.value is num) entry.key: (entry.value as num).toInt(),
+    };
     return PointsSummary(
       balance: (json['balance'] as num?)?.toInt() ?? 0,
       cap: (json['cap'] as num?)?.toInt() ?? 0,
@@ -96,10 +113,9 @@ class PointsSummary {
       subscriptionExpiresAt: rawExpiry == null
           ? null
           : DateTime.parse(rawExpiry).toLocal(),
-      costs: {
-        for (final entry in rawCosts.entries)
-          if (entry.value is num) entry.key: (entry.value as num).toInt(),
-      },
+      costs: intMap(json['costs']),
+      freePerDay: intMap(json['free_per_day']),
+      freeLeftToday: intMap(json['free_left_today']),
     );
   }
 }

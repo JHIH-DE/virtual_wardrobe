@@ -25,6 +25,15 @@ void main() {
       expect(s.costOf(PointsAction.tryOn), 30);
       expect(s.costOf(PointsAction.flatLay), isNull);
       expect(s.costs['future_feature'], 4);
+      expect(s.freePerDayOf(PointsAction.garmentAnalysis), 0);
+    });
+
+    test('parses the daily free uses', () {
+      final s = PointsSummary.fromJson(
+        pointsSummaryJson(freePerDay: {'garment_analysis': 3}),
+      );
+      expect(s.freePerDayOf(PointsAction.garmentAnalysis), 3);
+      expect(s.freePerDayOf(PointsAction.tryOn), 0);
     });
 
     test('a missing next_grant means no grant tomorrow', () {

@@ -13,6 +13,7 @@ import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
 import 'package:uwearis/features/widgets/garment/garment_upload_helper.dart';
 
 import '../helpers/mock_http.dart';
+import '../helpers/points_fixture.dart';
 import '../helpers/scripted_auth_storage.dart';
 import '../helpers/widget_harness.dart';
 
@@ -51,6 +52,7 @@ class _Backend {
   }
 
   MockClient client() => MockClient((req) async {
+    if (isPointsSummaryPath(req.url.path)) return pointsSummaryResponse();
     if (req.url.path.endsWith('/auth/refresh')) {
       return http.Response('{}', 401);
     }

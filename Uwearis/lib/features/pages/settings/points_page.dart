@@ -273,8 +273,7 @@ class _PointsPageState extends ConsumerState<PointsPage> {
 
   /// One row per feature as the user sees it, most expensive first; a row
   /// of several actions (Match a Look's reference analysis + matching run in
-  /// one flow) shows their sum. Ties keep this order. Garment analysis is
-  /// free (2026-11-30).
+  /// one flow) shows their sum. Ties keep this order.
   static final _costRows = <_CostRow>[
     _CostRow.single(PointsAction.tryOn),
     _CostRow.single(PointsAction.baseModel),
@@ -287,12 +286,14 @@ class _PointsPageState extends ConsumerState<PointsPage> {
     ]),
     _CostRow.single(PointsAction.closetAnalysis),
     _CostRow.single(PointsAction.tripPacking),
+    _CostRow.single(PointsAction.garmentAnalysis),
   ];
 
   void _showCosts(PointsSummary summary) {
     final priced = [
       for (final (i, row) in _costRows.indexed)
-        if (row.costIn(summary) case final cost?) (i, row.label(_l10n), cost),
+        if (row.costIn(summary) case final cost?)
+          (i, row.label(_l10n), cost, row.freePerDayIn(summary)),
     ]..sort((a, b) => a.$3 != b.$3 ? b.$3.compareTo(a.$3) : a.$1 - b.$1);
     showDialog<void>(
       context: context,
@@ -308,13 +309,27 @@ class _PointsPageState extends ConsumerState<PointsPage> {
               style: AppTextStyle.medium16,
             ),
             const SizedBox(height: AppDimens.sectionSpacing - 12),
-            for (final (_, label, cost) in priced)
+            for (final (_, label, cost, free) in priced)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: Text(label, style: AppTextStyle.regular16)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label, style: AppTextStyle.regular16),
+                          if (free > 0)
+                            Text(
+                              _l10n.pointsCostsFreePerDay(free),
+                              style: AppTextStyle.regular13.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     PointsAmount(cost, style: AppTextStyle.bold16),
                   ],
@@ -499,6 +514,9 @@ class _CostRow {
   _CostRow.single(PointsAction action)
     : label = action.localizedLabel,
       actions = [action];
+
+  int freePerDayIn(PointsSummary summary) =>
+      actions.length == 1 ? summary.freePerDayOf(actions.single) : 0;
 
   /// Null unless the backend prices every action of the row.
   int? costIn(PointsSummary summary) {

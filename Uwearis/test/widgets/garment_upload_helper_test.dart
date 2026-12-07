@@ -76,6 +76,7 @@ void main() {
 
   MockClient gatedClient(List<Completer<void>> gates) {
     return MockClient((request) async {
+      if (isPointsSummaryPath(request.url.path)) return pointsSummaryResponse();
       final gate = Completer<void>();
       gates.add(gate);
       await gate.future;
@@ -153,6 +154,9 @@ void main() {
     /// The first analyze-instant fails (500); later ones succeed.
     MockClient failingOnce(List<http.Request> requests) {
       return MockClient((request) async {
+        if (isPointsSummaryPath(request.url.path)) {
+          return pointsSummaryResponse();
+        }
         requests.add(request);
         if (requests.length == 1) {
           return jsonResponse({
@@ -482,6 +486,119 @@ void main() {
           }, status: 500),
         ),
       );
+    });
+  });
+
+  group('daily free analyses used up', () {
+    /// analyze-instant charges 2 points; after it, /points says so.
+    MockClient backend(
+      List<String> calls, {
+      required int balance,
+      bool wornPhoto = false,
+    }) {
+      var analyzed = false;
+      return MockClient((request) async {
+        final path = request.url.path;
+        calls.add('${request.method} ${path.split('/api/v1').last}');
+        if (path.endsWith('/points')) {
+          return jsonResponse(
+            envelope(
+              pointsSummaryJson(
+                balance: analyzed ? balance - 2 : balance,
+                costs: const {'garment_analysis': 2, 'flat_lay': 15},
+                freePerDay: const {'garment_analysis': 3},
+                freeLeftToday: const {'garment_analysis': 0},
+              ),
+            ),
+          );
+        }
+        if (path.endsWith('/analyze-instant')) {
+          analyzed = true;
+          return jsonResponse(
+            envelope({
+              'metadata': {'category': 'Top', 'sub_category': 'Tee'},
+              'processed_image_base64': '',
+              if (wornPhoto) ...{
+                'flat_lay_available': true,
+                'flat_lay_token': 'tok',
+              },
+            }),
+          );
+        }
+        return jsonResponse(envelope(null));
+      });
+    }
+
+    testWidgets('asks with the cost first; confirming analyzes', (
+      tester,
+    ) async {
+      final calls = <String>[];
+      await http.runWithClient(() async {
+        final result = await harness(tester)();
+        await driveIo(tester);
+        expect(
+          find.textContaining('This analysis uses 2 points (you have 40)'),
+          findsOneWidget,
+        );
+        expect(calls, isNot(contains('POST /garments/analyze-instant')));
+
+        ImageEditResult? value;
+        unawaited(result.then((r) => value = r));
+        await tester.tap(find.text('Analyze for 2 Points'));
+        await tester.pump();
+        await driveIo(tester);
+        expect(calls, contains('POST /garments/analyze-instant'));
+        expect(value?.analysisData?['sub_category'], 'Tee');
+      }, () => backend(calls, balance: 40));
+    });
+
+    testWidgets('declining sends nothing', (tester) async {
+      final calls = <String>[];
+      await http.runWithClient(() async {
+        final result = await harness(tester)();
+        await driveIo(tester);
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pump();
+        expect(await result, isNull);
+        expect(calls, isNot(contains('POST /garments/analyze-instant')));
+      }, () => backend(calls, balance: 40));
+    });
+
+    testWidgets('not enough points: says so and sends nothing', (tester) async {
+      final calls = <String>[];
+      await http.runWithClient(() async {
+        final result = await harness(tester)();
+        await driveIo(tester);
+        expect(
+          find.textContaining('an analysis needs 2 points. You have 1.'),
+          findsOneWidget,
+        );
+        expect(find.text('Analyze for 2 Points'), findsNothing);
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pump();
+        expect(await result, isNull);
+        expect(calls, isNot(contains('POST /garments/analyze-instant')));
+      }, () => backend(calls, balance: 1));
+    });
+
+    testWidgets('the flat-lay offer uses the balance after the analysis '
+        'charge', (tester) async {
+      final calls = <String>[];
+      // One client for the whole test: it remembers the charge.
+      final client = backend(calls, balance: 16, wornPhoto: true);
+      await http.runWithClient(() async {
+        await harness(tester)();
+        await driveIo(tester);
+        await tester.tap(find.text('Analyze for 2 Points'));
+        await tester.pump();
+        await driveIo(tester);
+        // 16 before the analysis, 14 after: 15 is no longer affordable.
+        expect(
+          find.textContaining('needs 15 points and you have 14'),
+          findsOneWidget,
+        );
+        expect(find.text('Create for 15 Points'), findsNothing);
+      }, () => client);
     });
   });
 }

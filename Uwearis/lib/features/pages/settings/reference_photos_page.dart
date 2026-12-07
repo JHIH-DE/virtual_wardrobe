@@ -359,15 +359,6 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
     if (succeeded && mounted) Navigator.maybePop(context);
   }
 
-  /// When the free generation is cooling down, when it opens again.
-  DateTime? _freeGenerationOpensAt(ProfileData? data) {
-    final at = data?.baseModelFreeAvailableAt;
-    if (at == null || data!.isFreeGenerationAvailable(DateTime.now())) {
-      return null;
-    }
-    return at;
-  }
-
   @override
   Widget build(BuildContext context) {
     final profileData = ref.watch(profileProvider).value;
@@ -414,11 +405,6 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
                   _buildReferenceCardFor(ReferencePhotoKind.face, profileData),
                   const SizedBox(height: AppDimens.cardSpacing),
                   _buildReferenceCardFor(ReferencePhotoKind.body, profileData),
-                  if (_freeGenerationOpensAt(profileData)
-                      case final freeAt?) ...[
-                    const SizedBox(height: AppDimens.cardSpacing),
-                    _FreeGenerationNotice(opensAt: freeAt),
-                  ],
                 ],
               ),
             ),
@@ -568,49 +554,4 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
   /// a URL; treat it as "no photo".
   String? _resolvedUrl(String? url) =>
       (url == null || url.isEmpty || url == 'string') ? null : url;
-}
-
-/// Shown while the free generation is cooling down: how long until it opens,
-/// and that generating before then is paid.
-class _FreeGenerationNotice extends StatelessWidget {
-  final DateTime opensAt;
-
-  const _FreeGenerationNotice({required this.opensAt});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AppCardShell(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.schedule_outlined,
-            size: 22,
-            color: AppColors.accent,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  baseModelNextFreeHint(l10n, opensAt, DateTime.now()),
-                  style: AppTextStyle.medium14,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.virtualModelPointsUntilFreeHint,
-                  style: AppTextStyle.regular13.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

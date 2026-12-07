@@ -487,17 +487,17 @@ void main() {
     });
   });
 
-  group('free generation cooldown', () {
+  group('free generation used', () {
     final cooling = _FakeProfileNotifier.complete.copyWith(
-      baseModelFreeAvailableAt: DateTime.now().add(const Duration(days: 3)),
+      baseModelFreeAvailable: false,
     );
     final pointsPill = find.ancestor(
       of: find.text(_l10n.virtualModelGeneratePointsAction(20)),
       matching: find.byType(AccentPillButton),
     );
 
-    testWidgets('during the cooldown the pill offers points and the next '
-        'free date; confirming generates with points', (tester) async {
+    testWidgets('after the free generation the pill offers points; '
+        'confirming generates with points', (tester) async {
       _useTallSurface(tester);
       final modes = <BaseModelGenerationMode>[];
       await _pumpPage(
@@ -513,16 +513,6 @@ void main() {
 
       expect(_generatePill, findsNothing);
       expect(pointsPill, findsOneWidget);
-      expect(
-        find.text(
-          baseModelNextFreeHint(
-            _l10n,
-            cooling.baseModelFreeAvailableAt!,
-            DateTime.now(),
-          ),
-        ),
-        findsOneWidget,
-      );
 
       await tester.tap(pointsPill);
       await tester.pumpAndSettle();
@@ -562,7 +552,7 @@ void main() {
       );
     });
 
-    testWidgets('a free generation refused as cooling down (used on another '
+    testWidgets('a free generation refused as already used (on another '
         'device) shows why', (tester) async {
       _useTallSurface(tester);
       await http.runWithClient(() async {
@@ -570,8 +560,8 @@ void main() {
           tester,
           generate: (_) async => throw const ApiException(
             statusCode: 409,
-            errorCode: baseModelFreeCooldownErrorCode,
-            message: 'cooling down',
+            errorCode: baseModelFreeUsedErrorCode,
+            message: 'free generation used',
           ),
         );
         await tester.pumpAndSettle();
@@ -581,7 +571,7 @@ void main() {
         await tester.tap(find.text(_l10n.virtualModelGenerateFreeAction).last);
         await tester.pumpAndSettle();
 
-        expect(find.text(_l10n.virtualModelFreeCooldownError), findsOneWidget);
+        expect(find.text(_l10n.virtualModelFreeUsedError), findsOneWidget);
       }, () => _profileClient([]));
     });
   });

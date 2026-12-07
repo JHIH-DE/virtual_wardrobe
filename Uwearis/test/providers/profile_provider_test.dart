@@ -81,10 +81,9 @@ void main() {
     });
 
     test('setGeneratedBaseModel puts a just-generated model and its new '
-        'free-generation cooldown into state without a re-fetch', () {
+        'free-generation state into state without a re-fetch', () {
       return withProfile(_profile(), (c) async {
         expect(c.read(profileProvider).value!.baseModelUrl, isNull);
-        final freeAt = DateTime(2026, 12, 5, 15, 30);
         c
             .read(profileProvider.notifier)
             .setGeneratedBaseModel(
@@ -92,14 +91,12 @@ void main() {
                 image: const UploadedImage(
                   url: 'https://example.com/base-model.jpg',
                 ),
-                freeAvailableAt: freeAt,
+                freeAvailable: false,
               ),
             );
         final data = c.read(profileProvider).value!;
         expect(data.baseModelUrl, 'https://example.com/base-model.jpg');
-        expect(data.baseModelFreeAvailableAt, freeAt);
-        expect(data.isFreeGenerationAvailable(DateTime(2026, 12, 5)), false);
-        expect(data.isFreeGenerationAvailable(freeAt), true);
+        expect(data.baseModelFreeAvailable, false);
       });
     });
 

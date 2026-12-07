@@ -9,6 +9,7 @@ import 'debug_log.dart';
 /// Points-charged AI features, as sent in `points_insufficient.feature`.
 enum ChargedFeature {
   tryOn('try_on'),
+  garmentAnalysis('garment_analysis'),
   baseModel('base_model'),
   matchLook('match_look'),
   completeOutfit('complete_outfit'),

@@ -312,10 +312,7 @@ class _MyOutfitProfilePageState extends ConsumerState<MyOutfitProfilePage>
     if (!data.hasBodyReference) {
       return _l10n.virtualModelGenerateRequiresBodyRefHint;
     }
-    final freeAt = data.baseModelFreeAvailableAt;
-    final now = DateTime.now();
-    if (freeAt == null || data.isFreeGenerationAvailable(now)) return null;
-    return baseModelNextFreeHint(_l10n, freeAt, now);
+    return null;
   }
 
   static const double _stepperLabelGap = 8;

@@ -2,12 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/style_taste.dart';
 import '../services/profile_service.dart';
-import 'retry_policy.dart';
 
+/// No automatic retry: this GET may run a paid AI analysis, and a retry after
+/// a timeout would start another while the first is still running.
 final styleTasteProfileProvider =
     AsyncNotifierProvider<StyleTasteProfileNotifier, StyleTasteProfile>(
       StyleTasteProfileNotifier.new,
-      retry: appRetryPolicy,
+      retry: (_, _) => null,
     );
 
 class StyleTasteProfileNotifier extends AsyncNotifier<StyleTasteProfile> {

@@ -105,8 +105,8 @@ void main() {
         l10n.virtualModelRequiredForTryOn,
       );
       expect(
-        messageFor('BASE_MODEL_FREE_COOLDOWN'),
-        l10n.virtualModelFreeCooldownError,
+        messageFor('BASE_MODEL_FREE_USED'),
+        l10n.virtualModelFreeUsedError,
       );
     });
 

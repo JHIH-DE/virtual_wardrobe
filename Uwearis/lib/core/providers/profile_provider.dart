@@ -87,14 +87,12 @@ class ProfileNotifier extends AsyncNotifier<ProfileData> {
     final current = state.value;
     if (current == null) return;
     final cacheKey = generated.image.cacheKey;
-    final freeAt = generated.freeAvailableAt;
     state = AsyncData(
       current.copyWith(
         baseModelUrl: generated.image.url,
         baseModelCacheKey: cacheKey,
         clearBaseModelCacheKey: cacheKey == null,
-        baseModelFreeAvailableAt: freeAt,
-        clearBaseModelFreeAvailableAt: freeAt == null,
+        baseModelFreeAvailable: generated.freeAvailable,
       ),
     );
   }

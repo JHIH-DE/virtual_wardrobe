@@ -3183,6 +3183,80 @@ void main() {
     });
   });
 
+  group('Re-analyze once the daily free analyses are used up', () {
+    Map<String, dynamic> garmentJson(int id) => {
+      'id': id,
+      'garment_id': id,
+      'name': 'Plain Tee',
+      'category': 'Top',
+      'sub_category': 'Tee',
+      'image_url': '',
+      'has_original_photo': true,
+    };
+
+    MockClient client(int id, List<String> sent) => MockClient((request) async {
+      final path = request.url.path;
+      if (isPointsSummaryPath(path)) {
+        return jsonResponse(
+          envelope(
+            pointsSummaryJson(
+              balance: 40,
+              costs: const {'garment_analysis': 2},
+              freePerDay: const {'garment_analysis': 3},
+              freeLeftToday: const {'garment_analysis': 0},
+            ),
+          ),
+        );
+      }
+      if (path.endsWith('/garments/$id/reanalyze')) {
+        sent.add('reanalyze');
+        return jsonResponse({
+          'success': false,
+          'message': 'not enough',
+          'data': null,
+          'error_code': 'INSUFFICIENT_POINTS',
+        }, status: 402);
+      }
+      if (path.endsWith('/garments/$id')) {
+        return jsonResponse(envelope(garmentJson(id)));
+      }
+      return jsonResponse(envelope({'items': []}));
+    });
+
+    testWidgets('the confirm names the cost; a 402 offers no Retry', (
+      tester,
+    ) async {
+      const id = 7801;
+      final sent = <String>[];
+      await http.runWithClient(() async {
+        useTallSurface(tester);
+        await pumpApp(
+          tester,
+          GarmentDetailsPage(initialGarment: Garment.fromJson(garmentJson(id))),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Re-analyze'));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(
+          find.textContaining('This analysis uses 2 points (you have 40)'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Analyze for 2 Points'));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+
+        expect(sent, ['reanalyze']);
+        expect(find.text("Couldn't analyze this photo"), findsOneWidget);
+        expect(find.text('Retry'), findsNothing);
+      }, () => client(id, sent));
+    });
+  });
+
   group('Re-analyze from the original photo', () {
     // No URL: nothing to download, but the cache key still shows which
     // image the page holds.

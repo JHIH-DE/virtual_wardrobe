@@ -83,10 +83,19 @@ void main() {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await http.runWithClient(() async {
-      await pumpApp(tester, const PointsPage());
-      await tester.pumpAndSettle();
-    }, _client(summary: pointsSummaryJson(balance: 1234, costs: _allCosts)));
+    await http.runWithClient(
+      () async {
+        await pumpApp(tester, const PointsPage());
+        await tester.pumpAndSettle();
+      },
+      _client(
+        summary: pointsSummaryJson(
+          balance: 1234,
+          costs: _allCosts,
+          freePerDay: const {'garment_analysis': 3},
+        ),
+      ),
+    );
 
     expect(find.text('\u{FFFC} 1,234', findRichText: true), findsOneWidget);
     expect(find.textContaining('15 points tomorrow'), findsOneWidget);
@@ -112,10 +121,14 @@ void main() {
       find.text(PointsAction.tripPacking.localizedLabel(l10n)),
       findsOneWidget,
     );
-    // Match a Look's two charges are one row priced at their sum; garment
-    // analysis is free, so it isn't listed.
+    // Garment analysis is priced after its daily free uses.
+    expect(
+      find.text(PointsAction.garmentAnalysis.localizedLabel(l10n)),
+      findsOneWidget,
+    );
+    expect(find.text('First 3 free each day'), findsOneWidget);
+    // Match a Look's two charges are one row priced at their sum.
     for (final action in [
-      PointsAction.garmentAnalysis,
       PointsAction.matchLookReference,
       PointsAction.matchLookMatch,
     ]) {

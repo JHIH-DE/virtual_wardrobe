@@ -4,16 +4,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../adaptive_side_layout.dart';
 
-enum SegmentedSwitchVariant {
-  /// White track, the selected segment filled dark.
-  filled,
-
-  /// Grey track, the selected segment a white pill; taller (Create Outfit's
-  /// AI / Manual, Explore's Men / Women).
-  soft,
-}
-
-/// A pill of mutually exclusive segments; the selected one is filled.
+/// A grey pill of mutually exclusive segments; the selected one is white.
 /// Hugs its labels unless [expand] is set, which fills the available width
 /// with equal-width segments — or, once a label's longest word no longer
 /// fits an equal share (enlarged text), segments sized to their labels.
@@ -22,7 +13,6 @@ class SegmentedSwitch extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final bool expand;
-  final SegmentedSwitchVariant variant;
 
   const SegmentedSwitch({
     super.key,
@@ -30,16 +20,12 @@ class SegmentedSwitch extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.expand = false,
-    this.variant = SegmentedSwitchVariant.filled,
   });
 
+  static const double _height = 32;
+  static const double _outerInset = 3;
   static const double _segmentPadding = 14;
-
-  bool get _soft => variant == SegmentedSwitchVariant.soft;
-  double get _height => _soft ? 36 : 32;
-  double get _outerInset => _soft ? 4 : 3;
-  TextStyle get _labelStyle =>
-      _soft ? AppTextStyle.bold16 : AppTextStyle.semibold14;
+  static const TextStyle _labelStyle = AppTextStyle.bold14;
 
   @override
   Widget build(BuildContext context) {
@@ -65,12 +51,11 @@ class SegmentedSwitch extends StatelessWidget {
   /// [flexes] null hugs the labels.
   Widget _buildPill(List<int>? flexes) {
     return Container(
-      constraints: BoxConstraints(minHeight: _height),
-      padding: EdgeInsets.all(_outerInset),
+      constraints: const BoxConstraints(minHeight: _height),
+      padding: const EdgeInsets.all(_outerInset),
       decoration: BoxDecoration(
-        color: _soft ? AppColors.segmentedTrack : AppColors.surface,
+        color: AppColors.segmentedTrack,
         borderRadius: BorderRadius.circular(_height / 2),
-        border: _soft ? null : Border.all(color: AppColors.borderSubtle),
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -103,11 +88,7 @@ class SegmentedSwitch extends StatelessWidget {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: _segmentPadding),
           decoration: BoxDecoration(
-            color: !selected
-                ? Colors.transparent
-                : _soft
-                ? AppColors.surface
-                : AppColors.primary,
+            color: selected ? AppColors.surface : Colors.transparent,
             borderRadius: BorderRadius.circular(_height / 2),
           ),
           child: Text(
@@ -115,11 +96,7 @@ class SegmentedSwitch extends StatelessWidget {
             maxLines: expand ? null : 1,
             textAlign: TextAlign.center,
             style: _labelStyle.copyWith(
-              color: !selected
-                  ? AppColors.textSecondary
-                  : _soft
-                  ? AppColors.textPrimary
-                  : AppColors.textOnPrimary,
+              color: selected ? AppColors.textPrimary : AppColors.textSecondary,
             ),
           ),
         ),

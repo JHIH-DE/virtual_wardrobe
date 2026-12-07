@@ -11,6 +11,7 @@ import '../../../core/providers/outfits_provider.dart';
 import '../../../core/providers/style_profile_provider.dart';
 import '../../../core/providers/style_taste_provider.dart';
 import '../../../core/providers/temperature_coverage_provider.dart';
+import '../../../core/services/api_exception.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../data/style_taste.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -27,6 +28,12 @@ import '../common/overlays/error_state_widget.dart';
 import '../common/overlays/loading_overlay.dart';
 import '../common/overlays/page_sheet.dart';
 import 'temperature_coverage_card.dart';
+
+/// 503: a recent analysis failed and the backend won't retry it for a while.
+const _retryLaterErrorCode = 'STYLE_TASTE_RETRY_LATER';
+
+bool _isRetryLater(Object error) =>
+    error is ApiException && error.errorCode == _retryLaterErrorCode;
 
 Future<void> showOutfitInsightsSheet(BuildContext context) {
   return pageSheet<void>(
@@ -56,7 +63,11 @@ class _OutfitInsightsSheetContentState
     // inside initState touches ProviderScope before this element is mounted.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.invalidate(styleTasteProfileProvider);
+      // Skipped while a fetch is still running: restarting it would make the
+      // backend run the AI analysis again.
+      if (!ref.read(styleTasteProfileProvider).isLoading) {
+        ref.invalidate(styleTasteProfileProvider);
+      }
       ref.invalidate(styleProfileProvider);
       _watchAuthExpiry(styleTasteProfileProvider);
       _watchAuthExpiry(styleProfileProvider);
@@ -114,7 +125,10 @@ class _OutfitInsightsSheetContentState
       },
       error: (e, _) => ErrorStateWidget(
         error: e,
-        onRetry: () => ref.read(styleTasteProfileProvider.notifier).refresh(),
+        message: _isRetryLater(e) ? l10n.outfitInsightsRetryLater : null,
+        onRetry: _isRetryLater(e)
+            ? null
+            : () => ref.read(styleTasteProfileProvider.notifier).refresh(),
       ),
       data: (profile) => _buildTabList([
         _buildRadarCard(profile.preferences),

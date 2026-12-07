@@ -163,23 +163,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String virtualModelNextFreeHint(int days, String date) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days days',
-      one: '1 day',
-    );
-    return 'Free generation in $_temp0 ($date)';
-  }
-
-  @override
-  String get virtualModelPointsUntilFreeHint =>
-      'Generating before then uses points.';
-
-  @override
   String get virtualModelGenerateFreeConfirmBody =>
-      'This one is free. After that, the next free generation opens 7 days later.';
+      'This one is free. Only your first generation is free; after that, generating uses points.';
 
   @override
   String virtualModelGeneratePointsConfirmTitle(int count) {
@@ -187,29 +172,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String virtualModelGeneratePointsConfirmBody(
-    String date,
-    int count,
-    int balance,
-  ) {
-    return 'Your next free generation is $date. Generate now for $count points? You have $balance.';
+  String virtualModelGeneratePointsConfirmBody(int count, int balance) {
+    return 'Your free generation has been used. Generate now for $count points? You have $balance.';
   }
 
   @override
   String get virtualModelGenerateNotEnoughPointsTitle => 'Not enough points';
 
   @override
-  String virtualModelGenerateNotEnoughPointsBody(
-    int count,
-    int balance,
-    String date,
-  ) {
-    return 'Generating now takes $count points and you have $balance. Your next free generation is $date.';
+  String virtualModelGenerateNotEnoughPointsBody(int count, int balance) {
+    return 'Generating takes $count points and you have $balance.';
   }
 
   @override
-  String get virtualModelFreeCooldownError =>
-      'Your free generation isn\'t available yet. Try again when it opens, or use points.';
+  String get virtualModelFreeUsedError =>
+      'Your free generation has already been used. Generate with points instead.';
 
   @override
   String get virtualModelRequiredTitle => 'Create your virtual model first';
@@ -929,6 +906,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loadingOutfitInsightsEllipsis => 'Loading Outfit Insights…';
+
+  @override
+  String get outfitInsightsRetryLater =>
+      'Style analysis isn\'t available right now. Please try again later.';
 
   @override
   String get generateOutfit => 'Generate Outfit';
@@ -2527,6 +2508,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pointsCostsMatchLook => 'Match a Look';
 
   @override
+  String pointsCostsFreePerDay(int count) {
+    return 'First $count free each day';
+  }
+
+  @override
   String get pointsActionMatchLookReference => 'Match a Look photo analysis';
 
   @override
@@ -2616,4 +2602,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get magazineCreditsAiImages => 'AI-generated images';
+
+  @override
+  String get garmentAnalysisCostTitle => 'Analyze This Photo?';
+
+  @override
+  String garmentAnalysisCostBody(int cost, int balance) {
+    return 'Today\'s free analyses are used up. This analysis uses $cost points (you have $balance).';
+  }
+
+  @override
+  String garmentAnalysisAction(int cost) {
+    return 'Analyze for $cost Points';
+  }
+
+  @override
+  String garmentAnalysisNotEnoughPointsBody(int cost, int balance) {
+    return 'Today\'s free analyses are used up, and an analysis needs $cost points. You have $balance.';
+  }
 }

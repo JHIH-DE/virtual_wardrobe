@@ -317,7 +317,7 @@ void main() {
         return _jsonResponse(
           _envelope({
             'object_url': 'https://cdn.example.com/base-model.jpg',
-            'free_available_at': '2026-12-05T15:30:00+08:00',
+            'free_available': false,
           }),
         );
       });
@@ -333,10 +333,7 @@ void main() {
       expect(captured.url.toString(), '$_base/base-model/generate');
       expect(jsonDecode(captured.body), {'mode': 'free'});
       expect(generated.image.url, 'https://cdn.example.com/base-model.jpg');
-      expect(
-        generated.freeAvailableAt,
-        DateTime.utc(2026, 12, 5, 7, 30).toLocal(),
-      );
+      expect(generated.freeAvailable, false);
     });
 
     test('throws when the response is missing object_url', () async {
@@ -391,7 +388,7 @@ void main() {
             'body_reference_object_url': 'https://cdn.example.com/body.jpg',
             'face_reference_object_url': 'https://cdn.example.com/face.jpg',
             'base_model_object_url': 'https://cdn.example.com/base-model.jpg',
-            'base_model_free_available_at': '2026-12-05T15:30:00+08:00',
+            'base_model_free_available': false,
           }),
         );
       });
@@ -407,10 +404,7 @@ void main() {
       expect(data.bodyRefUrl, 'https://cdn.example.com/body.jpg');
       expect(data.faceRefUrl, 'https://cdn.example.com/face.jpg');
       expect(data.baseModelUrl, 'https://cdn.example.com/base-model.jpg');
-      expect(
-        data.baseModelFreeAvailableAt,
-        DateTime.utc(2026, 12, 5, 7, 30).toLocal(),
-      );
+      expect(data.baseModelFreeAvailable, false);
     });
 
     test('tolerates missing reference/base-model urls (all null)', () async {
@@ -426,7 +420,8 @@ void main() {
       expect(data.bodyRefUrl, isNull);
       expect(data.faceRefUrl, isNull);
       expect(data.baseModelUrl, isNull);
-      expect(data.baseModelFreeAvailableAt, isNull);
+      // A backend without the field never offers a free generation.
+      expect(data.baseModelFreeAvailable, false);
     });
   });
 

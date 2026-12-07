@@ -1026,33 +1026,6 @@ void main() {
       );
       expect(container.read(profileProvider).value!.baseModelUrl, isNull);
     });
-
-    testWidgets('during the cooldown a notice says how many days until the '
-        'free generation and that it uses points until then', (tester) async {
-      final opensAt = DateTime.now().add(const Duration(days: 2, hours: 5));
-      await pushPage(
-        tester,
-        data: _FakeProfileNotifier._complete.copyWith(
-          baseModelFreeAvailableAt: opensAt,
-        ),
-        generate: (_) async => fail('must not generate'),
-      );
-
-      expect(
-        find.text(
-          'Free generation in 3 days (${baseModelFreeDateLabel(_l10n, opensAt)})',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text(_l10n.virtualModelPointsUntilFreeHint), findsOneWidget);
-    });
-
-    testWidgets('no notice while the free generation is available', (
-      tester,
-    ) async {
-      await pushPage(tester, generate: (_) async => fail('must not generate'));
-      expect(find.text(_l10n.virtualModelPointsUntilFreeHint), findsNothing);
-    });
   });
 
   group('layout with the bottom button', () {

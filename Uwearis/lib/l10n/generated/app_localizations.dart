@@ -369,22 +369,10 @@ abstract class AppLocalizations {
   /// **'Generate for {count} Points'**
   String virtualModelGeneratePointsAction(int count);
 
-  /// No description provided for @virtualModelNextFreeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Free generation in {days, plural, =1{1 day} other{{days} days}} ({date})'**
-  String virtualModelNextFreeHint(int days, String date);
-
-  /// No description provided for @virtualModelPointsUntilFreeHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Generating before then uses points.'**
-  String get virtualModelPointsUntilFreeHint;
-
   /// No description provided for @virtualModelGenerateFreeConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This one is free. After that, the next free generation opens 7 days later.'**
+  /// **'This one is free. Only your first generation is free; after that, generating uses points.'**
   String get virtualModelGenerateFreeConfirmBody;
 
   /// No description provided for @virtualModelGeneratePointsConfirmTitle.
@@ -396,12 +384,8 @@ abstract class AppLocalizations {
   /// No description provided for @virtualModelGeneratePointsConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'Your next free generation is {date}. Generate now for {count} points? You have {balance}.'**
-  String virtualModelGeneratePointsConfirmBody(
-    String date,
-    int count,
-    int balance,
-  );
+  /// **'Your free generation has been used. Generate now for {count} points? You have {balance}.'**
+  String virtualModelGeneratePointsConfirmBody(int count, int balance);
 
   /// No description provided for @virtualModelGenerateNotEnoughPointsTitle.
   ///
@@ -412,18 +396,14 @@ abstract class AppLocalizations {
   /// No description provided for @virtualModelGenerateNotEnoughPointsBody.
   ///
   /// In en, this message translates to:
-  /// **'Generating now takes {count} points and you have {balance}. Your next free generation is {date}.'**
-  String virtualModelGenerateNotEnoughPointsBody(
-    int count,
-    int balance,
-    String date,
-  );
+  /// **'Generating takes {count} points and you have {balance}.'**
+  String virtualModelGenerateNotEnoughPointsBody(int count, int balance);
 
-  /// No description provided for @virtualModelFreeCooldownError.
+  /// No description provided for @virtualModelFreeUsedError.
   ///
   /// In en, this message translates to:
-  /// **'Your free generation isn\'t available yet. Try again when it opens, or use points.'**
-  String get virtualModelFreeCooldownError;
+  /// **'Your free generation has already been used. Generate with points instead.'**
+  String get virtualModelFreeUsedError;
 
   /// No description provided for @virtualModelRequiredTitle.
   ///
@@ -1744,6 +1724,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading Outfit Insights…'**
   String get loadingOutfitInsightsEllipsis;
+
+  /// No description provided for @outfitInsightsRetryLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Style analysis isn\'t available right now. Please try again later.'**
+  String get outfitInsightsRetryLater;
 
   /// No description provided for @generateOutfit.
   ///
@@ -4571,6 +4557,12 @@ abstract class AppLocalizations {
   /// **'Match a Look'**
   String get pointsCostsMatchLook;
 
+  /// No description provided for @pointsCostsFreePerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'First {count} free each day'**
+  String pointsCostsFreePerDay(int count);
+
   /// No description provided for @pointsActionMatchLookReference.
   ///
   /// In en, this message translates to:
@@ -4732,6 +4724,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI-generated images'**
   String get magazineCreditsAiImages;
+
+  /// No description provided for @garmentAnalysisCostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze This Photo?'**
+  String get garmentAnalysisCostTitle;
+
+  /// No description provided for @garmentAnalysisCostBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s free analyses are used up. This analysis uses {cost} points (you have {balance}).'**
+  String garmentAnalysisCostBody(int cost, int balance);
+
+  /// No description provided for @garmentAnalysisAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze for {cost} Points'**
+  String garmentAnalysisAction(int cost);
+
+  /// No description provided for @garmentAnalysisNotEnoughPointsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s free analyses are used up, and an analysis needs {cost} points. You have {balance}.'**
+  String garmentAnalysisNotEnoughPointsBody(int cost, int balance);
 }
 
 class _AppLocalizationsDelegate

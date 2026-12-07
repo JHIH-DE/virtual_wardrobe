@@ -13,6 +13,7 @@ import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
+import '../helpers/points_fixture.dart';
 import '../helpers/widget_harness.dart';
 import '../helpers/seeded_notifiers.dart';
 
@@ -103,6 +104,9 @@ void main() {
 
       final requests = <http.Request>[];
       final client = MockClient((request) async {
+        if (isPointsSummaryPath(request.url.path)) {
+          return pointsSummaryResponse();
+        }
         requests.add(request);
         return jsonResponse(envelope({'metadata': <String, dynamic>{}}));
       });

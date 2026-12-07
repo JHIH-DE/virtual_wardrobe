@@ -75,7 +75,7 @@ class AppColors {
   static const Color headerChipText = Color(0xFF514D49);
   static const Color headerChipIcon = Color(0xFF817A73);
 
-  // SegmentedSwitchVariant.soft's track.
+  // SegmentedSwitch's track.
   static const Color segmentedTrack = Color(0xFFE6E3E0);
 
   // AI call-out background.

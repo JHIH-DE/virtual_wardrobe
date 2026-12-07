@@ -23,6 +23,10 @@ class ProfileService with BaseService {
   static final String _styleProfileUrl = '$_baseUrl/style_profile';
 
   static const _quick = Duration(seconds: 15);
+  // Long enough for the AI analysis the backend may run on this GET. A GET
+  // sent while one is still running waits for it on the backend instead of
+  // starting another.
+  static const _styleTasteTimeout = Duration(seconds: 60);
   // `complete` runs server-side background removal.
   static const _completeTimeout = Duration(seconds: 60);
   // Synchronous AI generation; the API doc asks for at least 120s.
@@ -51,14 +55,9 @@ class ProfileService with BaseService {
       bodyRefCacheKey: data['body_reference_cache_key']?.toString(),
       faceRefCacheKey: data['face_reference_cache_key']?.toString(),
       baseModelCacheKey: data['base_model_cache_key']?.toString(),
-      baseModelFreeAvailableAt: _parseTime(
-        data['base_model_free_available_at'],
-      ),
+      baseModelFreeAvailable: data['base_model_free_available'] == true,
     );
   }
-
-  static DateTime? _parseTime(Object? value) =>
-      value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
 
   // ---- signed-URL upload flow, shared by avatar / body-ref / face-ref ----
 
@@ -174,7 +173,7 @@ class ProfileService with BaseService {
         url: url,
         cacheKey: data['object_cache_key']?.toString(),
       ),
-      freeAvailableAt: _parseTime(data['free_available_at']),
+      freeAvailable: data['free_available'] == true,
     );
   }
 
@@ -211,7 +210,7 @@ class ProfileService with BaseService {
     final res = await withAuth(
       (token) => http
           .get(Uri.parse(_styleTasteUrl), headers: authHeaders(token))
-          .timeout(_quick),
+          .timeout(_styleTasteTimeout),
     );
     final data = _data(decodeMap(res, op: 'getMyStyleTaste'));
     debugLog('--- getMyStyleTaste status: ${data['status']} ---');

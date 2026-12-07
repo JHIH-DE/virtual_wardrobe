@@ -20,8 +20,8 @@ class ProfileData {
   final String? faceRefCacheKey;
   final String? baseModelCacheKey;
 
-  /// When the next free base model generation opens; null = free now.
-  final DateTime? baseModelFreeAvailableAt;
+  /// Only the account's first base model generation is free.
+  final bool baseModelFreeAvailable;
 
   const ProfileData({
     required this.profile,
@@ -31,7 +31,7 @@ class ProfileData {
     this.bodyRefCacheKey,
     this.faceRefCacheKey,
     this.baseModelCacheKey,
-    this.baseModelFreeAvailableAt,
+    this.baseModelFreeAvailable = true,
   });
 
   /// A fresh upload passes its cache key even when it's `null` (a backend
@@ -50,8 +50,7 @@ class ProfileData {
     bool clearBodyRefCacheKey = false,
     bool clearFaceRefCacheKey = false,
     bool clearBaseModelCacheKey = false,
-    DateTime? baseModelFreeAvailableAt,
-    bool clearBaseModelFreeAvailableAt = false,
+    bool? baseModelFreeAvailable,
   }) => ProfileData(
     profile: profile ?? this.profile,
     bodyRefUrl: bodyRefUrl ?? this.bodyRefUrl,
@@ -66,9 +65,8 @@ class ProfileData {
     baseModelCacheKey: clearBaseModelCacheKey
         ? null
         : (baseModelCacheKey ?? this.baseModelCacheKey),
-    baseModelFreeAvailableAt: clearBaseModelFreeAvailableAt
-        ? null
-        : (baseModelFreeAvailableAt ?? this.baseModelFreeAvailableAt),
+    baseModelFreeAvailable:
+        baseModelFreeAvailable ?? this.baseModelFreeAvailable,
   );
 
   /// The backend's OpenAPI example value "string" sometimes leaks through as
@@ -81,15 +79,10 @@ class ProfileData {
 
   /// Try-on renders onto the base model; the backend refuses without one.
   bool get hasBaseModel => isRealPhotoUrl(baseModelUrl);
-
-  bool isFreeGenerationAvailable(DateTime now) {
-    final at = baseModelFreeAvailableAt;
-    return at == null || !at.isAfter(now);
-  }
 }
 
-/// How `POST /users/me/base-model/generate` is paid for. `free` during the
-/// cooldown is refused (409), never charged.
+/// How `POST /users/me/base-model/generate` is paid for. `free` after the
+/// first generation is refused (409), never charged.
 enum BaseModelGenerationMode {
   free('free'),
   points('points');
@@ -102,10 +95,10 @@ enum BaseModelGenerationMode {
 class GeneratedBaseModel {
   final UploadedImage image;
 
-  /// The cooldown after this generation; null = free now.
-  final DateTime? freeAvailableAt;
+  /// Whether the free generation is still unused after this one.
+  final bool freeAvailable;
 
-  const GeneratedBaseModel({required this.image, this.freeAvailableAt});
+  const GeneratedBaseModel({required this.image, this.freeAvailable = false});
 }
 
 /// An upload/generate `complete` response's `object_url` plus its

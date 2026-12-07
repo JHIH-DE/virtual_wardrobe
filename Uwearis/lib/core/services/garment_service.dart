@@ -611,11 +611,14 @@ class GarmentService with BaseService {
   /// current photo.
   Future<ReanalysisResult?> _reanalyzeOriginal(int garmentId) async {
     final uri = Uri.parse('$_baseUrl/$garmentId/reanalyze');
-    final res = await withAuth(
-      (token) => http
-          .post(uri, headers: authHeaders(token))
-          // Backend caps analysis at 100s (AI_ANALYSIS_TIMEOUT).
-          .timeout(const Duration(seconds: 110)),
+    final res = await PointsService.charged(
+      feature: ChargedFeature.garmentAnalysis,
+      () => withAuth(
+        (token) => http
+            .post(uri, headers: authHeaders(token))
+            // Backend caps analysis at 100s (AI_ANALYSIS_TIMEOUT).
+            .timeout(const Duration(seconds: 110)),
+      ),
     );
     final Map<String, dynamic> envelope;
     try {
@@ -645,17 +648,20 @@ class GarmentService with BaseService {
     Future<http.MultipartFile> Function() buildFile,
   ) async {
     final uri = Uri.parse('$_baseUrl/analyze-instant');
-    final res = await withAuth((token) async {
-      final request = http.MultipartRequest('POST', uri);
-      request.headers['Authorization'] = 'Bearer $token';
-      request.files.add(await buildFile());
-      // Backend caps analysis at 100s (AI_ANALYSIS_TIMEOUT); the headroom
-      // lets the server's own error arrive before a client timeout.
-      final streamedRes = await request.send().timeout(
-        const Duration(seconds: 110),
-      );
-      return http.Response.fromStream(streamedRes);
-    });
+    final res = await PointsService.charged(
+      feature: ChargedFeature.garmentAnalysis,
+      () => withAuth((token) async {
+        final request = http.MultipartRequest('POST', uri);
+        request.headers['Authorization'] = 'Bearer $token';
+        request.files.add(await buildFile());
+        // Backend caps analysis at 100s (AI_ANALYSIS_TIMEOUT); the headroom
+        // lets the server's own error arrive before a client timeout.
+        final streamedRes = await request.send().timeout(
+          const Duration(seconds: 110),
+        );
+        return http.Response.fromStream(streamedRes);
+      }),
+    );
     final envelope = decodeMap(res, op: 'analyzeInstantGarment');
     return (envelope['data'] as Map<String, dynamic>?) ?? {};
   }

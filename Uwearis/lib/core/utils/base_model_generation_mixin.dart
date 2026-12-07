@@ -1,8 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../data/points.dart';
 import '../../data/profile_data.dart';
@@ -30,24 +27,6 @@ final generateBaseModelProvider = Provider<GenerateBaseModel>(
       (mode) => ProfileService().generateBaseModel(mode: mode),
 );
 
-/// When the free generation opens again, e.g. "Dec 3 01:46".
-String baseModelFreeDateLabel(AppLocalizations l10n, DateTime at) =>
-    DateFormat.MMMd(l10n.localeName).add_Hm().format(at);
-
-/// Whole days until the free generation opens, rounded up, at least 1.
-int baseModelFreeDaysLeft(DateTime at, DateTime now) =>
-    math.max(1, (at.difference(now).inMinutes / Duration.minutesPerDay).ceil());
-
-/// "Free generation in 3 days (Dec 3 01:46)", for a generation in cooldown.
-String baseModelNextFreeHint(
-  AppLocalizations l10n,
-  DateTime at,
-  DateTime now,
-) => l10n.virtualModelNextFreeHint(
-  baseModelFreeDaysLeft(at, now),
-  baseModelFreeDateLabel(l10n, at),
-);
-
 // One base model per user, so no per-entity id.
 const _baseModelCacheKey = 'base_model';
 
@@ -62,8 +41,8 @@ String baseModelImageCacheKey(String? backendKey) => imageCacheKey(
 
 /// The confirm → render → commit flow behind every "generate virtual model"
 /// trigger (My Outfit Profile's preview, the reference photos page's bottom
-/// button). A free generation starts a cooldown; during it the user can pay
-/// points instead — the backend never switches a free request to points, so
+/// button). Only the first generation is free; after that the user pays
+/// points — the backend never switches a free request to points, so
 /// the mode is chosen here and the dialog says which one it is.
 ///
 /// [baseModelBusy] is raised before the confirm dialog (the re-entrancy
@@ -83,7 +62,7 @@ mixin BaseModelGenerationMixin<T extends ConsumerStatefulWidget>
     ProfileData data, {
     required String fallback,
   }) {
-    if (data.isFreeGenerationAvailable(DateTime.now())) {
+    if (data.baseModelFreeAvailable) {
       return l10n.virtualModelGenerateFreeAction;
     }
     final cost = ref
@@ -121,9 +100,9 @@ mixin BaseModelGenerationMixin<T extends ConsumerStatefulWidget>
     } catch (e) {
       if (!mounted) return false;
       debugLog('generateBaseModel failed: $e');
-      if (e is ApiException && e.errorCode == baseModelFreeCooldownErrorCode) {
-        // Used up elsewhere (another device): re-read the cooldown so the
-        // trigger offers points next time.
+      if (e is ApiException && e.errorCode == baseModelFreeUsedErrorCode) {
+        // Used up elsewhere (another device): re-read it so the trigger
+        // offers points next time.
         ref.read(profileProvider.notifier).refresh();
       }
       final l10n = AppLocalizations.of(context);
@@ -154,7 +133,7 @@ mixin BaseModelGenerationMixin<T extends ConsumerStatefulWidget>
     if (data == null) return null;
     final replaces = data.hasBaseModel;
 
-    if (data.isFreeGenerationAvailable(DateTime.now())) {
+    if (data.baseModelFreeAvailable) {
       final free = l10n.virtualModelGenerateFreeConfirmBody;
       final ok = await showConfirmDialog(
         context,
@@ -171,10 +150,6 @@ mixin BaseModelGenerationMixin<T extends ConsumerStatefulWidget>
     if (!mounted) return null;
     final cost = points.costOf(PointsAction.baseModel);
     if (cost == null) throw StateError('base_model cost missing from /points');
-    final nextFree = baseModelFreeDateLabel(
-      l10n,
-      data.baseModelFreeAvailableAt!,
-    );
     if (points.balance < cost) {
       await showDialog<void>(
         context: context,
@@ -183,7 +158,6 @@ mixin BaseModelGenerationMixin<T extends ConsumerStatefulWidget>
           body: l10n.virtualModelGenerateNotEnoughPointsBody(
             cost,
             points.balance,
-            nextFree,
           ),
         ),
       );
@@ -192,11 +166,7 @@ mixin BaseModelGenerationMixin<T extends ConsumerStatefulWidget>
     final ok = await showConfirmDialog(
       context,
       title: l10n.virtualModelGeneratePointsConfirmTitle(cost),
-      body: l10n.virtualModelGeneratePointsConfirmBody(
-        nextFree,
-        cost,
-        points.balance,
-      ),
+      body: l10n.virtualModelGeneratePointsConfirmBody(cost, points.balance),
       confirmLabel: l10n.virtualModelGeneratePointsAction(cost),
     );
     return ok ? BaseModelGenerationMode.points : null;

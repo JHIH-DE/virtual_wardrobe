@@ -109,6 +109,9 @@ class GarmentUploadHelper {
   ) async {
     final l10n = AppLocalizations.of(context);
     if (!await ensureAiConsent(context)) return null;
+    if (!context.mounted || !await confirmGarmentAnalysis(context)) {
+      return null;
+    }
 
     while (true) {
       if (!context.mounted) return null;
@@ -196,6 +199,71 @@ class GarmentUploadHelper {
     }
   }
 
+  /// The balance re-read from the backend: a charge that just happened (a
+  /// garment analysis) may not be in [pointsProvider] yet. Falls back to the
+  /// cached value; null when neither can be read.
+  static Future<PointsSummary?> readFreshPoints(BuildContext context) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      return await container.read(pointsProvider.notifier).reloadPoints() ??
+          await container.read(pointsProvider.future);
+    } catch (e) {
+      debugLog('GarmentUploadHelper.readFreshPoints: $e');
+      return null;
+    }
+  }
+
+  /// Before a garment analysis (new photo or re-analysis). Once today's free
+  /// analyses are used up it names the cost and balance, or says there
+  /// aren't enough points and returns false. While free uses remain (or the
+  /// backend doesn't say), it shows [body] as a plain confirm, or nothing
+  /// when [body] is null. False when the analysis shouldn't run.
+  static Future<bool> confirmGarmentAnalysis(
+    BuildContext context, {
+    String? title,
+    String? body,
+    String? confirmLabel,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final points = await readFreshPoints(context);
+    if (!context.mounted) return false;
+    final cost = points?.costOf(PointsAction.garmentAnalysis);
+    final charged =
+        points != null &&
+        cost != null &&
+        cost > 0 &&
+        points.freeLeftTodayOf(PointsAction.garmentAnalysis) == 0;
+
+    if (!charged) {
+      if (body == null) return true;
+      return showConfirmDialog(
+        context,
+        title: title ?? l10n.garmentAnalysisCostTitle,
+        body: body,
+        confirmLabel:
+            confirmLabel ?? MaterialLocalizations.of(context).okButtonLabel,
+      );
+    }
+    final balance = points.balance;
+    if (balance < cost) {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => AppDialog(
+          title: title ?? l10n.garmentAnalysisCostTitle,
+          body: l10n.garmentAnalysisNotEnoughPointsBody(cost, balance),
+        ),
+      );
+      return false;
+    }
+    final costLine = l10n.garmentAnalysisCostBody(cost, balance);
+    return showConfirmDialog(
+      context,
+      title: title ?? l10n.garmentAnalysisCostTitle,
+      body: body == null ? costLine : '$body\n\n$costLine',
+      confirmLabel: l10n.garmentAnalysisAction(cost),
+    );
+  }
+
   /// A worn photo the backend kept under [token]: asks whether to spend points
   /// on a flat-lay. Returns the flat-lay's local path (and, for
   /// [FlatLayOfferTarget.savedGarment], the garment with its image replaced),
@@ -211,15 +279,7 @@ class GarmentUploadHelper {
   }) async {
     final keepsCurrent = target == FlatLayOfferTarget.savedGarment;
     final l10n = AppLocalizations.of(context);
-    PointsSummary? points;
-    try {
-      points = await ProviderScope.containerOf(
-        context,
-        listen: false,
-      ).read(pointsProvider.future);
-    } catch (e) {
-      debugLog('GarmentUploadHelper._offerFlatLay points: $e');
-    }
+    final points = await readFreshPoints(context);
     if (!context.mounted) {
       discardFlatLayQuietly(token);
       return null;

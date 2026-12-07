@@ -1494,7 +1494,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     _reanalyzeInFlight = true;
     bool confirmed;
     try {
-      confirmed = await showConfirmDialog(
+      confirmed = await GarmentUploadHelper.confirmGarmentAnalysis(
         context,
         title: _l10n.reanalyzeGarmentTitle,
         body: _l10n.reanalyzeGarmentBody,
@@ -1550,7 +1550,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         context,
         title: _l10n.analysisFailedTitle,
         message: apiErrorMessage(_l10n, e, fallback: _l10n.analysisFailedBody),
-        onRetry: _runReanalysis,
+        // Retrying can't help until more points arrive.
+        onRetry: isInsufficientPoints(e) ? null : _runReanalysis,
       );
     } finally {
       if (mounted && run == _reanalysisRun) {

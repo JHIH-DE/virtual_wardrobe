@@ -148,15 +148,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String virtualModelNextFreeHint(int days, String date) {
-    return '$days 天后可免费生成（$date）';
-  }
-
-  @override
-  String get virtualModelPointsUntilFreeHint => '在那之前生成需使用点数。';
-
-  @override
-  String get virtualModelGenerateFreeConfirmBody => '这次免费。之后要等 7 天才能再免费生成。';
+  String get virtualModelGenerateFreeConfirmBody => '这次免费。只有第一次生成免费，之后生成需使用点数。';
 
   @override
   String virtualModelGeneratePointsConfirmTitle(int count) {
@@ -164,28 +156,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String virtualModelGeneratePointsConfirmBody(
-    String date,
-    int count,
-    int balance,
-  ) {
-    return '下次免费生成是 $date。要现在使用 $count 点生成吗？你目前有 $balance 点。';
+  String virtualModelGeneratePointsConfirmBody(int count, int balance) {
+    return '免费生成已使用过。要使用 $count 点生成吗？你目前有 $balance 点。';
   }
 
   @override
   String get virtualModelGenerateNotEnoughPointsTitle => '点数不足';
 
   @override
-  String virtualModelGenerateNotEnoughPointsBody(
-    int count,
-    int balance,
-    String date,
-  ) {
-    return '现在生成需要 $count 点，你目前有 $balance 点。下次免费生成是 $date。';
+  String virtualModelGenerateNotEnoughPointsBody(int count, int balance) {
+    return '生成需要 $count 点，你目前有 $balance 点。';
   }
 
   @override
-  String get virtualModelFreeCooldownError => '免费生成还没开放，请等开放后再试，或改用点数生成。';
+  String get virtualModelFreeUsedError => '免费生成已使用过，请改用点数生成。';
 
   @override
   String get virtualModelRequiredTitle => '请先建立虚拟模特儿';
@@ -871,6 +855,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get loadingOutfitInsightsEllipsis => '載入穿搭分析中…';
+
+  @override
+  String get outfitInsightsRetryLater => '风格分析暂时无法使用，请稍后再试。';
 
   @override
   String get generateOutfit => '產生穿搭';
@@ -2367,6 +2354,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pointsCostsMatchLook => 'Match a Look';
 
   @override
+  String pointsCostsFreePerDay(int count) {
+    return '每日前 $count 次免费';
+  }
+
+  @override
   String get pointsActionMatchLookReference => 'Match a Look 参考照分析';
 
   @override
@@ -2454,6 +2446,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get magazineCreditsAiImages => 'AI 生成影像';
+
+  @override
+  String get garmentAnalysisCostTitle => '要分析这张照片吗？';
+
+  @override
+  String garmentAnalysisCostBody(int cost, int balance) {
+    return '今天的免费分析次数已用完，这次分析会使用 $cost 点（你目前有 $balance 点）。';
+  }
+
+  @override
+  String garmentAnalysisAction(int cost) {
+    return '使用 $cost 点分析';
+  }
+
+  @override
+  String garmentAnalysisNotEnoughPointsBody(int cost, int balance) {
+    return '今天的免费分析次数已用完，分析需要 $cost 点，你目前有 $balance 点。';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -2600,15 +2610,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String virtualModelNextFreeHint(int days, String date) {
-    return '$days 天後可免費生成（$date）';
-  }
-
-  @override
-  String get virtualModelPointsUntilFreeHint => '在那之前生成需使用點數。';
-
-  @override
-  String get virtualModelGenerateFreeConfirmBody => '這次免費。之後要等 7 天才能再免費生成。';
+  String get virtualModelGenerateFreeConfirmBody => '這次免費。只有第一次生成免費，之後生成需使用點數。';
 
   @override
   String virtualModelGeneratePointsConfirmTitle(int count) {
@@ -2616,28 +2618,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String virtualModelGeneratePointsConfirmBody(
-    String date,
-    int count,
-    int balance,
-  ) {
-    return '下次免費生成是 $date。要現在使用 $count 點生成嗎？你目前有 $balance 點。';
+  String virtualModelGeneratePointsConfirmBody(int count, int balance) {
+    return '免費生成已使用過。要使用 $count 點生成嗎？你目前有 $balance 點。';
   }
 
   @override
   String get virtualModelGenerateNotEnoughPointsTitle => '點數不足';
 
   @override
-  String virtualModelGenerateNotEnoughPointsBody(
-    int count,
-    int balance,
-    String date,
-  ) {
-    return '現在生成需要 $count 點，你目前有 $balance 點。下次免費生成是 $date。';
+  String virtualModelGenerateNotEnoughPointsBody(int count, int balance) {
+    return '生成需要 $count 點，你目前有 $balance 點。';
   }
 
   @override
-  String get virtualModelFreeCooldownError => '免費生成還沒開放，請等開放後再試，或改用點數生成。';
+  String get virtualModelFreeUsedError => '免費生成已使用過，請改用點數生成。';
 
   @override
   String get virtualModelRequiredTitle => '請先建立虛擬模特兒';
@@ -3323,6 +3317,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get loadingOutfitInsightsEllipsis => '載入穿搭分析中…';
+
+  @override
+  String get outfitInsightsRetryLater => '風格分析暫時無法使用，請稍後再試。';
 
   @override
   String get generateOutfit => '產生穿搭';
@@ -4819,6 +4816,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pointsCostsMatchLook => 'Match a Look';
 
   @override
+  String pointsCostsFreePerDay(int count) {
+    return '每日前 $count 次免費';
+  }
+
+  @override
   String get pointsActionMatchLookReference => 'Match a Look 參考照分析';
 
   @override
@@ -4906,4 +4908,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get magazineCreditsAiImages => 'AI 生成影像';
+
+  @override
+  String get garmentAnalysisCostTitle => '要分析這張照片嗎？';
+
+  @override
+  String garmentAnalysisCostBody(int cost, int balance) {
+    return '今天的免費分析次數已用完，這次分析會使用 $cost 點（你目前有 $balance 點）。';
+  }
+
+  @override
+  String garmentAnalysisAction(int cost) {
+    return '使用 $cost 點分析';
+  }
+
+  @override
+  String garmentAnalysisNotEnoughPointsBody(int cost, int balance) {
+    return '今天的免費分析次數已用完，分析需要 $cost 點，你目前有 $balance 點。';
+  }
 }

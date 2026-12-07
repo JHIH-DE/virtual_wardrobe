@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,6 +7,7 @@ import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/core/providers/style_profile_provider.dart';
 import 'package:uwearis/core/providers/style_taste_provider.dart';
 import 'package:uwearis/core/providers/temperature_coverage_provider.dart';
+import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/data/style_profile.dart';
 import 'package:uwearis/data/style_taste.dart';
@@ -99,6 +102,26 @@ const _coverage = TemperatureCoverage(
   ],
 );
 
+/// Counts fetches and never finishes one, like an AI analysis still running.
+class _PendingStyleTasteNotifier extends StyleTasteProfileNotifier {
+  static int builds = 0;
+
+  @override
+  Future<StyleTasteProfile> build() {
+    builds++;
+    return Completer<StyleTasteProfile>().future;
+  }
+}
+
+class _RetryLaterStyleTasteNotifier extends StyleTasteProfileNotifier {
+  @override
+  Future<StyleTasteProfile> build() async => throw ApiException(
+    statusCode: 503,
+    errorCode: 'STYLE_TASTE_RETRY_LATER',
+    message: '',
+  );
+}
+
 class _EmptyStyleProfileNotifier extends StyleProfileNotifier {
   @override
   Future<List<StyleProfileItem>> build() async => const [];
@@ -132,6 +155,64 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(_l10n.sessionExpiredTitle), findsOneWidget);
+  });
+
+  // Restarting the fetch would make the backend run the AI analysis again.
+  testWidgets('reopening while the style taste fetch is still running does '
+      'not start another', (tester) async {
+    _PendingStyleTasteNotifier.builds = 0;
+    final open = ValueNotifier(true);
+    addTearDown(open.dispose);
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: ValueListenableBuilder<bool>(
+          valueListenable: open,
+          builder: (_, isOpen, _) => isOpen
+              ? const OutfitInsightsSheetContent()
+              : const SizedBox.shrink(),
+        ),
+      ),
+      overrides: [
+        styleTasteProfileProvider.overrideWith(_PendingStyleTasteNotifier.new),
+        styleProfileProvider.overrideWith(_EmptyStyleProfileNotifier.new),
+        outfitsProvider.overrideWith(() => SeededOutfitsNotifier(const [])),
+        temperatureCoverageProvider.overrideWith((ref) async => _coverage),
+      ],
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(_PendingStyleTasteNotifier.builds, 1);
+
+    open.value = false;
+    await tester.pump();
+    open.value = true;
+    await tester.pump();
+    await tester.pump();
+
+    expect(_PendingStyleTasteNotifier.builds, 1);
+  });
+
+  testWidgets('a failure cooldown says to try again later instead of '
+      '"Failed to Load"', (tester) async {
+    await pumpApp(
+      tester,
+      const Scaffold(body: OutfitInsightsSheetContent()),
+      overrides: [
+        styleTasteProfileProvider.overrideWith(
+          _RetryLaterStyleTasteNotifier.new,
+        ),
+        styleProfileProvider.overrideWith(_EmptyStyleProfileNotifier.new),
+        outfitsProvider.overrideWith(() => SeededOutfitsNotifier(const [])),
+        temperatureCoverageProvider.overrideWith((ref) async => _coverage),
+      ],
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(_l10n.outfitInsightsRetryLater), findsOneWidget);
+    expect(find.text(_l10n.failedToLoad), findsNothing);
+    // Retrying now would hit the same cooldown.
+    expect(find.text(_l10n.retry), findsNothing);
   });
 
   group('tabs', () {
