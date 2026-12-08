@@ -8,6 +8,7 @@ import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/providers/points_provider.dart';
 import '../../../core/providers/trip_detail_provider.dart';
+import '../../../core/services/api_exception.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
 import '../../../core/services/pending_try_on_store.dart';
@@ -25,10 +26,12 @@ import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/accent_pill_button.dart';
 import '../../widgets/common/cards/generated_image_card.dart';
-import '../../widgets/common/fading_toolbar_title.dart';
 import '../../widgets/common/labeled_divider.dart';
+import '../../widgets/common/overlays/app_snack_bar.dart';
 import '../../widgets/common/overlays/confirm_dialog.dart';
+import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
+import '../../widgets/common/overlays/error_state_widget.dart';
 import '../../widgets/common/overlays/loading_overlay.dart';
 import '../../widgets/common/overlays/try_on_dialogs.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
@@ -45,14 +48,15 @@ class TripOutfitDetailPage extends ConsumerStatefulWidget {
   final int tripId;
   final int tripOutfitId;
 
-  /// 1-based position in Trip Details' grid, for an unnamed outfit's title.
-  final int index;
+  /// Opened from Today's Outfit, whose plan may be newer than the cached
+  /// collection: a missing outfit is re-read once before it counts as gone.
+  final bool reloadIfMissing;
 
   const TripOutfitDetailPage({
     super.key,
     required this.tripId,
     required this.tripOutfitId,
-    required this.index,
+    this.reloadIfMissing = false,
   });
 
   @override
@@ -61,7 +65,7 @@ class TripOutfitDetailPage extends ConsumerStatefulWidget {
 }
 
 class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
-    with TripCollectionActions, FadingToolbarTitle {
+    with TripCollectionActions {
   bool _renderingOutfit = false;
   // A try-on whose outcome is unknown, by trip outfit id → its image before
   // the try-on. This endpoint takes no key, so a retry first re-reads the
@@ -70,9 +74,22 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
   // The outfit leaving the collection (removed here, or replaced by a
   // Refresh elsewhere) pops this page once.
   bool _popped = false;
+  bool _reloadedForMissing = false;
+  bool _reloadingForMissing = false;
+  Object? _reloadError;
 
   @override
   int get tripId => widget.tripId;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(tripDetailProvider(tripId), (_, next) {
+      if (isSettledAuthExpiry(next) && mounted) {
+        AuthExpiredHandler.handle(context);
+      }
+    });
+  }
 
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
@@ -87,9 +104,12 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
     return null;
   }
 
-  void _popOnce() {
+  void _popOnce({String? message}) {
     if (_popped || !mounted) return;
     _popped = true;
+    if (message != null) {
+      showAppSnackBarOn(Overlay.of(context, rootOverlay: true), message);
+    }
     Navigator.pop(context);
   }
 
@@ -277,17 +297,54 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
 
   @override
   Widget build(BuildContext context) {
-    final detail =
-        ref.watch(tripDetailProvider(tripId)).value ??
-        const TripOutfitCollection();
+    final collection = ref.watch(tripDetailProvider(tripId));
+    if (_popped) {
+      return const Scaffold(backgroundColor: AppColors.pageBackground);
+    }
+    // Opened from Today's Outfit, the trip may not be loaded yet.
+    if (!collection.hasValue) {
+      final error = collection.error;
+      if (error != null && !collection.isLoading) {
+        if (_isTripGone(error)) return _leaveGoneTrip();
+        return _buildStatusScaffold(
+          ErrorStateWidget(
+            error: error,
+            onRetry: () => ref.invalidate(tripDetailProvider(tripId)),
+          ),
+        );
+      }
+      return _buildStatusScaffold(const Center(child: AppSpinner()));
+    }
+    final detail = collection.requireValue;
     final outfit = _findOutfit(detail);
     if (outfit == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _popOnce());
+      if (widget.reloadIfMissing && !_reloadedForMissing) {
+        _reloadedForMissing = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _reloadForMissing();
+        });
+        return _buildStatusScaffold(const Center(child: AppSpinner()));
+      }
+      final reloadError = _reloadError;
+      if (reloadError != null) {
+        return _buildStatusScaffold(
+          ErrorStateWidget(error: reloadError, onRetry: _reloadForMissing),
+        );
+      }
+      if (_reloadingForMissing) {
+        return _buildStatusScaffold(const Center(child: AppSpinner()));
+      }
+      final message = _reloadedForMissing
+          ? _l10n.tripOutfitNoLongerInTrip
+          : null;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _popOnce(message: message),
+      );
       return const Scaffold(backgroundColor: AppColors.pageBackground);
     }
     final name = (outfit.name?.trim().isNotEmpty ?? false)
         ? outfit.name!
-        : _l10n.tripOutfitFallbackName(widget.index);
+        : _l10n.tripOutfitFallbackName(detail.outfits.indexOf(outfit) + 1);
     final missing = outfit.missingGarments(detail.suitcaseIds);
     final missingIds = {for (final g in missing) g.id};
     final canTryOn = missing.isEmpty && outfit.isComplete;
@@ -304,12 +361,10 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
           Scaffold(
             backgroundColor: AppColors.pageBackground,
             appBar: AppToolBar(
-              title: _l10n.outfitDetailsTitle,
-              titleWidget: buildFadingToolbarTitle(name),
+              title: name,
               actions: [_buildMenu(outfit, locked)],
             ),
             body: ListView(
-              controller: toolbarTitleScrollController,
               padding: EdgeInsets.fromLTRB(
                 20,
                 20,
@@ -317,18 +372,9 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
                 24 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
-                // Same header shape as Outfit Details: name, then the image.
-                Text(
-                  name,
-                  key: toolbarTitleAnchorKey,
-                  style: AppTextStyle.bold22,
-                ),
-                const SizedBox(height: AppDimens.cardHeaderGap),
                 GeneratedImageCard(
                   imageUrl: outfit.resultImageUrl,
                   hasAssignment: true,
-                  isLoading: _renderingOutfit,
-                  jobStatus: _l10n.generatingTryOnEllipsis,
                   errorLabel: _l10n.failedToLoadImage,
                   cacheKey: outfit.displayImageCacheKey,
                   onRefreshUrl: _refreshImageUrl,
@@ -396,6 +442,62 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
       ),
     );
   }
+
+  /// Whatever ends the session owns the screen, so on auth expiry or a
+  /// session change this page keeps its spinner rather than popping.
+  Future<void> _reloadForMissing() async {
+    setState(() {
+      _reloadingForMissing = true;
+      _reloadError = null;
+    });
+    try {
+      await ref.read(tripDetailProvider(tripId).notifier).reloadTripDetail();
+    } on AuthExpiredException {
+      if (!mounted) return;
+      await AuthExpiredHandler.handle(context);
+      return;
+    } on SessionChangedException {
+      return;
+    } catch (e) {
+      debugLog('TripOutfitDetailPage._reloadForMissing failed: $e');
+      if (!mounted) return;
+      if (_isTripGone(e)) {
+        _leaveGoneTrip();
+        return;
+      }
+      setState(() => _reloadError = e);
+    }
+    if (mounted) {
+      final current = ref.read(tripDetailProvider(tripId)).value;
+      // Still gone: Today's plan may be the one pointing here.
+      if (current != null && _findOutfit(current) == null) {
+        TripDetailNotifier.announceCollectionChanged(tripId);
+      }
+    }
+    if (mounted) setState(() => _reloadingForMissing = false);
+  }
+
+  static bool _isTripGone(Object error) =>
+      error is ApiException &&
+      error.statusCode == 404 &&
+      error.errorCode == 'TRIP_NOT_FOUND';
+
+  /// The trip was deleted (e.g. while Today's plan still pointed at it):
+  /// a retry can't help, so tell Today and leave.
+  Widget _leaveGoneTrip() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_popped || !mounted) return;
+      TripDetailNotifier.announceCollectionChanged(tripId);
+      _popOnce(message: _l10n.tripNoLongerExists);
+    });
+    return const Scaffold(backgroundColor: AppColors.pageBackground);
+  }
+
+  Widget _buildStatusScaffold(Widget body) => Scaffold(
+    backgroundColor: AppColors.pageBackground,
+    appBar: const AppToolBar(title: ''),
+    body: body,
+  );
 
   Widget _buildMenu(TripOutfit outfit, bool locked) {
     return AppPopupMenu<_TripOutfitMenuAction>(

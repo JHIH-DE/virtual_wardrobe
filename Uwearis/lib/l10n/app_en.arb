@@ -70,8 +70,8 @@
   "virtualModelGenerateFailed": "Couldn't generate your virtual model. Please try again.",
   "outfitInsightsStyleTab": "Style",
   "outfitInsightsTemperatureTab": "Temperature",
-  "createOutfitModeAi": "AI",
-  "createOutfitModeManual": "Manual",
+  "generateTryOnImageTitle": "Generate AI try-on image",
+  "generateTryOnImageSubtitle": "Show this outfit on your virtual model.",
   "createManualOutfitFailed": "Couldn't create this outfit. Please try again.",
   "creatingOutfitEllipsis": "Creating Outfit…",
   "generateTryOn": "Generate Try-On",
@@ -118,7 +118,6 @@
   "deletingAccountEllipsis": "Deleting Account…",
   "deleteAccountFailed": "Couldn't delete your account — please try again.",
   "language": "Language",
-  "selectLanguageTitle": "Select Language",
   "languageSystemDefault": "System Default",
   "languageEnglish": "English",
   "languageTraditionalChinese": "繁體中文",
@@ -182,8 +181,6 @@
       }
     }
   },
-
-  "outfitDetailsTitle": "Outfit Details",
 
   "garmentsCount": "Garments ({count})",
   "@garmentsCount": {
@@ -534,8 +531,6 @@
   "purchaseDateLabel": "Purchase date (optional)",
   "usedInOutfits": "Used in Outfits",
   "selectAColor": "Select Color",
-  "chooseColorTitle": "Choose a color",
-  "chooseBackgroundTitle": "Choose a background",
   "backgroundCategoryAll": "All",
   "backgroundCategoryIndoor": "Indoor",
   "backgroundCategoryUrban": "Outdoor",
@@ -614,7 +609,6 @@
   "editGarmentTitle": "Edit Garment",
   "addFromOutfit": "Add from a Saved Outfit",
   "selectAnOutfitTitle": "Select an Outfit",
-  "selectVersionTitle": "Select a Version",
   "allItemsAlreadyInSuitcase": "All garments in this version are already in your Suitcase.",
   "noGarmentsInCategory": "No garments in {category}",
   "@noGarmentsInCategory": {
@@ -652,6 +646,7 @@
   "failedToRemoveItem": "Failed to remove item",
   "updatingSuitcaseEllipsis": "Updating Suitcase…",
   "addingOutfitEllipsis": "Adding Outfit…",
+  "selectedItemsTitle": "Selected Items",
   "addGarment": "Add Garment",
   "browseYourClosetHint": "Browse your closet",
   "startPackingTripTitle": "Start packing your trip",
@@ -800,6 +795,7 @@
   "removeFromTrip": "Remove from Trip",
   "removeTripOutfitTitle": "Remove from trip?",
   "removeTripOutfitBody": "This outfit leaves this trip. Your suitcase and saved outfits stay as they are.",
+  "tripOutfitNoLongerInTrip": "This outfit is no longer in this trip.",
   "tripOutfitFallbackName": "Outfit {index}",
   "@tripOutfitFallbackName": {
     "placeholders": { "index": { "type": "int" } }
@@ -972,5 +968,9 @@
   "garmentAnalysisAction": "Analyze for {cost} Points",
   "@garmentAnalysisAction": {"placeholders": {"cost": {"type": "int"}}},
   "garmentAnalysisNotEnoughPointsBody": "Today's free analyses are used up, and an analysis needs {cost} points. You have {balance}.",
-  "@garmentAnalysisNotEnoughPointsBody": {"placeholders": {"cost": {"type": "int"}, "balance": {"type": "int"}}}
+  "@garmentAnalysisNotEnoughPointsBody": {"placeholders": {"cost": {"type": "int"}, "balance": {"type": "int"}}},
+  "matchThisLook": "Match This Look",
+  "chooseAnotherPhoto": "Choose Another Photo",
+  "matchALookPreviewHint": "Make sure the whole outfit is clearly visible.",
+  "tripNoLongerExists": "This trip has been deleted."
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../../app/theme/app_colors.dart';
@@ -25,10 +26,18 @@ class SwipeAction {
   });
 }
 
+/// Bubbles up from a [SwipeActionCard] whenever it leaves or returns to its
+/// resting position, so a list can restyle around a slid row.
+class SwipeSlidingNotification extends Notification {
+  final bool sliding;
+
+  const SwipeSlidingNotification(this.sliding);
+}
+
 /// A card that slides left to reveal round [actions] at its right end, and
 /// right to reveal [leadingActions] at its left end. Tapping an action runs
 /// it and closes the card; tapping the open card closes it instead of
-/// reaching [child]. Screen readers get every action as a custom semantics
+/// reaching [child], and a touch anywhere outside it closes it too. Screen readers get every action as a custom semantics
 /// action, since a swipe can't be discovered there.
 class SwipeActionCard extends StatefulWidget {
   final Widget child;
@@ -42,12 +51,17 @@ class SwipeActionCard extends StatefulWidget {
   /// False closes the card and ignores swipes.
   final bool enabled;
 
+  /// Non-null: [child] is a row inside a larger card, and while slid it gets
+  /// this fill with rounded corners, showing it as a card of its own.
+  final Color? slidingColor;
+
   const SwipeActionCard({
     super.key,
     required this.child,
     this.actions = const [],
     this.leadingActions = const [],
     this.enabled = true,
+    this.slidingColor,
   });
 
   @override
@@ -58,10 +72,12 @@ class _SwipeActionCardState extends State<SwipeActionCard>
     with SingleTickerProviderStateMixin {
   static const double _discSize = ActionDisc.size;
   static const double _hitSize = AppDimens.minTouchTarget;
-  // Visible gap between discs = this + the hit padding around each disc.
-  static const double _gap = 4;
-  // Extra space between the card's edge and the disc nearest to it.
-  static const double _cardGap = 6;
+  // The visible space between the slid card, each disc and the edge.
+  static const double _spacing = 10;
+  static const double _hitPadding = (_hitSize - _discSize) / 2;
+  // Between hit areas, and outside the first and last one.
+  static const double _gap = _spacing - 2 * _hitPadding;
+  static const double _endGap = _spacing - _hitPadding;
   static const double _flingVelocity = 300;
 
   /// The card's horizontal offset in logical px: negative shows [actions],
@@ -71,8 +87,33 @@ class _SwipeActionCardState extends State<SwipeActionCard>
     duration: AppDurations.standard,
   );
 
-  static double _widthOf(List<SwipeAction> actions) =>
-      actions.isEmpty ? 0 : actions.length * (_hitSize + _gap) + _cardGap;
+  bool _sliding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_reportSliding);
+  }
+
+  void _reportSliding() {
+    final sliding = _controller.value != 0;
+    if (sliding == _sliding) return;
+    _sliding = sliding;
+    // didUpdateWidget resets the offset mid-build; a listener's setState
+    // then would be an error, so that report waits for the frame to end.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) SwipeSlidingNotification(_sliding).dispatch(context);
+      });
+    } else {
+      SwipeSlidingNotification(sliding).dispatch(context);
+    }
+  }
+
+  static double _widthOf(List<SwipeAction> actions) => actions.isEmpty
+      ? 0
+      : actions.length * _hitSize + (actions.length - 1) * _gap + 2 * _endGap;
   double get _trailingWidth => _widthOf(widget.actions);
   double get _leadingWidth => _widthOf(widget.leadingActions);
   bool get _canSwipe =>
@@ -152,29 +193,45 @@ class _SwipeActionCardState extends State<SwipeActionCard>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!left) const SizedBox(width: _cardGap),
-            for (final action in actions)
+            const SizedBox(width: _endGap),
+            for (var i = 0; i < actions.length; i++)
               Padding(
-                padding: left
-                    ? const EdgeInsets.only(right: _gap)
-                    : const EdgeInsets.only(left: _gap),
+                padding: EdgeInsets.only(left: i == 0 ? 0 : _gap),
                 child: Transform.scale(
                   scale: 0.6 + 0.4 * progress,
                   child: Opacity(
                     opacity: progress,
                     child: _ActionDisc(
-                      action: action,
+                      action: actions[i],
                       size: _discSize,
                       hitSize: _hitSize,
-                      onPressed: () => _run(action),
+                      onPressed: () => _run(actions[i]),
                     ),
                   ),
                 ),
               ),
-            if (left) const SizedBox(width: _cardGap),
+            const SizedBox(width: _endGap),
           ],
         ),
       ),
+    );
+  }
+
+  // Reaches full strength over the first few px of a slide.
+  static const double _fillRamp = 12;
+
+  Widget _slidingFill(double offset, Widget child) {
+    final color = widget.slidingColor;
+    if (color == null) return child;
+    // Kept in the tree at rest too, so a slide doesn't rebuild [child].
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(
+          alpha: color.a * (offset.abs() / _fillRamp).clamp(0.0, 1.0),
+        ),
+        borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+      ),
+      child: child,
     );
   }
 
@@ -200,7 +257,10 @@ class _SwipeActionCardState extends State<SwipeActionCard>
                 (offset / _leadingWidth).clamp(0.0, 1.0),
                 left: true,
               ),
-            Transform.translate(offset: Offset(offset, 0), child: child),
+            Transform.translate(
+              offset: Offset(offset, 0),
+              child: _slidingFill(offset, child!),
+            ),
             // Covers the card's resting bounds, not its slid-out ones: a
             // hit outside the Stack's own box would never reach it.
             if (offset != 0)
@@ -230,11 +290,17 @@ class _SwipeActionCardState extends State<SwipeActionCard>
                 CustomSemanticsAction(label: action.label): action.onPressed,
             }
           : null,
-      child: GestureDetector(
-        onHorizontalDragStart: canSwipe ? _onDragStart : null,
-        onHorizontalDragUpdate: canSwipe ? _onDragUpdate : null,
-        onHorizontalDragEnd: canSwipe ? _onDragEnd : null,
-        child: card,
+      // A touch anywhere else (another row, a button, a scroll) closes it.
+      child: TapRegion(
+        onTapOutside: (_) {
+          if (_controller.value != 0) _close();
+        },
+        child: GestureDetector(
+          onHorizontalDragStart: canSwipe ? _onDragStart : null,
+          onHorizontalDragUpdate: canSwipe ? _onDragUpdate : null,
+          onHorizontalDragEnd: canSwipe ? _onDragEnd : null,
+          child: card,
+        ),
       ),
     );
   }

@@ -97,6 +97,11 @@ class Outfit {
   /// What this version was rendered with; empty for none.
   final GarmentAdjustments garmentAdjustments;
 
+  /// Set only on a daily pick that is a trip outfit's own try-on: it lives
+  /// in the trip's shared group, so it opens as that trip outfit.
+  final int? tripPlanId;
+  final int? tripOutfitId;
+
   OutfitTemperature get suitableTemperature => (
     minC: suitableTempMinC,
     maxC: suitableTempMaxC,
@@ -121,6 +126,8 @@ class Outfit {
     this.suitableTempMaxC,
     this.suitableTempSource = OutfitTemperatureSource.auto,
     this.garmentAdjustments = const {},
+    this.tripPlanId,
+    this.tripOutfitId,
   });
 
   /// The cache key every widget displaying this outfit's image should use:
@@ -160,6 +167,8 @@ class Outfit {
           : suitableTempMaxC,
       suitableTempSource: suitableTemperature?.source ?? suitableTempSource,
       garmentAdjustments: garmentAdjustments,
+      tripPlanId: tripPlanId,
+      tripOutfitId: tripOutfitId,
     );
   }
 
@@ -220,6 +229,8 @@ class Outfit {
       garmentAdjustments: garmentAdjustmentsFromJson(
         json['garment_adjustments'],
       ),
+      tripPlanId: (json['trip_plan_id'] as num?)?.toInt(),
+      tripOutfitId: (json['trip_outfit_id'] as num?)?.toInt(),
     );
   }
 
@@ -241,6 +252,8 @@ class Outfit {
       'suitable_temp_max_c': suitableTempMaxC,
       'suitable_temp_source': suitableTempSource.apiValue,
       'garment_adjustments': garmentAdjustmentsToJson(garmentAdjustments),
+      'trip_plan_id': tripPlanId,
+      'trip_outfit_id': tripOutfitId,
     };
   }
 }

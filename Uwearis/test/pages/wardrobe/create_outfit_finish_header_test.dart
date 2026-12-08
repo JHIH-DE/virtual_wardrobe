@@ -1,8 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
-import 'package:uwearis/features/widgets/common/cards/app_list_card.dart';
 import 'package:uwearis/features/widgets/common/fields/picker_field.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
@@ -19,10 +19,10 @@ void main() {
     setUpFakeAuth();
   });
 
-  // Create Outfit's AI Styling row (styled like Add Garment) opens a dialog
-  // with temperature band and style picker fields and Done.
+  // Create Outfit's "⋮" menu lists AI Styling, which opens a
+  // dialog with temperature band and style picker fields and Done.
   for (final c in layoutCases) {
-    testWidgets('the AI Styling row and dialog stay readable '
+    testWidgets('the menu and the AI Styling dialog stay readable '
         'at ${describeCase(c)}', (tester) async {
       applyLayoutCase(tester, c, height: 3000);
       await pumpApp(
@@ -37,17 +37,16 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CreateOutfitPage)),
       );
-      final title = find.text(l10n.finishOutfit);
-      final description = find.text(l10n.finishOutfitDescription);
-      final row = find
-          .ancestor(of: title, matching: find.byType(AppListCard))
-          .first;
-      expectNoBrokenWords(tester, title);
-      expectNoBrokenWords(tester, description);
-      expectWithin(tester, title, row);
-      expectWithin(tester, description, row);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      for (final label in [l10n.finishOutfit, l10n.matchALookTitle]) {
+        final text = find.text(label);
+        expect(text, findsOneWidget);
+        expectNoBrokenWords(tester, text);
+        expect(isTruncated(tester, text), isFalse);
+      }
 
-      await tester.tap(title);
+      await tester.tap(find.text(l10n.finishOutfit));
       await tester.pumpAndSettle();
 
       final dialog = find.byType(AppDialog);

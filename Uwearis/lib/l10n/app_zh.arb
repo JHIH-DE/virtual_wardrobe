@@ -62,8 +62,8 @@
   "virtualModelGenerateFailed": "虚拟模特生成失败，请稍后再试。",
   "outfitInsightsStyleTab": "風格",
   "outfitInsightsTemperatureTab": "溫度",
-  "createOutfitModeAi": "AI",
-  "createOutfitModeManual": "手動",
+  "generateTryOnImageTitle": "生成 AI 試穿圖",
+  "generateTryOnImageSubtitle": "以你的虛擬模特兒展示這套穿搭。",
   "createManualOutfitFailed": "無法建立這套穿搭，請再試一次。",
   "creatingOutfitEllipsis": "建立穿搭中…",
   "generateTryOn": "產生試穿照",
@@ -107,7 +107,6 @@
   "deletingAccountEllipsis": "刪除帳號中…",
   "deleteAccountFailed": "刪除帳號失敗，請稍後再試。",
   "language": "語言",
-  "selectLanguageTitle": "選擇語言",
   "languageSystemDefault": "跟隨系統",
   "languageEnglish": "English",
   "languageTraditionalChinese": "繁體中文",
@@ -159,8 +158,6 @@
   "outfitDeleteFailed": "无法删除这套穿搭，请再试一次。",
 
   "outfitTitle": "{style}穿搭",
-
-  "outfitDetailsTitle": "穿搭詳情",
 
   "garmentsCount": "服飾（{count}）",
 
@@ -479,8 +476,6 @@
   "purchaseDateLabel": "購買日期（選填）",
   "usedInOutfits": "已用於穿搭",
   "selectAColor": "選擇顏色",
-  "chooseColorTitle": "選擇顏色",
-  "chooseBackgroundTitle": "選擇背景",
   "backgroundCategoryAll": "全部",
   "backgroundCategoryIndoor": "室內",
   "backgroundCategoryUrban": "室外",
@@ -557,7 +552,6 @@
   "editGarmentTitle": "編輯衣物",
   "addFromOutfit": "从已保存的穿搭新增",
   "selectAnOutfitTitle": "選擇穿搭",
-  "selectVersionTitle": "選擇版本",
   "allItemsAlreadyInSuitcase": "此版本的單品都已在行李箱中。",
   "noGarmentsInCategory": "{category}中沒有衣物",
   "noGarmentsInCloset": "衣櫃中沒有衣物",
@@ -583,6 +577,7 @@
   "failedToRemoveItem": "移除項目失敗",
   "updatingSuitcaseEllipsis": "更新行李箱中…",
   "addingOutfitEllipsis": "加入穿搭中…",
+  "selectedItemsTitle": "已選衣物",
   "addGarment": "新增衣物",
   "browseYourClosetHint": "瀏覽你的衣櫃",
   "startPackingTripTitle": "開始打包你的行程",
@@ -705,6 +700,7 @@
   "removeFromTrip": "从旅行移除",
   "removeTripOutfitTitle": "要从旅行移除吗？",
   "removeTripOutfitBody": "这套穿搭会从这趟旅行移除，行李箱与已保存的穿搭都不会变动。",
+  "tripOutfitNoLongerInTrip": "这套穿搭已不在这趟旅行中。",
   "tripOutfitFallbackName": "穿搭 {index}",
   "missingGarmentsCount": "缺少 {count} 件衣物",
   "missingGarmentsDeletedHint": "有衣物已从衣柜删除，请编辑这套穿搭来替换。",
@@ -819,5 +815,9 @@
   "garmentAnalysisCostTitle": "要分析这张照片吗？",
   "garmentAnalysisCostBody": "今天的免费分析次数已用完，这次分析会使用 {cost} 点（你目前有 {balance} 点）。",
   "garmentAnalysisAction": "使用 {cost} 点分析",
-  "garmentAnalysisNotEnoughPointsBody": "今天的免费分析次数已用完，分析需要 {cost} 点，你目前有 {balance} 点。"
+  "garmentAnalysisNotEnoughPointsBody": "今天的免费分析次数已用完，分析需要 {cost} 点，你目前有 {balance} 点。",
+  "matchThisLook": "比对这套穿搭",
+  "chooseAnotherPhoto": "换一张照片",
+  "matchALookPreviewHint": "请确认照片中能清楚看到整套穿搭。",
+  "tripNoLongerExists": "这趟旅行已被删除。"
 }

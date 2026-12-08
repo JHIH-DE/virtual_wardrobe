@@ -1905,7 +1905,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           PickerSheetHeader(
-            _l10n.chooseColorTitle,
+            _l10n.color,
             trailing: TextButton(
               onPressed: () {
                 Navigator.pop(context);

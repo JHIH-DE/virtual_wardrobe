@@ -275,7 +275,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PickerSheetHeader(_l10n.selectLanguageTitle),
+          PickerSheetHeader(_l10n.language),
           for (final option in options)
             ListTile(
               contentPadding: EdgeInsets.zero,

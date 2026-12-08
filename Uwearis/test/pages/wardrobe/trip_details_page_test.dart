@@ -230,16 +230,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(TripOutfitDetailPage), findsOneWidget);
-      // Like Outfit Details: the toolbar title is only announced; the name
-      // heads the body.
-      expect(find.text('Outfit Details'), findsNothing);
-      expect(find.bySemanticsLabel('Outfit Details'), findsOneWidget);
+      // The outfit's name is the toolbar title, not repeated in the body.
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Museum Day'),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byType(ListView),
           matching: find.text('Museum Day'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('AI Pick'), findsNothing);
       expect(find.text('Garments (3)'), findsOneWidget);

@@ -17,7 +17,6 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/carousel_dots_indicator.dart';
-import '../../widgets/common/fading_toolbar_title.dart';
 import '../../widgets/common/labeled_divider.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
 import '../../widgets/garment/garment_list_card.dart';
@@ -50,8 +49,7 @@ class TripOutfitVersionPage extends ConsumerStatefulWidget {
       _TripOutfitVersionPageState();
 }
 
-class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage>
-    with FadingToolbarTitle {
+class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage> {
   // Just the tapped outfit until [_loadVersions] resolves.
   late final List<Outfit> _versions = [widget.outfit];
   int _currentIndex = 0;
@@ -165,15 +163,10 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage>
     return Scaffold(
       backgroundColor: AppColors.pageBackground,
       extendBody: true,
-      // Like Outfit Details: the body opens with the outfit's name.
-      appBar: AppToolBar(
-        title: _l10n.selectVersionTitle,
-        titleWidget: buildFadingToolbarTitle(name),
-      ),
+      appBar: AppToolBar(title: name),
       bottomNavigationBar: _buildAddButton(enabled: canAdd),
       body: Builder(
         builder: (bodyContext) => ListView(
-          controller: toolbarTitleScrollController,
           padding: EdgeInsets.fromLTRB(
             20,
             20,
@@ -183,8 +176,6 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage>
                 : 24 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            Text(name, key: toolbarTitleAnchorKey, style: AppTextStyle.bold22),
-            const SizedBox(height: AppDimens.cardHeaderGap),
             _buildVersionCarousel(),
             _buildVersionIndicator(),
             if (notice != null)

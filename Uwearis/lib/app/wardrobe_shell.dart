@@ -10,6 +10,7 @@ import '../core/providers/trip_detail_provider.dart';
 import '../core/services/auth_handler.dart';
 import '../core/services/base_service.dart';
 import '../core/services/shared_media_handler.dart';
+import '../core/utils/generate_try_on_preference.dart';
 import '../core/utils/daily_points_notice.dart';
 import '../core/utils/debug_log.dart';
 import '../core/utils/pending_try_on_recovery.dart';
@@ -48,6 +49,7 @@ class _WardrobeShellState extends ConsumerState<WardrobeShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    GenerateTryOnPreference.read();
     // Post-frame: inherited-widget lookups aren't safe during initState.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) SharedMediaHandler.listen(context, ref);

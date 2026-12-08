@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/app/theme/app_colors.dart';
-import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/bottom_action_button.dart';
+import 'package:uwearis/features/widgets/common/overlays/dialog_glass_panel.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
 
 void main() {
@@ -61,18 +61,20 @@ void main() {
     expect(withAction, without);
   });
 
-  testWidgets('the action keeps its width without the close icon', (
+  testWidgets('the action is a frosted glass pill hugging its label', (
     tester,
   ) async {
     await pumpOverPage(tester);
 
     final text = tester.getSize(find.text('Cancel')).width;
-    final disc = tester.getSize(
-      find.ancestor(of: find.text('Cancel'), matching: find.byType(ActionDisc)),
+    final pill = tester.getSize(
+      find.ancestor(
+        of: find.text('Cancel'),
+        matching: find.byType(DialogGlassPanel),
+      ),
     );
-    // 14px padding + 4px gap + 16px icon on one side, 14px on the other,
-    // plus the disc's hairline border.
-    expect(disc.width, moreOrLessEquals(text + 48, epsilon: 1));
+    expect(pill.width, moreOrLessEquals(text + 48, epsilon: 1));
+    expect(pill.height, 40);
   });
 
   testWidgets('tapping the action calls it', (tester) async {

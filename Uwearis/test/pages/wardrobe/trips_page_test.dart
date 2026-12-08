@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uwearis/core/providers/trip_detail_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:uwearis/core/providers/trips_provider.dart';
@@ -255,6 +256,20 @@ void main() {
         );
         expect(find.text('Kyoto Autumn'), findsNothing, reason: 'removed');
       }, client);
+    });
+
+    testWidgets("a deleted trip is announced, so Today's plan re-reads", (
+      tester,
+    ) async {
+      final announced = <int>[];
+      final sub = TripDetailNotifier.collectionChanges.listen(announced.add);
+      addTearDown(sub.cancel);
+      await http.runWithClient(() async {
+        await openTrips(tester);
+        await confirmDelete(tester);
+        await tester.pumpAndSettle();
+      }, client);
+      expect(announced, [7]);
     });
 
     testWidgets('success removes the trip, closing only the overlay', (

@@ -6,11 +6,10 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../data/background_option.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/fields/chip_tab_row.dart';
-import '../common/fields/labeled_field.dart';
-import '../common/fields/tappable_field_decorator.dart';
 import '../common/images/app_image.dart';
 import '../common/images/app_spinner.dart';
 import '../common/overlays/picker_sheet.dart';
+import '../common/section_title.dart';
 
 /// [background]'s display name: the backend's `label` (in the account's
 /// language), else — a backend that predates it — its code as words.
@@ -31,7 +30,8 @@ String backgroundCategoryLabel(
   };
 }
 
-/// Shows the selected background; [onTap] opens the picker
+/// A row inside [TryOnSettingsCard]: "Background" on the left, the selected
+/// background's name and a chevron on the right. [onTap] opens the picker
 /// ([showBackgroundPickerSheet]) once the page has the list.
 class OutfitBackgroundField extends StatelessWidget {
   /// Null while the list loads or after it failed to.
@@ -51,38 +51,49 @@ class OutfitBackgroundField extends StatelessWidget {
     this.isLoading = false,
   });
 
+  static const double minHeight = 48;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tap = onTap;
     final selected = this.selected;
-    return LabeledField(
-      label: l10n.backgroundLabel,
-      child: IgnorePointer(
-        ignoring: tap == null,
-        child: Opacity(
-          opacity: tap == null ? 0.5 : 1,
-          child: TappableFieldDecorator(
-            onTap: tap ?? () {},
-            children: [
-              Expanded(
-                child: selected == null && isLoading
-                    ? const Align(
-                        alignment: Alignment.centerLeft,
-                        child: AppSpinner(size: 16, strokeWidth: 2),
-                      )
-                    : Text(
-                        selected == null ? '' : backgroundLabel(selected),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyle.regular14,
-                      ),
-              ),
-              Image.asset(
-                'assets/images/arrow_down.png',
-                height: AppDimens.iconSmallSize,
-              ),
-            ],
+    return Opacity(
+      opacity: onTap == null ? 0.5 : 1,
+      // The card's own fill would cover ink painted on the page's Material.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: minHeight),
+            child: Row(
+              children: [
+                SectionTitle(l10n.backgroundLabel),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: selected == null && isLoading
+                      ? const Align(
+                          alignment: Alignment.centerRight,
+                          child: AppSpinner(size: 16, strokeWidth: 2),
+                        )
+                      : Text(
+                          selected == null ? '' : backgroundLabel(selected),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: AppTextStyle.regular14.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: AppDimens.iconSmallSize,
+                  color: AppColors.hintText,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -201,7 +212,7 @@ class _BackgroundPickerState extends State<_BackgroundPicker> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: _sheetInset),
           child: PickerSheetHeader(
-            l10n.chooseBackgroundTitle,
+            l10n.backgroundLabel,
             // All plus a single category would be two identical tabs.
             bottom: _tabs.length > 2
                 ? SizedBox(

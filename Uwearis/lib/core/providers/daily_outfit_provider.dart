@@ -13,6 +13,7 @@ import '../utils/debug_log.dart';
 import '../utils/signed_url.dart';
 import 'outfits_provider.dart';
 import 'retry_policy.dart';
+import 'trip_detail_provider.dart';
 
 /// Today's daily outfit options: a primary plus up to
 /// [DailyOutfitNotifier.alternativesPerDay] of the user's own outfits.
@@ -97,6 +98,12 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
         _requestSync(generation);
       }
     });
+    final trips = TripDetailNotifier.collectionChanges.listen((tripId) {
+      if (!_isCurrent(generation)) return;
+      if (state.value?.any((o) => o.tripPlanId == tripId) ?? false) {
+        _requestSync(generation);
+      }
+    });
     ref.onDispose(() {
       _generation++;
       _loopFor = null;
@@ -107,6 +114,7 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
       _candidates = null;
       links.cancel();
       images.cancel();
+      trips.cancel();
     });
     // The build's fetch is the loop's first pass.
     _loopFor = generation;

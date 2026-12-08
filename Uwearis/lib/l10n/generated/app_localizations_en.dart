@@ -223,10 +223,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitInsightsTemperatureTab => 'Temperature';
 
   @override
-  String get createOutfitModeAi => 'AI';
+  String get generateTryOnImageTitle => 'Generate AI try-on image';
 
   @override
-  String get createOutfitModeManual => 'Manual';
+  String get generateTryOnImageSubtitle =>
+      'Show this outfit on your virtual model.';
 
   @override
   String get createManualOutfitFailed =>
@@ -370,9 +371,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get language => 'Language';
-
-  @override
-  String get selectLanguageTitle => 'Select Language';
 
   @override
   String get languageSystemDefault => 'System Default';
@@ -533,9 +531,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String outfitTitle(String style) {
     return '$style Outfit';
   }
-
-  @override
-  String get outfitDetailsTitle => 'Outfit Details';
 
   @override
   String garmentsCount(int count) {
@@ -1467,12 +1462,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectAColor => 'Select Color';
 
   @override
-  String get chooseColorTitle => 'Choose a color';
-
-  @override
-  String get chooseBackgroundTitle => 'Choose a background';
-
-  @override
   String get backgroundCategoryAll => 'All';
 
   @override
@@ -1689,9 +1678,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectAnOutfitTitle => 'Select an Outfit';
 
   @override
-  String get selectVersionTitle => 'Select a Version';
-
-  @override
   String get allItemsAlreadyInSuitcase =>
       'All garments in this version are already in your Suitcase.';
 
@@ -1779,6 +1765,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addingOutfitEllipsis => 'Adding Outfit…';
+
+  @override
+  String get selectedItemsTitle => 'Selected Items';
 
   @override
   String get addGarment => 'Add Garment';
@@ -2148,6 +2137,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get removeTripOutfitBody =>
       'This outfit leaves this trip. Your suitcase and saved outfits stay as they are.';
+
+  @override
+  String get tripOutfitNoLongerInTrip =>
+      'This outfit is no longer in this trip.';
 
   @override
   String tripOutfitFallbackName(int index) {
@@ -2620,4 +2613,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String garmentAnalysisNotEnoughPointsBody(int cost, int balance) {
     return 'Today\'s free analyses are used up, and an analysis needs $cost points. You have $balance.';
   }
+
+  @override
+  String get matchThisLook => 'Match This Look';
+
+  @override
+  String get chooseAnotherPhoto => 'Choose Another Photo';
+
+  @override
+  String get matchALookPreviewHint =>
+      'Make sure the whole outfit is clearly visible.';
+
+  @override
+  String get tripNoLongerExists => 'This trip has been deleted.';
 }

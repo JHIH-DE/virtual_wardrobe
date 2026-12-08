@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/garment.dart';
@@ -18,6 +20,17 @@ class TripDetailNotifier extends AsyncNotifier<TripOutfitCollection> {
   TripDetailNotifier(this.tripId);
 
   final int tripId;
+
+  static final StreamController<int> _collectionChanges =
+      StreamController<int>.broadcast();
+
+  /// The id of a trip whose outfits changed (edited, removed, re-rendered,
+  /// or the trip itself deleted); Today's plan may hold one of them.
+  static Stream<int> get collectionChanges => _collectionChanges.stream;
+
+  /// For a change made outside any notifier, e.g. the trip was deleted.
+  static void announceCollectionChanged(int tripId) =>
+      _collectionChanges.add(tripId);
 
   // Bumped by every local mutation. A reload that started before one is
   // dropped — its response may predate that change and would overwrite it.
@@ -44,7 +57,14 @@ class TripDetailNotifier extends AsyncNotifier<TripOutfitCollection> {
     final fresh = syncSavedOutfits
         ? await TripService().syncTripOutfits(tripId)
         : await TripService().getTripOutfits(tripId);
-    if (startedAt == _mutationCount) state = AsyncData(fresh);
+    if (startedAt != _mutationCount) return;
+    final before = {for (final o in _current.outfits) o.id};
+    state = AsyncData(fresh);
+    // Outfits added or gone elsewhere (another device, a backend refresh).
+    final after = {for (final o in fresh.outfits) o.id};
+    if (before.length != after.length || !before.containsAll(after)) {
+      _collectionChanges.add(tripId);
+    }
   }
 
   /// Re-fetches and returns whatever suitcase is current afterward.
@@ -55,7 +75,10 @@ class TripDetailNotifier extends AsyncNotifier<TripOutfitCollection> {
 
   /// Applies a collection endpoint's response, which is always the whole
   /// collection.
-  void setCollection(TripOutfitCollection collection) => _mutate(collection);
+  void setCollection(TripOutfitCollection collection) {
+    _mutate(collection);
+    _collectionChanges.add(tripId);
+  }
 
   /// Replaces the suitcase with what the caller just committed. Missing
   /// garments are derived from it, so outfits need no patching.

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:uwearis/data/background_option.dart';
 import 'package:uwearis/features/widgets/common/fields/chip_tab_row.dart';
 import 'package:uwearis/features/widgets/common/images/app_image.dart';
 import 'package:uwearis/features/widgets/common/images/app_spinner.dart';
+import 'package:uwearis/features/widgets/garment/outfit_garment_row.dart';
 import 'package:uwearis/features/widgets/outfit/outfit_background_field.dart';
 import 'package:uwearis/core/providers/sub_category_provider.dart';
 import 'package:uwearis/data/garment_sub_category.dart';
@@ -25,6 +27,7 @@ import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/core/services/auth_storage.dart';
 import 'package:uwearis/core/services/base_service.dart';
 import 'package:uwearis/data/garment.dart';
+import 'package:uwearis/core/utils/generate_try_on_preference.dart';
 import 'package:uwearis/data/garment_adjustment.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/profile_data.dart';
@@ -39,7 +42,6 @@ import 'package:uwearis/features/widgets/common/cards/swipe_action_card.dart';
 import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
 import 'package:uwearis/features/widgets/common/overlays/picker_sheet.dart';
 import 'package:uwearis/app/theme/app_text_styles.dart';
-import 'package:uwearis/features/widgets/common/cards/app_list_card.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
 import 'package:uwearis/features/widgets/garment/garment_collage.dart';
@@ -145,6 +147,25 @@ const _backgrounds = [
   ),
 ];
 
+/// The Reference Look card's own "⋮" (the app bar has another).
+Finder _referenceLookMenu() => find.descendant(
+  of: find.byWidgetPredicate(
+    (w) => w.runtimeType.toString() == '_ReferenceLookCard',
+  ),
+  matching: find.byIcon(Icons.more_vert),
+);
+
+/// Add Garment's card while nothing is picked, else the list's Add action.
+Finder _addGarment() {
+  final card = find.text('Add Garment');
+  return card.evaluate().isNotEmpty
+      ? card
+      : find.descendant(
+          of: find.byType(OutfitGarmentList),
+          matching: find.text('Add'),
+        );
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -207,7 +228,7 @@ void main() {
     await tester.pump();
     expect(find.byType(LoadingOverlay), findsNothing);
 
-    await tester.tap(find.text('Add Garment'));
+    await tester.tap(_addGarment());
     await tester.pump();
     expect(find.byType(LoadingOverlay), findsOneWidget);
     expect(find.byType(SelectGarmentPage), findsNothing);
@@ -218,8 +239,40 @@ void main() {
     expect(find.byType(SelectGarmentPage), findsOneWidget);
   });
 
+  testWidgets('AI Styling from the menu waits for a loading closet, '
+      'then opens its dialog', (tester) async {
+    useTallSurface(tester);
+    final release = Completer<void>();
+    await pumpApp(
+      tester,
+      const CreateOutfitPage(),
+      overrides: [
+        garmentsProvider.overrideWith(() => _SlowGarments(closet, release)),
+        adjustmentOptionsProvider.overrideWith(
+          (ref, _) async => _adjustmentTable,
+        ),
+      ],
+    );
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('AI Styling'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LoadingOverlay), findsOneWidget);
+    expect(find.text('TEMPERATURE'), findsNothing);
+
+    release.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LoadingOverlay), findsNothing);
+    expect(find.text('TEMPERATURE'), findsOneWidget);
+  });
+
   testWidgets(
-    'create mode shows the Match a Look app-bar icon and an empty Your Outfit row',
+    'create mode shows the app-bar menu and an empty Your Outfit row',
     (tester) async {
       useTallSurface(tester);
       await pumpApp(
@@ -229,9 +282,9 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byTooltip('Match a Look'), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsOneWidget);
       expect(find.text('Reference Look'), findsNothing);
-      expect(find.text('OUTFIT ITEMS'), findsOneWidget);
+      expect(find.text('OUTFIT ITEMS'), findsNothing);
       expect(find.text('Add Garment'), findsOneWidget);
 
       // Always shown; with nothing picked, a tap lists every core item.
@@ -305,6 +358,110 @@ void main() {
     );
   });
 
+  testWidgets('the app-bar menu offers AI Styling and Match a Look', (
+    tester,
+  ) async {
+    useTallSurface(tester);
+    await pumpApp(
+      tester,
+      const CreateOutfitPage(),
+      overrides: closetOverride(),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6)); // weather lookup settles
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.byType(PickerSheetHeader), findsNothing);
+    final aiStyling = find.text('AI Styling');
+    expect(aiStyling, findsOneWidget);
+    expect(find.text('Match a Look'), findsOneWidget);
+
+    await tester.tap(aiStyling);
+    await tester.pumpAndSettle();
+    expect(find.text('Match a Look'), findsNothing);
+    expect(find.text('TEMPERATURE'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('turning the try-on off while a row shows Adjust closes it '
+      'cleanly', (tester) async {
+    useTallSurface(tester);
+    await pumpApp(
+      tester,
+      CreateOutfitPage(initialGarments: [closet[0], closet[1], closet[2]]),
+      overrides: closetOverride(),
+    );
+    await tester.pump();
+    await tester.pump();
+    final rows = find.byType(SwipeActionCard);
+    final withAdjust = rows.evaluate().toList().indexWhere(
+      (e) => (e.widget as SwipeActionCard).leadingActions.isNotEmpty,
+    );
+    expect(withAdjust, isNot(-1));
+    await tester.drag(rows.at(withAdjust), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.tune), findsOneWidget);
+
+    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.tune), findsNothing);
+    for (final d in tester.widgetList<Divider>(
+      find.descendant(
+        of: find.byType(OutfitGarmentList),
+        matching: find.byType(Divider),
+      ),
+    )) {
+      expect(d.color, isNot(Colors.transparent));
+    }
+  });
+
+  testWidgets('picked garments share one card, split by hairlines', (
+    tester,
+  ) async {
+    useTallSurface(tester);
+    await pumpApp(
+      tester,
+      CreateOutfitPage(initialGarments: [closet[0], closet[1], closet[2]]),
+      overrides: closetOverride(),
+    );
+    await tester.pump();
+    final list = find.byType(OutfitGarmentList);
+    expect(list, findsOneWidget);
+    expect(find.text('Add Garment'), findsNothing);
+    expect(
+      find.descendant(of: list, matching: find.text('Selected Items')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: list, matching: find.byType(OutfitGarmentRow)),
+      findsNWidgets(3),
+    );
+    final dividers = find.descendant(of: list, matching: find.byType(Divider));
+    // One under the header, then one between each pair of rows.
+    expect(dividers, findsNWidgets(3));
+    List<bool> shown() => [
+      for (final d in tester.widgetList<Divider>(dividers))
+        d.color != Colors.transparent,
+    ];
+    expect(shown(), [true, true, true]);
+
+    // Sliding the middle row hides the hairlines on both sides of it.
+    final middle = find.descendant(
+      of: list,
+      matching: find.byType(SwipeActionCard),
+    );
+    await tester.drag(middle.at(1), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(shown(), [true, false, false]);
+
+    await tester.drag(middle.at(1), const Offset(300, 0), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(shown(), [true, true, true]);
+  });
+
   group('Manual mode', () {
     Future<void> openManual(WidgetTester tester) async {
       await pumpApp(
@@ -313,11 +470,49 @@ void main() {
         overrides: closetOverride(),
       );
       await tester.pump();
-      await tester.tap(find.text('Manual'));
+      await tester.tap(find.byType(CupertinoSwitch));
       await tester.pump();
     }
 
-    testWidgets('hides Finish with AI, the background and the adjust action', (
+    testWidgets('an already-read "off" shows Manual from the first frame', (
+      tester,
+    ) async {
+      await GenerateTryOnPreference.write(false);
+      await pumpApp(
+        tester,
+        CreateOutfitPage(initialGarments: [closet[0], closet[1], closet[2]]),
+        overrides: closetOverride(),
+      );
+      expect(
+        tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch)).value,
+        isFalse,
+      );
+      expect(find.byType(OutfitBackgroundField), findsNothing);
+    });
+
+    testWidgets('the switch is remembered for the next Create Outfit', (
+      tester,
+    ) async {
+      await openManual(tester);
+      await tester.pump();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('create_outfit_generate_try_on'), isFalse);
+
+      await pumpApp(
+        tester,
+        CreateOutfitPage(initialGarments: [closet[0], closet[1], closet[2]]),
+        overrides: closetOverride(),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch)).value,
+        isFalse,
+      );
+      expect(find.byType(OutfitBackgroundField), findsNothing);
+    });
+
+    testWidgets('hides the background and the adjust action, keeps the lock', (
       tester,
     ) async {
       useTallSurface(tester);
@@ -328,18 +523,18 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(OutfitBackgroundField), findsOneWidget);
-      expect(find.text('AI Styling'), findsOneWidget);
 
-      await tester.tap(find.text('Manual'));
+      await tester.tap(find.byType(CupertinoSwitch));
       await tester.pump();
       expect(find.byType(OutfitBackgroundField), findsNothing);
-      expect(find.text('AI Styling'), findsNothing);
       final rows = tester.widgetList<SwipeActionCard>(
         find.byType(SwipeActionCard),
       );
       expect(rows, isNotEmpty);
       for (final row in rows) {
         expect(row.leadingActions, isEmpty);
+        expect(row.actions.map((a) => a.icon), contains(Icons.delete_outline));
+        expect(row.actions, hasLength(2));
       }
     });
 
@@ -390,7 +585,7 @@ void main() {
           isEmpty,
         );
 
-        await tester.tap(find.text('Manual'));
+        await tester.tap(find.byType(CupertinoSwitch));
         await tester.pump();
         await tester.tap(
           find.widgetWithText(BottomActionButton, 'Create Outfit'),
@@ -497,7 +692,7 @@ void main() {
         );
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Manual'));
+        await tester.tap(find.byType(CupertinoSwitch));
         await tester.pump();
         await tester.tap(
           find.widgetWithText(BottomActionButton, 'Create Outfit'),
@@ -573,7 +768,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tee'));
       await tester.pumpAndSettle();
@@ -599,7 +794,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tee'));
       await tester.pumpAndSettle();
@@ -669,7 +864,7 @@ void main() {
     await tester.pump();
 
     Future<void> addChinos() async {
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chinos'));
       await tester.pumpAndSettle();
@@ -951,7 +1146,7 @@ void main() {
       await _pickAdjustment(tester, 'Denim Jacket', 'Zipped');
       expect(find.textContaining('1 adjustment'), findsOneWidget);
 
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tee'));
       await tester.pumpAndSettle();
@@ -1090,7 +1285,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Add Garment'));
+    await tester.tap(_addGarment());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tee'));
     await tester.pumpAndSettle();
@@ -1111,26 +1306,6 @@ void main() {
     await tester.tap(find.byIcon(Icons.lock_open));
     await tester.pumpAndSettle();
     expect(_lockedCount(tester), 1);
-  });
-
-  testWidgets('the AI Styling row is enabled with zero garments picked', (
-    tester,
-  ) async {
-    useTallSurface(tester);
-    await pumpApp(
-      tester,
-      const CreateOutfitPage(),
-      overrides: closetOverride(),
-    );
-    await tester.pump();
-
-    final row = tester.widget<AppListCard>(
-      find.ancestor(
-        of: find.text('AI Styling'),
-        matching: find.byType(AppListCard),
-      ),
-    );
-    expect(row.onTap, isNotNull);
   });
 
   testWidgets(
@@ -1169,8 +1344,8 @@ void main() {
       await tester.pump(const Duration(seconds: 6)); // weather lookup settles
       await tester.pumpAndSettle();
 
-      expect(find.text('AI Styling'), findsOneWidget);
-      expect(find.text('Let AI complete your outfit.'), findsOneWidget);
+      expect(find.text('AI Styling'), findsNothing);
+      expect(find.text('Let AI complete your outfit.'), findsNothing);
       expect(find.text('TEMPERATURE'), findsNothing);
       expect(find.text('Go'), findsNothing);
 
@@ -1327,7 +1502,7 @@ void main() {
         await tester.pump();
         // Manual picks are locked.
         for (final name in ['Tee', 'Jeans']) {
-          await tester.tap(find.text('Add Garment'));
+          await tester.tap(_addGarment());
           await tester.pumpAndSettle();
           await tester.tap(find.text(name));
           await tester.pumpAndSettle();
@@ -1413,7 +1588,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
 
       // Bottom slot is full → no Bottom tab, no other trousers offered.
@@ -1466,7 +1641,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       expect(find.text('Polo'), findsNothing);
       expect(find.text('Cardi'), findsOneWidget);
@@ -1535,22 +1710,28 @@ void main() {
         overrides: closetOverride(),
       );
       await tester.pump();
-      expect(find.text('BACKGROUND'), findsOneWidget);
+      expect(find.text('Background'), findsOneWidget);
       expect(find.text('(OPTIONAL)'), findsNothing);
       expect(
-        tester.getTopLeft(find.text('BACKGROUND')).dy,
-        greaterThan(tester.getTopLeft(find.text('OUTFIT ITEMS')).dy),
+        tester.getTopLeft(find.text('Background')).dy,
+        lessThan(tester.getTopLeft(find.text('Add Garment')).dy),
       );
       expect(find.byType(AppDivider), findsWidgets);
       expect(find.text('Fitting Room'), findsOneWidget);
-      expect(find.text('Choose a background'), findsNothing);
+      expect(
+        find.widgetWithText(PickerSheetHeader, 'Background'),
+        findsNothing,
+      );
       // Name only — no thumbnail in the field itself.
       expect(find.byType(AppImage), findsNothing);
 
       await tester.ensureVisible(find.text('Fitting Room'));
       await tester.tap(find.text('Fitting Room'));
       await tester.pumpAndSettle();
-      expect(find.text('Choose a background'), findsOneWidget);
+      expect(
+        find.widgetWithText(PickerSheetHeader, 'Background'),
+        findsOneWidget,
+      );
       // Only the current background carries the checkmark.
       expect(find.byIcon(Icons.check), findsOneWidget);
 
@@ -1558,7 +1739,10 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Tokyo Street 1'));
       await tester.pumpAndSettle();
-      expect(find.text('Choose a background'), findsNothing);
+      expect(
+        find.widgetWithText(PickerSheetHeader, 'Background'),
+        findsNothing,
+      );
       expect(find.text('Tokyo Street 1'), findsOneWidget);
       expect(find.text('Fitting Room'), findsNothing);
     },
@@ -1716,11 +1900,17 @@ void main() {
         find.text("Couldn't load the backgrounds. Please try again."),
         findsOneWidget,
       );
-      expect(find.text('Choose a background'), findsNothing);
+      expect(
+        find.widgetWithText(PickerSheetHeader, 'Background'),
+        findsNothing,
+      );
 
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
-      expect(find.text('Choose a background'), findsOneWidget);
+      expect(
+        find.widgetWithText(PickerSheetHeader, 'Background'),
+        findsOneWidget,
+      );
       expect(loads, 2);
     });
 
@@ -1844,7 +2034,10 @@ void main() {
         find.text("Couldn't load the backgrounds. Please try again."),
         findsOneWidget,
       );
-      expect(find.text('Choose a background'), findsNothing);
+      expect(
+        find.widgetWithText(PickerSheetHeader, 'Background'),
+        findsNothing,
+      );
     });
 
     testWidgets('after a reload fails, the picker still opens on the list '
@@ -1871,7 +2064,10 @@ void main() {
           expect(loads, 2);
 
           await openSheet(tester);
-          expect(find.text('Choose a background'), findsOneWidget);
+          expect(
+            find.widgetWithText(PickerSheetHeader, 'Background'),
+            findsOneWidget,
+          );
           expect(
             find.text("Couldn't load the backgrounds. Please try again."),
             findsNothing,
@@ -2722,7 +2918,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       expect(find.text('Jeans'), findsOneWidget);
       expect(find.text('Cardi'), findsNothing, reason: 'two tops is the cap');
@@ -2730,7 +2926,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await removeRow(tester, 'Hoodie');
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cardi'));
       await tester.pumpAndSettle();
@@ -2779,8 +2975,10 @@ void main() {
         await file.writeAsBytes(png!.buffer.asUint8List());
         return file.path;
       }))!;
+      final sent = <String>[];
       final client = MockClient((request) async {
         final path = request.url.path;
+        sent.add('${request.method} $path');
         if (path.endsWith('/reference/init-upload')) {
           return jsonResponse(
             envelope({
@@ -2825,6 +3023,11 @@ void main() {
           ),
           overrides: closetOverride([tee, cardi, polo, jeans, boots]),
         );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Match This Look'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
         // The photo is read off the fake clock.
         for (var i = 0; i < 10; i++) {
           await tester.runAsync(
@@ -2838,7 +3041,16 @@ void main() {
         expect(find.text('Top · Cardigan'), findsOneWidget);
         expect(find.text('1 pieces matched'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.more_vert));
+        // Changing the photo and backing out keeps the paid match.
+        await tester.tap(find.text('Change'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Top · Polo shirt'), findsOneWidget);
+        expect(find.text('1 pieces matched'), findsOneWidget);
+        expect(sent.where((r) => r.startsWith('DELETE')), isEmpty);
+
+        await tester.tap(_referenceLookMenu());
         await tester.pumpAndSettle();
         await tester.tap(find.text('Remove Reference Look'));
         await tester.pump();
@@ -2917,6 +3129,11 @@ void main() {
           ),
           overrides: closetOverride([tee, polo, jeans, boots]),
         );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Match This Look'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
         for (var i = 0; i < 10; i++) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -2932,7 +3149,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('1 pieces matched'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.tap(_referenceLookMenu());
         await tester.pumpAndSettle();
         await tester.tap(find.text('Remove Reference Look'));
         await tester.pump();
@@ -3020,7 +3237,7 @@ void main() {
     }
 
     Future<void> addGarment(WidgetTester tester, String name) async {
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       await tester.tap(find.text(name));
       await tester.pumpAndSettle();
@@ -3107,14 +3324,14 @@ void main() {
         of: find.byType(SelectGarmentPage),
         matching: find.text('Accessory'),
       );
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       expect(accessoryTab(), findsNothing);
       Navigator.of(tester.element(find.byType(SelectGarmentPage))).pop();
       await tester.pumpAndSettle();
 
       await removeRow(tester, 'Belt');
-      await tester.tap(find.text('Add Garment'));
+      await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       expect(accessoryTab(), findsOneWidget);
       await tester.tap(accessoryTab());
@@ -3261,7 +3478,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Add Version'), findsOneWidget);
-      expect(find.byTooltip('Match a Look'), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsOneWidget);
       expect(find.text('Tokyo Street 1'), findsOneWidget);
 
       // Unchanged: the tap explains instead of re-rendering the source.

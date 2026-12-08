@@ -146,17 +146,20 @@ void main() {
           Outfit(id: 65, groupId: 40, imageUrl: '', garmentIds: const [1]),
         );
 
-        // Like Outfit Details: no visible toolbar title, the name opens the
-        // body above the image.
-        expect(find.text('Select a Version'), findsNothing);
-        final name = find.descendant(
-          of: find.byType(ListView),
-          matching: find.text('Weekend Layers'),
-        );
-        expect(name, findsOneWidget);
+        // The group's name is the toolbar title, not repeated in the body.
         expect(
-          tester.getBottomLeft(name).dy,
-          lessThan(tester.getTopLeft(find.byType(PageView)).dy),
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Weekend Layers'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.text('Weekend Layers'),
+          ),
+          findsNothing,
         );
         expect(
           tester.widget<CarouselDotsIndicator>(

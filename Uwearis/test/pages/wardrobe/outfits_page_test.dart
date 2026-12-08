@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 import 'package:uwearis/core/providers/style_profile_provider.dart';
 import 'package:uwearis/core/providers/style_taste_provider.dart';
 import 'package:uwearis/core/providers/temperature_coverage_provider.dart';
@@ -58,7 +59,7 @@ void main() {
     await tester.tap(find.text('Create Outfit'));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Match a Look'), findsOneWidget);
+    expect(find.byType(CreateOutfitPage), findsOneWidget);
   });
 
   group('Outfit Insights button', () {

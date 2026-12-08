@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_effects.dart';
 
-/// The translucent frosted-glass surface behind [AppDialog] and
-/// [showFeedbackOverlay].
+/// The translucent frosted-glass surface behind [AppDialog],
+/// [showFeedbackOverlay] and [LoadingOverlay]'s action.
 class DialogGlassPanel extends StatelessWidget {
   const DialogGlassPanel({
     super.key,

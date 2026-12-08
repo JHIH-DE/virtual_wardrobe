@@ -10,6 +10,7 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/services/shared_media_handler.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
+import 'package:uwearis/features/pages/wardrobe/match_a_look_preview_page.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
@@ -164,6 +165,12 @@ void main() {
         find.byType(CreateOutfitPage),
       );
       expect(page.initialMatchALookImagePath, '/tmp/shared.jpg');
+
+      // It stops at the preview: nothing is sent until the user confirms.
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(MatchALookPreviewPage), findsOneWidget);
+      // Lets the on-device person detection time out (no plugin in tests).
+      await tester.pump(const Duration(seconds: 4));
     },
   );
 }

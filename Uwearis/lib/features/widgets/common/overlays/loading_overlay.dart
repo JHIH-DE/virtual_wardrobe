@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
-import '../buttons/action_disc_button.dart';
+import 'dialog_glass_panel.dart';
 
 /// Full-screen blocking overlay for long AI/generation waits. Brief reads
 /// should use `AppSpinner`: this one makes short waits feel slower.
@@ -115,31 +115,42 @@ class _LoadingOverlayState extends State<LoadingOverlay> {
   }
 
   static const double _actionGap = 24;
+  static const double _actionHeight = 40;
 
-  /// Same disc finish and tap box as a toolbar ActionDiscButton.
+  /// A frosted white glass pill (the dialogs' glass) in a toolbar-height tap
+  /// box.
   Widget _buildAction() {
-    // Sits above the page's Scaffold, so the ink needs its own Material.
-    return Material(
-      type: MaterialType.transparency,
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: widget.onAction,
-          customBorder: const StadiumBorder(),
-          child: SizedBox(
-            height: AppDimens.toolbarHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: (AppDimens.toolbarHeight - ActionDisc.size) / 2,
-              ),
-              child: Center(
-                widthFactor: 1,
-                child: ActionDisc(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      widget.actionLabel!,
-                      style: AppTextStyle.semibold14,
+    // The outer detector keeps the toolbar-height tap target; the ink sits
+    // inside the glass panel, whose fill would otherwise cover it.
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onAction,
+        child: SizedBox(
+          height: AppDimens.toolbarHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: (AppDimens.toolbarHeight - _actionHeight) / 2,
+            ),
+            child: DialogGlassPanel(
+              borderRadius: BorderRadius.circular(AppDimens.pillRadius),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: widget.onAction,
+                  customBorder: const StadiumBorder(),
+                  child: SizedBox(
+                    height: _actionHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          widget.actionLabel!,
+                          style: AppTextStyle.semibold14,
+                        ),
+                      ),
                     ),
                   ),
                 ),

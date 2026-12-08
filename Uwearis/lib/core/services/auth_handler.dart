@@ -27,6 +27,7 @@ import '../utils/daily_points_notice.dart';
 import '../utils/original_photo_cache.dart';
 import 'auth_storage.dart';
 import 'garment_service.dart';
+import '../utils/generate_try_on_preference.dart';
 import 'outfit_service.dart';
 import 'pending_try_on_store.dart';
 import 'points_service.dart';
@@ -56,6 +57,7 @@ Future<void> clearSignedInSession() async {
   OutfitService().clearGroupCache();
   await PendingTryOnStore.clear();
   await DailyPointsNotice.clear();
+  await GenerateTryOnPreference.clear();
   await WeatherNotifier.clearCache();
   PointsService.forgetSession();
   LocaleNotifier.forgetBackendLocale();

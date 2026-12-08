@@ -616,7 +616,7 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
   Future<void> _openGenderPicker() async {
     final picked = await showSingleChoiceSheet<String>(
       context,
-      title: _l10n.selectGenderHint,
+      title: _l10n.genderLabel,
       options: _genderOptions,
       selected: _selectedGender,
       labelOf: _genderDisplayLabel,

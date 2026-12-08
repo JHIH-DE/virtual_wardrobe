@@ -4,6 +4,19 @@ import 'package:uwearis/data/outfit.dart';
 
 void main() {
   group('Outfit.fromJson', () {
+    test('reads the trip outfit a daily pick came from', () {
+      final outfit = Outfit.fromJson({
+        'outfit_id': 7,
+        'result_image_url': '',
+        'trip_plan_id': 3,
+        'trip_outfit_id': 9.0,
+      });
+      expect(outfit.tripPlanId, 3);
+      expect(outfit.tripOutfitId, 9);
+      expect(outfit.copyWith(isFavorite: true).tripOutfitId, 9);
+      expect(Outfit.fromJson({'outfit_id': 1}).tripPlanId, isNull);
+    });
+
     test('parses a typical fully-populated payload', () {
       final outfit = Outfit.fromJson({
         'outfit_id': 101,

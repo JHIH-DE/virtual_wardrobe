@@ -7,7 +7,11 @@ import 'package:uwearis/features/widgets/common/cards/swipe_action_card.dart';
 
 import '../helpers/widget_harness.dart';
 
-Future<List<String>> _pump(WidgetTester tester, {bool enabled = true}) async {
+Future<List<String>> _pump(
+  WidgetTester tester, {
+  bool enabled = true,
+  Color? slidingColor,
+}) async {
   final log = <String>[];
   await pumpApp(
     tester,
@@ -16,6 +20,7 @@ Future<List<String>> _pump(WidgetTester tester, {bool enabled = true}) async {
         width: 360,
         child: SwipeActionCard(
           enabled: enabled,
+          slidingColor: slidingColor,
           leadingActions: [
             SwipeAction(
               icon: Icons.tune,
@@ -100,6 +105,75 @@ void main() {
     expect(log, ['remove', 'adjust']);
   });
 
+  testWidgets('with a slidingColor, the slid row shows as a filled card', (
+    tester,
+  ) async {
+    await _pump(tester, slidingColor: Colors.grey);
+    Color? fill() {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .ancestor(of: find.text('Row'), matching: find.byType(DecoratedBox))
+            .first,
+      );
+      return (box.decoration as BoxDecoration).color;
+    }
+
+    expect(fill()!.a, 0);
+    await _swipe(tester, -300);
+    expect(fill()!.a, 1);
+    final box = tester.widget<DecoratedBox>(
+      find
+          .ancestor(of: find.text('Row'), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    expect(
+      (box.decoration as BoxDecoration).borderRadius,
+      BorderRadius.circular(AppDimens.cardRadius),
+    );
+
+    await _swipe(tester, 300);
+    expect(fill()!.a, 0);
+  });
+
+  testWidgets('the slid card, the discs and the edge are evenly spaced', (
+    tester,
+  ) async {
+    await _pump(tester);
+    Rect disc(IconData icon) => tester.getRect(
+      find
+          .ancestor(of: find.byIcon(icon), matching: find.byType(Material))
+          .first,
+    );
+    final bounds = tester.getRect(find.byType(SwipeActionCard));
+    Rect slid() => tester.getRect(
+      find
+          .ancestor(of: find.text('Row'), matching: find.byType(SizedBox))
+          .first,
+    );
+
+    await _swipe(tester, -300);
+    final lock = disc(Icons.lock_outline);
+    final remove = disc(Icons.delete_outline);
+    final gaps = [
+      lock.left - slid().right,
+      remove.left - lock.right,
+      bounds.right - remove.right,
+    ];
+    expect(gaps.first, greaterThan(0));
+    for (final g in gaps) {
+      expect(g, closeTo(gaps.first, 0.01));
+    }
+
+    await _swipe(tester, 300);
+    await _swipe(tester, 300);
+    final adjust = disc(Icons.tune);
+    expect(adjust.left - bounds.left, greaterThan(0));
+    expect(
+      slid().left - adjust.right,
+      closeTo(adjust.left - bounds.left, 0.01),
+    );
+  });
+
   testWidgets('a short swipe snaps back closed', (tester) async {
     await _pump(tester);
     await tester.timedDrag(
@@ -118,6 +192,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(log, ['remove']);
     expect(find.byIcon(Icons.delete_outline), findsNothing);
+  });
+
+  testWidgets('a touch outside the open card closes it and still goes '
+      'through', (tester) async {
+    final log = <String>[];
+    SwipeActionCard row(String text) => SwipeActionCard(
+      actions: [
+        SwipeAction(
+          icon: Icons.delete_outline,
+          label: 'Remove $text',
+          onPressed: () {},
+        ),
+      ],
+      child: SizedBox(
+        height: 84,
+        width: double.infinity,
+        child: Text(text, textAlign: TextAlign.center),
+      ),
+    );
+    await pumpApp(
+      tester,
+      Center(
+        child: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              row('First'),
+              row('Second'),
+              TextButton(
+                onPressed: () => log.add('button'),
+                child: const Text('Elsewhere'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    Finder offsets() => find.byWidgetPredicate(
+      (w) => w is Transform && w.transform.getTranslation().x != 0,
+    );
+
+    await tester.drag(find.text('First'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(offsets(), findsOneWidget);
+
+    await tester.tap(find.text('Elsewhere'));
+    await tester.pumpAndSettle();
+    expect(offsets(), findsNothing);
+    expect(log, ['button']);
+
+    // Opening another row closes the first.
+    await tester.drag(find.text('First'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('Second'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(offsets(), findsOneWidget);
+    expect(
+      tester.getRect(find.text('First')).center.dx,
+      closeTo(tester.getRect(find.byType(Column)).center.dx, 0.01),
+    );
   });
 
   testWidgets('tapping the open card closes it without tapping through', (

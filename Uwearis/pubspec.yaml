@@ -60,6 +60,7 @@ dependencies:
   package_info_plus: ^9.0.1
   firebase_analytics: ^12.6.1
   crypto: ^3.0.7
+  google_mlkit_pose_detection: ^1.0.3
 
 dev_dependencies:
   flutter_test:

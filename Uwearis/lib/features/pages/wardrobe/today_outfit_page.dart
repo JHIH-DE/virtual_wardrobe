@@ -29,6 +29,7 @@ import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/outfit/outfit_tag_row.dart';
 import '../../widgets/outfit/outfit_tags_sheet.dart';
 import 'outfit_details_page.dart';
+import 'trip_outfit_detail_page.dart';
 
 /// Swipes between today's daily outfit options (not one group's versions
 /// like [OutfitDetailsPage]). Read-only apart from the favorite heart.
@@ -307,13 +308,21 @@ class _TodayOutfitPageState extends ConsumerState<TodayOutfitPage> {
   }
 
   void _openFullOutfit(Outfit outfit) {
+    final tripId = outfit.tripPlanId;
+    final tripOutfitId = outfit.tripOutfitId;
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => OutfitDetailsPage(
-          outfit: outfit,
-          group: groupOf(outfit, ref.read(outfitsProvider).value),
-        ),
+        builder: (_) => tripId != null && tripOutfitId != null
+            ? TripOutfitDetailPage(
+                tripId: tripId,
+                tripOutfitId: tripOutfitId,
+                reloadIfMissing: true,
+              )
+            : OutfitDetailsPage(
+                outfit: outfit,
+                group: groupOf(outfit, ref.read(outfitsProvider).value),
+              ),
       ),
     );
   }

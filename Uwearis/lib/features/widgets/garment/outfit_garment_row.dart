@@ -8,7 +8,17 @@ import '../../../core/providers/sub_category_provider.dart';
 import '../../../data/garment.dart';
 import '../../../l10n/garment_localization.dart';
 import '../common/adaptive_side_layout.dart';
+import '../common/cards/app_card_shell.dart';
+import '../common/cards/swipe_action_card.dart';
 import 'garment_image.dart';
+
+enum OutfitGarmentRowVariant {
+  /// Its own card.
+  card,
+
+  /// A row inside one shared card ([OutfitGarmentList]).
+  listItem,
+}
 
 /// A garment in an outfit being built (Create Outfit, Outfit Edit): photo,
 /// name and category line ("Top · T-shirt", the sub-category by its
@@ -40,6 +50,8 @@ class OutfitGarmentRow extends ConsumerWidget {
   /// Beside the text, or below it once the text needs the width.
   final Widget? trailing;
 
+  final OutfitGarmentRowVariant variant;
+
   const OutfitGarmentRow({
     super.key,
     required this.garment,
@@ -48,6 +60,7 @@ class OutfitGarmentRow extends ConsumerWidget {
     this.onTap,
     this.isInvalid = false,
     this.trailing,
+    this.variant = OutfitGarmentRowVariant.card,
   });
 
   String _subtitle(BuildContext context, WidgetRef ref) {
@@ -113,24 +126,33 @@ class OutfitGarmentRow extends ConsumerWidget {
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: minHeight),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.shadowResting,
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        decoration: switch (variant) {
+          OutfitGarmentRowVariant.card => BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.shadowResting,
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          OutfitGarmentRowVariant.listItem => null,
+        },
+        padding: variant == OutfitGarmentRowVariant.listItem
+            ? const EdgeInsets.symmetric(horizontal: OutfitGarmentList.inset)
+            : null,
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (_photoStacks(context, constraints.maxWidth, subtitle)) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: thumbnailWidth, child: _photo()),
+                  SizedBox(
+                    height: thumbnailWidth,
+                    child: _photo(const EdgeInsets.all(8)),
+                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Container(height: 1, color: AppColors.borderSubtle),
@@ -143,11 +165,19 @@ class OutfitGarmentRow extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(width: thumbnailWidth, child: _photo()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Container(width: 1, color: AppColors.borderSubtle),
+                  SizedBox(
+                    width: thumbnailWidth,
+                    child: _photo(
+                      variant == OutfitGarmentRowVariant.listItem
+                          ? const EdgeInsets.fromLTRB(0, 8, 8, 8)
+                          : const EdgeInsets.all(8),
+                    ),
                   ),
+                  if (variant == OutfitGarmentRowVariant.card)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Container(width: 1, color: AppColors.borderSubtle),
+                    ),
                   Expanded(child: textArea),
                 ],
               ),
@@ -158,8 +188,8 @@ class OutfitGarmentRow extends ConsumerWidget {
     );
   }
 
-  Widget _photo() => Padding(
-    padding: const EdgeInsets.all(8),
+  Widget _photo(EdgeInsets padding) => Padding(
+    padding: padding,
     child: Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.none,
@@ -187,4 +217,87 @@ class OutfitGarmentRow extends ConsumerWidget {
       ],
     ),
   );
+}
+
+/// [rows] (usually [OutfitGarmentRow]s with
+/// [OutfitGarmentRowVariant.listItem], each possibly in a `SwipeActionCard`)
+/// in one card under [title], each preceded by a hairline. [trailing] sits
+/// beside the title (e.g. an Add action). A row slid open hides the
+/// hairlines above and below it.
+class OutfitGarmentList extends StatefulWidget {
+  /// The header's and each list-item row's side inset.
+  static const double inset = 16;
+
+  final String title;
+  final Widget? trailing;
+  final List<Widget> rows;
+
+  const OutfitGarmentList({
+    super.key,
+    required this.title,
+    required this.rows,
+    this.trailing,
+  });
+
+  @override
+  State<OutfitGarmentList> createState() => _OutfitGarmentListState();
+}
+
+class _OutfitGarmentListState extends State<OutfitGarmentList> {
+  final Set<int> _sliding = {};
+
+  @override
+  void didUpdateWidget(OutfitGarmentList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Rows are matched by position: one replaced by another key is disposed
+    // without reporting it stopped sliding.
+    final previous = oldWidget.rows;
+    final rows = widget.rows;
+    _sliding.removeWhere(
+      (i) =>
+          i >= rows.length ||
+          i >= previous.length ||
+          !Widget.canUpdate(previous[i], rows[i]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const inset = OutfitGarmentList.inset;
+    final trailing = widget.trailing;
+    final rows = widget.rows;
+    return AppCardShell(
+      title: widget.title,
+      trailing: trailing,
+      padding: const EdgeInsets.fromLTRB(inset, 4, inset, 0),
+      headerGap: 0,
+      childFullWidth: true,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            Divider(
+              height: 1,
+              thickness: 1,
+              indent: inset,
+              endIndent: inset,
+              color: _sliding.contains(i) || _sliding.contains(i - 1)
+                  ? Colors.transparent
+                  : AppColors.borderSubtle,
+            ),
+            NotificationListener<SwipeSlidingNotification>(
+              onNotification: (n) {
+                setState(() {
+                  n.sliding ? _sliding.add(i) : _sliding.remove(i);
+                });
+                return true;
+              },
+              child: rows[i],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

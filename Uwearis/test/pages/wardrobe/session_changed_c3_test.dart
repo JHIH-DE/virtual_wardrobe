@@ -324,7 +324,11 @@ final _entries = <_Entry>[
           CreateOutfitPage(initialMatchALookImagePath: photo),
         );
       },
-      trigger: _driveIo,
+      trigger: (tester) async {
+        await tester.tap(find.text('Match This Look'));
+        await _settle(tester);
+        await _driveIo(tester);
+      },
       isOwnRequest: (r) =>
           r.method == 'POST' && r.url.path.endsWith('/match_look/$heldStage'),
       okReply: () => heldStage == 'reference'

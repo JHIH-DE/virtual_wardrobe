@@ -203,15 +203,12 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
     );
   }
 
-  Future<void> _openOutfit(TripOutfit outfit, int index) async {
+  Future<void> _openOutfit(TripOutfit outfit) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TripOutfitDetailPage(
-          tripId: _tripId,
-          tripOutfitId: outfit.id,
-          index: index,
-        ),
+        builder: (_) =>
+            TripOutfitDetailPage(tripId: _tripId, tripOutfitId: outfit.id),
       ),
     );
   }
@@ -631,7 +628,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
         outfit: detail.outfits[i],
         index: i + 1,
         suitcaseIds: suitcaseIds,
-        onTap: () => _openOutfit(detail.outfits[i], i + 1),
+        onTap: () => _openOutfit(detail.outfits[i]),
         onRefreshImageUrl: () => _refreshOutfitImageUrl(detail.outfits[i].id),
       ),
     );

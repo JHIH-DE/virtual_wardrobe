@@ -465,17 +465,17 @@ abstract class AppLocalizations {
   /// **'Temperature'**
   String get outfitInsightsTemperatureTab;
 
-  /// No description provided for @createOutfitModeAi.
+  /// No description provided for @generateTryOnImageTitle.
   ///
   /// In en, this message translates to:
-  /// **'AI'**
-  String get createOutfitModeAi;
+  /// **'Generate AI try-on image'**
+  String get generateTryOnImageTitle;
 
-  /// No description provided for @createOutfitModeManual.
+  /// No description provided for @generateTryOnImageSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Manual'**
-  String get createOutfitModeManual;
+  /// **'Show this outfit on your virtual model.'**
+  String get generateTryOnImageSubtitle;
 
   /// No description provided for @createManualOutfitFailed.
   ///
@@ -734,12 +734,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language'**
   String get language;
-
-  /// No description provided for @selectLanguageTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Select Language'**
-  String get selectLanguageTitle;
 
   /// No description provided for @languageSystemDefault.
   ///
@@ -1022,12 +1016,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{style} Outfit'**
   String outfitTitle(String style);
-
-  /// No description provided for @outfitDetailsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Outfit Details'**
-  String get outfitDetailsTitle;
 
   /// Section header showing how many garments are in an outfit
   ///
@@ -2817,18 +2805,6 @@ abstract class AppLocalizations {
   /// **'Select Color'**
   String get selectAColor;
 
-  /// No description provided for @chooseColorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a color'**
-  String get chooseColorTitle;
-
-  /// No description provided for @chooseBackgroundTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a background'**
-  String get chooseBackgroundTitle;
-
   /// No description provided for @backgroundCategoryAll.
   ///
   /// In en, this message translates to:
@@ -3249,12 +3225,6 @@ abstract class AppLocalizations {
   /// **'Select an Outfit'**
   String get selectAnOutfitTitle;
 
-  /// No description provided for @selectVersionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a Version'**
-  String get selectVersionTitle;
-
   /// No description provided for @allItemsAlreadyInSuitcase.
   ///
   /// In en, this message translates to:
@@ -3398,6 +3368,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Adding Outfit…'**
   String get addingOutfitEllipsis;
+
+  /// No description provided for @selectedItemsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected Items'**
+  String get selectedItemsTitle;
 
   /// No description provided for @addGarment.
   ///
@@ -4058,6 +4034,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This outfit leaves this trip. Your suitcase and saved outfits stay as they are.'**
   String get removeTripOutfitBody;
+
+  /// No description provided for @tripOutfitNoLongerInTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit is no longer in this trip.'**
+  String get tripOutfitNoLongerInTrip;
 
   /// No description provided for @tripOutfitFallbackName.
   ///
@@ -4748,6 +4730,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Today\'s free analyses are used up, and an analysis needs {cost} points. You have {balance}.'**
   String garmentAnalysisNotEnoughPointsBody(int cost, int balance);
+
+  /// No description provided for @matchThisLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Match This Look'**
+  String get matchThisLook;
+
+  /// No description provided for @chooseAnotherPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Another Photo'**
+  String get chooseAnotherPhoto;
+
+  /// No description provided for @matchALookPreviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make sure the whole outfit is clearly visible.'**
+  String get matchALookPreviewHint;
+
+  /// No description provided for @tripNoLongerExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip has been deleted.'**
+  String get tripNoLongerExists;
 }
 
 class _AppLocalizationsDelegate

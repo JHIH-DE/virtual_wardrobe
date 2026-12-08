@@ -77,6 +77,31 @@ void main() {
     expect(find.byType(Text), findsOneWidget);
   });
 
+  testWidgets('childFullWidth runs the child to the side edges, the header '
+      'keeps the padding', (tester) async {
+    const childKey = Key('child');
+    await pumpApp(
+      tester,
+      const Scaffold(
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: AppCardShell(
+            title: 'Title',
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+            childFullWidth: true,
+            child: SizedBox(key: childKey, height: 40),
+          ),
+        ),
+      ),
+    );
+    final card = tester.getRect(find.byType(AppCardShell));
+    final child = tester.getRect(find.byKey(childKey));
+    expect(child.left, card.left);
+    expect(child.right, card.right);
+    expect(child.bottom, card.bottom);
+    expect(tester.getRect(find.text('Title')).left, card.left + 16);
+  });
+
   testWidgets('a title-only card has no body gap', (tester) async {
     await pumpApp(tester, const Scaffold(body: AppCardShell(title: 'Title')));
     expect(find.text('Title'), findsOneWidget);

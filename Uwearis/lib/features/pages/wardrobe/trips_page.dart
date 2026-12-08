@@ -173,6 +173,7 @@ Future<bool> handleDeleteTrip(
     await TripService().deleteTrip(int.parse(trip.id));
     closeOverlay();
     trips.removeTrip(trip.id);
+    TripDetailNotifier.announceCollectionChanged(int.parse(trip.id));
     return true;
   } on AuthExpiredException {
     closeOverlay();

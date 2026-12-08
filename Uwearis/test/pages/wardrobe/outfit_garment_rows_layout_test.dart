@@ -15,6 +15,7 @@ import 'package:uwearis/features/widgets/common/cards/app_list_card.dart';
 import 'package:uwearis/features/widgets/common/cards/card_corner_badge.dart';
 import 'package:uwearis/features/widgets/common/cards/swipe_action_card.dart';
 import 'package:uwearis/features/widgets/garment/garment_image.dart';
+import 'package:uwearis/features/widgets/garment/outfit_garment_row.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -53,8 +54,15 @@ List<Garment> _closet(Locale locale) => locale.languageCode == 'zh'
       ];
 
 /// The garment row (its GestureDetector'd card) that shows [name].
-Finder _rowOf(String name) =>
-    find.ancestor(of: find.text(name), matching: find.byType(Container)).last;
+Finder _rowOf(String name) => find
+    .descendant(
+      of: find.ancestor(
+        of: find.text(name),
+        matching: find.byType(OutfitGarmentRow),
+      ),
+      matching: find.byType(Container),
+    )
+    .first;
 
 void _expectReadableRow(WidgetTester tester, String name) {
   final row = _rowOf(name);
@@ -116,6 +124,20 @@ void _expectReadableRow(WidgetTester tester, String name) {
 /// A closet garment that isn't in the outfit, so Add Garment stays enabled
 /// (with its arrow) instead of greying out as exhausted.
 final _spare = _garment(4, GarmentCategory.accessory, 'Wool Scarf', 'Scarf');
+
+void _expectGarmentListHeaderReadable(
+  WidgetTester tester,
+  AppLocalizations l10n,
+) {
+  expect(find.text(l10n.addGarment), findsNothing);
+  final list = find.byType(OutfitGarmentList);
+  final title = find.text(l10n.selectedItemsTitle);
+  final add = find.descendant(of: list, matching: find.text(l10n.add));
+  expectWithin(tester, title, list);
+  expectWithin(tester, add, list);
+  expectNoBrokenWords(tester, title);
+  expectNoBrokenWords(tester, add);
+}
 
 void _expectAddGarmentRowReadable(WidgetTester tester, AppLocalizations l10n) {
   final card = find.ancestor(
@@ -224,7 +246,7 @@ void main() {
           tester.element(find.byType(CreateOutfitPage)),
         );
 
-        _expectAddGarmentRowReadable(tester, l10n);
+        _expectGarmentListHeaderReadable(tester, l10n);
         final longName = closet.first.name;
         final row = _rowOf(longName);
         final card = find

@@ -204,10 +204,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outfitInsightsTemperatureTab => '溫度';
 
   @override
-  String get createOutfitModeAi => 'AI';
+  String get generateTryOnImageTitle => '生成 AI 試穿圖';
 
   @override
-  String get createOutfitModeManual => '手動';
+  String get generateTryOnImageSubtitle => '以你的虛擬模特兒展示這套穿搭。';
 
   @override
   String get createManualOutfitFailed => '無法建立這套穿搭，請再試一次。';
@@ -344,9 +344,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get language => '語言';
-
-  @override
-  String get selectLanguageTitle => '選擇語言';
 
   @override
   String get languageSystemDefault => '跟隨系統';
@@ -492,9 +489,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String outfitTitle(String style) {
     return '$style穿搭';
   }
-
-  @override
-  String get outfitDetailsTitle => '穿搭詳情';
 
   @override
   String garmentsCount(int count) {
@@ -1406,12 +1400,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selectAColor => '選擇顏色';
 
   @override
-  String get chooseColorTitle => '選擇顏色';
-
-  @override
-  String get chooseBackgroundTitle => '選擇背景';
-
-  @override
   String get backgroundCategoryAll => '全部';
 
   @override
@@ -1622,9 +1610,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selectAnOutfitTitle => '選擇穿搭';
 
   @override
-  String get selectVersionTitle => '選擇版本';
-
-  @override
   String get allItemsAlreadyInSuitcase => '此版本的單品都已在行李箱中。';
 
   @override
@@ -1706,6 +1691,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get addingOutfitEllipsis => '加入穿搭中…';
+
+  @override
+  String get selectedItemsTitle => '已選衣物';
 
   @override
   String get addGarment => '新增衣物';
@@ -2057,6 +2045,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get removeTripOutfitBody => '这套穿搭会从这趟旅行移除，行李箱与已保存的穿搭都不会变动。';
+
+  @override
+  String get tripOutfitNoLongerInTrip => '这套穿搭已不在这趟旅行中。';
 
   @override
   String tripOutfitFallbackName(int index) {
@@ -2464,6 +2455,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String garmentAnalysisNotEnoughPointsBody(int cost, int balance) {
     return '今天的免费分析次数已用完，分析需要 $cost 点，你目前有 $balance 点。';
   }
+
+  @override
+  String get matchThisLook => '比对这套穿搭';
+
+  @override
+  String get chooseAnotherPhoto => '换一张照片';
+
+  @override
+  String get matchALookPreviewHint => '请确认照片中能清楚看到整套穿搭。';
+
+  @override
+  String get tripNoLongerExists => '这趟旅行已被删除。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -2666,10 +2669,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get outfitInsightsTemperatureTab => '溫度';
 
   @override
-  String get createOutfitModeAi => 'AI';
+  String get generateTryOnImageTitle => '生成 AI 試穿圖';
 
   @override
-  String get createOutfitModeManual => '手動';
+  String get generateTryOnImageSubtitle => '以你的虛擬模特兒展示這套穿搭。';
 
   @override
   String get createManualOutfitFailed => '無法建立這套穿搭，請再試一次。';
@@ -2806,9 +2809,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get language => '語言';
-
-  @override
-  String get selectLanguageTitle => '選擇語言';
 
   @override
   String get languageSystemDefault => '跟隨系統';
@@ -2954,9 +2954,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String outfitTitle(String style) {
     return '$style穿搭';
   }
-
-  @override
-  String get outfitDetailsTitle => '穿搭詳情';
 
   @override
   String garmentsCount(int count) {
@@ -3868,12 +3865,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get selectAColor => '選擇顏色';
 
   @override
-  String get chooseColorTitle => '選擇顏色';
-
-  @override
-  String get chooseBackgroundTitle => '選擇背景';
-
-  @override
   String get backgroundCategoryAll => '全部';
 
   @override
@@ -4084,9 +4075,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get selectAnOutfitTitle => '選擇穿搭';
 
   @override
-  String get selectVersionTitle => '選擇版本';
-
-  @override
   String get allItemsAlreadyInSuitcase => '此版本的單品都已在行李箱中。';
 
   @override
@@ -4168,6 +4156,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get addingOutfitEllipsis => '加入穿搭中…';
+
+  @override
+  String get selectedItemsTitle => '已選衣物';
 
   @override
   String get addGarment => '新增衣物';
@@ -4519,6 +4510,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get removeTripOutfitBody => '這套穿搭會從這趟旅行移除，行李箱與已儲存的穿搭都不會變動。';
+
+  @override
+  String get tripOutfitNoLongerInTrip => '這套穿搭已不在這趟旅行中。';
 
   @override
   String tripOutfitFallbackName(int index) {
@@ -4926,4 +4920,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String garmentAnalysisNotEnoughPointsBody(int cost, int balance) {
     return '今天的免費分析次數已用完，分析需要 $cost 點，你目前有 $balance 點。';
   }
+
+  @override
+  String get matchThisLook => '比對這套穿搭';
+
+  @override
+  String get chooseAnotherPhoto => '換一張照片';
+
+  @override
+  String get matchALookPreviewHint => '請確認照片中能清楚看到整套穿搭。';
+
+  @override
+  String get tripNoLongerExists => '這趟旅行已被刪除。';
 }

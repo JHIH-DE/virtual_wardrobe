@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:uwearis/core/providers/daily_outfit_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
+import 'package:uwearis/core/providers/trip_detail_provider.dart';
 import 'package:uwearis/data/outfit.dart';
+import 'package:uwearis/data/trip_outfit.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
@@ -28,8 +30,13 @@ class _FakeOutfitsNotifier extends OutfitsNotifier {
 Outfit _outfit(int id) =>
     Outfit(id: id, groupId: id, imageUrl: 'https://example.com/$id.jpg');
 
-Map<String, dynamic> _outfitJson(int id, {bool isFavorite = false}) => {
+Map<String, dynamic> _outfitJson(
+  int id, {
+  bool isFavorite = false,
+  int? tripPlanId,
+}) => {
   'outfit_id': id,
+  'trip_plan_id': ?tripPlanId,
   'group_id': id,
   'group_type': 'general',
   'status': 'completed',
@@ -49,11 +56,16 @@ class _Backend {
   List<int>? Function(int alternatives)? onGenerate;
   final generateAlternatives = <int>[];
   final favorites = <int>{};
+  // Outfit id → the trip it was picked from.
+  final tripOf = <int, int>{};
   int? patchStatus;
   var getCount = 0;
 
-  Map<String, dynamic> _planJson(int id) =>
-      _outfitJson(id, isFavorite: favorites.contains(id));
+  Map<String, dynamic> _planJson(int id) => _outfitJson(
+    id,
+    isFavorite: favorites.contains(id),
+    tripPlanId: tripOf[id],
+  );
 
   MockClient get client => MockClient((request) async {
     if (request.method == 'PATCH') {
@@ -107,7 +119,12 @@ Future<void> _withDaily(
   final fakeOutfits = _FakeOutfitsNotifier(outfits);
   return http.runWithClient(() async {
     final container = ProviderContainer(
-      overrides: [outfitsProvider.overrideWith(() => fakeOutfits)],
+      overrides: [
+        outfitsProvider.overrideWith(() => fakeOutfits),
+        tripDetailProvider.overrideWithBuild(
+          (_, _) => const TripOutfitCollection(),
+        ),
+      ],
     );
     addTearDown(container.dispose);
     await container.read(dailyOutfitProvider.future);
@@ -229,6 +246,31 @@ void main() {
 
       expect(backend.getCount - before, 0);
       expect(_ids(c), [1, 2]);
+    });
+  });
+
+  test("a write to the trip of a trip outfit in today's plan re-reads "
+      'today; another trip costs nothing', () {
+    final backend = _Backend(plan: [1, 2])..tripOf[2] = 7;
+    return _withDaily(backend, [_outfit(1)], (c, _) async {
+      await c.read(tripDetailProvider(8).future);
+      await c.read(tripDetailProvider(7).future);
+      final before = backend.getCount;
+
+      c
+          .read(tripDetailProvider(8).notifier)
+          .setCollection(const TripOutfitCollection());
+      await pumpEventQueue();
+      expect(backend.getCount - before, 0);
+
+      // Outfit 2 removed from trip 7, which drops it from today's plan.
+      backend.plan = [1];
+      c
+          .read(tripDetailProvider(7).notifier)
+          .setCollection(const TripOutfitCollection());
+      await pumpEventQueue();
+      expect(backend.getCount - before, 1);
+      expect(_ids(c), [1]);
     });
   });
 

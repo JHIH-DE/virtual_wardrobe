@@ -5,7 +5,6 @@ import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../buttons/accent_pill_button.dart';
 import '../images/refreshable_network_image.dart';
-import '../overlays/loading_overlay.dart';
 import 'card_corner_badge.dart';
 
 /// An AI-generated image, or an empty state with a Generate action.
@@ -17,9 +16,6 @@ class GeneratedImageCard extends StatelessWidget {
   /// outfit). Without it there's nothing to render; with it but no
   /// [imageUrl], it just hasn't been rendered yet.
   final bool hasAssignment;
-
-  final bool isLoading;
-  final String? jobStatus;
 
   /// Corner badge on the image; null hides it.
   final VoidCallback? onRegenerate;
@@ -75,8 +71,6 @@ class GeneratedImageCard extends StatelessWidget {
     super.key,
     this.imageUrl,
     this.hasAssignment = false,
-    this.isLoading = false,
-    this.jobStatus,
     this.onRegenerate,
     this.onGenerate,
     this.generateLabel,
@@ -133,7 +127,7 @@ class GeneratedImageCard extends StatelessWidget {
             onRefreshUrl: onRefreshUrl,
             onUrlRefreshed: onUrlRefreshed,
           ),
-          if (!isLoading && onRegenerate != null)
+          if (onRegenerate != null)
             Positioned(
               top: 12,
               right: 12,
@@ -149,10 +143,9 @@ class GeneratedImageCard extends StatelessWidget {
                 onTap: onRegenerate,
               ),
             ),
-          if (!isLoading && cornerAction != null)
+          if (cornerAction != null)
             // The pill's tap box adds 8px under it, so the visible gap is 12.
             Positioned(right: 12, bottom: 4, child: cornerAction!),
-          if (isLoading) LoadingOverlay(label: jobStatus ?? ''),
         ],
       ),
     );

@@ -33,6 +33,13 @@ class AppCardShell extends StatelessWidget {
   /// [Clip.antiAlias] when [child] paints its own background to the edge.
   final Clip clipBehavior;
 
+  /// [child] runs to the card's side edges, past [padding]'s left and right
+  /// (rows that paint their own shape edge to edge); the header keeps them.
+  final bool childFullWidth;
+
+  /// Between the header and [child].
+  final double headerGap;
+
   const AppCardShell({
     super.key,
     this.child,
@@ -45,6 +52,8 @@ class AppCardShell extends StatelessWidget {
     this.padding = const EdgeInsets.all(14),
     this.blurRadius = 8,
     this.clipBehavior = Clip.none,
+    this.childFullWidth = false,
+    this.headerGap = AppDimens.cardHeaderGap,
   }) : assert(child != null || title != null),
        assert(
          actionIcon == null || trailing == null,
@@ -58,7 +67,28 @@ class AppCardShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actionIcon = this.actionIcon;
-    final content = title == null ? child! : _buildWithHeader(actionIcon);
+    final Widget padded;
+    if (childFullWidth && title != null && child != null) {
+      final insets = padding.resolve(Directionality.of(context));
+      padded = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: insets.copyWith(bottom: 0),
+            child: _buildWithHeader(actionIcon, withChild: false),
+          ),
+          SizedBox(height: headerGap),
+          child!,
+          SizedBox(height: insets.bottom),
+        ],
+      );
+    } else {
+      padded = Padding(
+        padding: padding,
+        child: title == null ? child! : _buildWithHeader(actionIcon),
+      );
+    }
     return Container(
       width: double.infinity,
       clipBehavior: clipBehavior,
@@ -74,10 +104,10 @@ class AppCardShell extends StatelessWidget {
         ],
       ),
       child: actionIcon == null
-          ? Padding(padding: padding, child: content)
+          ? padded
           : Stack(
               children: [
-                Padding(padding: padding, child: content),
+                padded,
                 Positioned(
                   top: 0,
                   right: 0,
@@ -100,7 +130,7 @@ class AppCardShell extends StatelessWidget {
     );
   }
 
-  Widget _buildWithHeader(Widget? actionIcon) {
+  Widget _buildWithHeader(Widget? actionIcon, {bool withChild = true}) {
     final trailing = this.trailing;
     final child = this.child;
     return Column(
@@ -128,10 +158,7 @@ class AppCardShell extends StatelessWidget {
               ),
           ],
         ),
-        if (child != null) ...[
-          const SizedBox(height: AppDimens.cardHeaderGap),
-          child,
-        ],
+        if (withChild && child != null) ...[SizedBox(height: headerGap), child],
       ],
     );
   }

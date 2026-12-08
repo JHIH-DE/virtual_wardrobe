@@ -11,7 +11,8 @@ import '../utils/debug_log.dart';
 import 'base_service.dart';
 
 /// `/daily_outfits`: a day's options point at the user's own `general`
-/// outfits, picked server-side by rules (no AI render, no quota). Only
+/// outfits — during a trip, that trip's outfits first — picked server-side
+/// by rules (no AI render, no quota). Only
 /// [generate] creates a plan; nothing does it in the background.
 class DailyOutfitService with BaseService {
   static final String _baseUrl = '${AppConfig.fullApiUrl}/daily_outfits';

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
@@ -23,6 +22,7 @@ import '../../../core/services/base_service.dart';
 import '../../../core/services/garment_recommendation_service.dart';
 import '../../../core/services/match_look_service.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../../core/utils/generate_try_on_preference.dart';
 import '../../../core/utils/remaining_points.dart';
 import '../../../core/utils/try_on_mixin.dart';
 import '../../../data/background_option.dart';
@@ -35,17 +35,14 @@ import '../../../data/style_type.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/style_type_localization.dart';
-import '../../widgets/common/app_divider.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
-import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
-import '../../widgets/common/buttons/segmented_switch.dart';
 import '../settings/my_outfit_profile_page.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/cards/swipe_action_card.dart';
 import '../../widgets/common/cards/category_tag.dart';
-import '../../widgets/common/field_label.dart';
 import '../../widgets/common/fields/labeled_field.dart';
 import '../../widgets/common/fields/picker_field.dart';
 import '../../widgets/common/images/dashed_border_painter.dart';
@@ -63,8 +60,10 @@ import '../../widgets/common/section_title.dart';
 import '../../widgets/garment/garment_adjustment_sheet.dart';
 import '../../widgets/garment/outfit_garment_row.dart';
 import '../../widgets/outfit/outfit_background_field.dart';
+import '../../widgets/outfit/try_on_settings_card.dart';
 import '../common/camera_capture_page.dart' show CameraFrameRatio;
 import 'create_outfit_selection.dart';
+import 'match_a_look_preview_page.dart';
 import 'outfit_details_page.dart';
 import 'select_garment_page.dart' show SelectGarmentPage;
 
@@ -174,9 +173,14 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   bool _adjustSheetInFlight = false;
   bool _aiStylingDialogOpen = false;
   bool _waitingForCloset = false;
-  // Manual hides Finish with AI and the background picker; the render then
-  // uses the starting background, never a pick made in AI mode.
+  // The try-on switch off. Hides the background picker and adjustments; the
+  // render then uses the starting background, never a pick made with it on.
   bool _isManualMode = false;
+  // Create waits for it, so a stored "off" is never run as a try-on.
+  bool _generateTryOnLoaded = false;
+  Future<void>? _generateTryOnLoad;
+  // A toggle made before the stored value arrives wins over it.
+  bool _generateTryOnTouched = false;
   bool _isCreatingManually = false;
 
   AppLocalizations get _l10n => AppLocalizations.of(context);
@@ -336,6 +340,13 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     for (final e in _initialAdjustments.entries) {
       _garmentAdjustments[e.key] = {...e.value};
     }
+    final storedTryOn = GenerateTryOnPreference.cached;
+    if (storedTryOn != null) {
+      _isManualMode = !storedTryOn;
+      _generateTryOnLoaded = true;
+    } else {
+      _generateTryOnLoad = _loadGenerateTryOnPreference();
+    }
     // No closet refresh here: Add Garment checks freshness itself, so
     // opening the page doesn't block on a reload.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -344,6 +355,24 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         _startMatchALookFlow(initialImagePath: sharedPath);
       }
     });
+  }
+
+  Future<void> _loadGenerateTryOnPreference() async {
+    final generateTryOn = await GenerateTryOnPreference.read();
+    if (!mounted) return;
+    setState(() {
+      _generateTryOnLoaded = true;
+      if (!_generateTryOnTouched) _isManualMode = !generateTryOn;
+    });
+  }
+
+  void _setGenerateTryOn(bool generateTryOn) {
+    _generateTryOnTouched = true;
+    setState(() {
+      _generateTryOnLoaded = true;
+      _isManualMode = !generateTryOn;
+    });
+    GenerateTryOnPreference.write(generateTryOn);
   }
 
   // Accessories are out of Match a Look's scope, so that role is never
@@ -373,7 +402,9 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   int get _aiPickedCount =>
       _outfit.garments.where((g) => _aiPickedIds.contains(g.id)).length;
 
-  /// [initialImagePath] skips the camera/album picker.
+  /// [initialImagePath] skips the camera/album picker. A look already
+  /// matched stays until the new photo is confirmed and consented to, so
+  /// backing out anywhere keeps the paid result.
   Future<void> _startMatchALookFlow({String? initialImagePath}) async {
     final imagePath =
         initialImagePath ??
@@ -384,11 +415,17 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
           cameraFrameRatio: CameraFrameRatio.portrait,
         );
     if (imagePath == null || !mounted) return;
-    await _runMatchALook(imagePath);
+    final confirmedPath = await MatchALookPreviewPage.show(context, imagePath);
+    if (confirmedPath == null || !mounted) return;
+    if (!await ensureAiConsent(context) || !mounted) return;
+    if (_referenceImagePath != null) {
+      await _clearMatchALookSession();
+      if (!mounted) return;
+    }
+    await _runMatchALook(confirmedPath);
   }
 
   Future<void> _runMatchALook(String imagePath) async {
-    if (!await ensureAiConsent(context) || !mounted) return;
     setState(() => _matchALookStatus = _MatchALookStatus.analyzing);
     try {
       // Two calls: upload/analyze the reference, then match the closet
@@ -504,12 +541,6 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     } catch (_) {
       // Best-effort.
     }
-  }
-
-  Future<void> _changeReferenceLook() async {
-    await _clearMatchALookSession();
-    if (!mounted) return;
-    await _startMatchALookFlow();
   }
 
   /// Core slots and accessories as one list — the backend takes a single
@@ -817,16 +848,33 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
           : _l10n.quickActionAddOutfit,
       onBack: widget.onBack,
       actions: [
-        ActionDiscButton(
-          tooltip: _l10n.matchALookTitle,
-          icon: const Icon(
-            LucideIcons400.camera,
-            size: ActionDisc.iconSize,
-            color: AppColors.icon,
-          ),
-          onPressed: _referenceImagePath != null
-              ? _changeReferenceLook
-              : _startMatchALookFlow,
+        AppPopupMenu<_OutfitTool>(
+          variant: AppPopupMenuVariant.toolbar,
+          onSelected: _runOutfitTool,
+          items: [
+            AppPopupMenu.item(
+              value: _OutfitTool.aiStyling,
+              icon: const Icon(
+                Icons.auto_awesome_outlined,
+                size: 20,
+                color: AppColors.icon,
+              ),
+              label: _l10n.finishOutfit,
+              enabled:
+                  !isOutfitLoading &&
+                  !_isCompletingWithAi &&
+                  !_waitingForCloset,
+            ),
+            AppPopupMenu.item(
+              value: _OutfitTool.matchALook,
+              icon: const Icon(
+                Icons.photo_camera_outlined,
+                size: 20,
+                color: AppColors.icon,
+              ),
+              label: _l10n.matchALookTitle,
+            ),
+          ],
         ),
       ],
     );
@@ -910,11 +958,12 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   ) {
     return [
       _hInset(
-        SegmentedSwitch(
-          labels: [_l10n.createOutfitModeAi, _l10n.createOutfitModeManual],
-          selectedIndex: _isManualMode ? 1 : 0,
-          onSelected: (i) => setState(() => _isManualMode = i == 1),
-          expand: true,
+        TryOnSettingsCard(
+          generateTryOn: !_isManualMode,
+          onGenerateTryOnChanged: isOutfitLoading ? null : _setGenerateTryOn,
+          selectedBackground: _resolveBackground().shown,
+          backgroundLoading: ref.read(_backgroundsSource).isLoading,
+          onBackgroundTap: isOutfitLoading ? null : _openBackgroundPicker,
         ),
       ),
       const SizedBox(height: AppDimens.sectionSpacing),
@@ -923,29 +972,13 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
           _ReferenceLookCard(
             referenceImagePath: _referenceImagePath!,
             matchedSlotCount: _aiPickedCount,
-            onChange: _changeReferenceLook,
+            onChange: _startMatchALookFlow,
             onRemove: _clearMatchALookSession,
           ),
         ),
         const SizedBox(height: AppDimens.sectionSpacing),
       ],
-      if (!_isManualMode) ...[
-        _hInset(_buildAiStylingRow()),
-        const SizedBox(height: AppDimens.sectionSpacing),
-      ],
-      _hInset(FieldLabel(_l10n.outfitItemsLabel.toUpperCase())),
-      const SizedBox(height: AppDimens.cardHeaderGap),
       _hInset(_buildYourOutfitRow(adjustmentTable)),
-      if (!_isManualMode) ...[
-        _hInset(const AppDivider(spacing: AppDimens.sectionSpacing)),
-        _hInset(
-          OutfitBackgroundField(
-            selected: _resolveBackground().shown,
-            isLoading: ref.read(_backgroundsSource).isLoading,
-            onTap: isOutfitLoading ? null : _openBackgroundPicker,
-          ),
-        ),
-      ],
     ];
   }
 
@@ -964,19 +997,38 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     final entries = _outfitEntries();
     return Column(
       children: [
-        _buildAddGarmentRow(),
-        for (final entry in entries) ...[
-          const SizedBox(height: AppDimens.cardSpacing),
-          _buildOutfitGarmentRow(entry, adjustmentTable),
-        ],
+        if (entries.isEmpty)
+          _buildAddGarmentRow()
+        else
+          OutfitGarmentList(
+            title: _l10n.selectedItemsTitle,
+            trailing: TextActionBar(
+              actions: [
+                TextAction(
+                  icon: Icons.add,
+                  label: _l10n.add,
+                  onPressed: _canAddGarment
+                      ? () => _pickGarmentForOutfit()
+                      : null,
+                ),
+              ],
+            ),
+            rows: [
+              for (final entry in entries)
+                _buildOutfitGarmentRow(entry, adjustmentTable),
+            ],
+          ),
       ],
     );
   }
 
+  bool get _canAddGarment =>
+      !isOutfitLoading &&
+      !_waitingForCloset &&
+      !(_garmentPool.isNotEmpty && _addGarmentCandidates().isEmpty);
+
   Widget _buildAddGarmentRow() {
-    final exhausted =
-        _garmentPool.isNotEmpty && _addGarmentCandidates().isEmpty;
-    final enabled = !isOutfitLoading && !_waitingForCloset && !exhausted;
+    final enabled = _canAddGarment;
     final iconColor = enabled ? AppColors.icon : AppColors.hintText;
     return Opacity(
       opacity: enabled ? 1 : 0.5,
@@ -1021,6 +1073,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     return SwipeActionCard(
       key: ValueKey((entry.slot, entry.topIndex, entry.accessoryIndex, g.id)),
       enabled: !isOutfitLoading,
+      slidingColor: AppColors.headerChipBackground,
       leadingActions: [
         if (canAdjust)
           SwipeAction(
@@ -1032,12 +1085,11 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       ],
       actions: [
         // The icon shows the current state; the label names the toggle.
-        if (!_isManualMode)
-          SwipeAction(
-            icon: locked ? Icons.lock_outline : Icons.lock_open,
-            label: locked ? _l10n.unlockGarment : _l10n.lockGarment,
-            onPressed: () => _toggleLock(g),
-          ),
+        SwipeAction(
+          icon: locked ? Icons.lock_outline : Icons.lock_open,
+          label: locked ? _l10n.unlockGarment : _l10n.lockGarment,
+          onPressed: () => _toggleLock(g),
+        ),
         SwipeAction(
           icon: Icons.delete_outline,
           label: _l10n.remove,
@@ -1048,6 +1100,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       child: OutfitGarmentRow(
         garment: g,
         category: entry.category,
+        variant: OutfitGarmentRowVariant.listItem,
         subtitleSuffix: adjustedCount > 0
             ? _l10n.garmentAdjustedCount(adjustedCount)
             : null,
@@ -1442,37 +1495,22 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     _pruneGarmentAdjustments();
   }
 
-  Widget _buildAiStylingRow() {
-    final enabled =
-        !isOutfitLoading && !_isCompletingWithAi && !_garmentPoolLoading;
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: AppListCard(
-        onTap: enabled ? _openAiStylingDialog : null,
-        showArrow: true,
-        minHeight: OutfitGarmentRow.minHeight,
-        leading: Container(
-          width: _addGarmentIconSize,
-          height: _addGarmentIconSize,
-          decoration: BoxDecoration(
-            color: AppColors.accentTint,
-            borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-          ),
-          child: const Icon(
-            Icons.auto_awesome,
-            size: 22,
-            color: AppColors.accent,
-          ),
-        ),
-        title: _l10n.finishOutfit,
-        child: Text(
-          _l10n.finishOutfitDescription,
-          style: AppTextStyle.regular14.copyWith(
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ),
-    );
+  Future<void> _runOutfitTool(_OutfitTool tool) async {
+    switch (tool) {
+      case _OutfitTool.aiStyling:
+        if (isOutfitLoading || _isCompletingWithAi || _waitingForCloset) {
+          return;
+        }
+        // Like Add Garment: a closet still loading is waited for, with its
+        // overlay, rather than the pick doing nothing.
+        if (_garmentPoolLoading &&
+            (!await _ensureFreshGarments() || !mounted)) {
+          return;
+        }
+        await _openAiStylingDialog();
+      case _OutfitTool.matchALook:
+        await _startMatchALookFlow();
+    }
   }
 
   /// Done keeps the picks and runs AI Styling; Cancel discards them.
@@ -1658,6 +1696,11 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   /// instead. Needs every core category the closet has; a closet with none
   /// of them falls back to "at least 2 garments".
   Future<void> _onCreatePressed() async {
+    // Which mode Create runs in isn't known until the preference is read.
+    if (!_generateTryOnLoaded) {
+      await _generateTryOnLoad;
+      if (!mounted) return;
+    }
     if (isOutfitLoading ||
         _garmentPoolLoading ||
         _tryOnRequested ||
@@ -1857,3 +1900,5 @@ typedef _BackgroundChoice = ({
   BackgroundOption? starting,
   int? toSend,
 });
+
+enum _OutfitTool { aiStyling, matchALook }

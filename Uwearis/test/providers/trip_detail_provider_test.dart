@@ -237,4 +237,34 @@ void main() {
       }, () => client);
     },
   );
+
+  test('a reload that finds outfits added or gone announces the trip; '
+      'an unchanged one does not', () {
+    var outfits = [
+      _outfit(1, [1]),
+    ];
+    final mock = mockCollection(() => _collection(outfits: outfits));
+    return http.runWithClient(() async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final sub = container.listen(tripDetailProvider(7), (_, _) {});
+      addTearDown(sub.close);
+      await container.read(tripDetailProvider(7).future);
+      final announced = <int>[];
+      final changes = TripDetailNotifier.collectionChanges.listen(
+        announced.add,
+      );
+      addTearDown(changes.cancel);
+      final notifier = container.read(tripDetailProvider(7).notifier);
+
+      await notifier.reloadTripDetail();
+      await Future<void>.delayed(Duration.zero);
+      expect(announced, isEmpty);
+
+      outfits = [];
+      await notifier.reloadTripDetail();
+      await Future<void>.delayed(Duration.zero);
+      expect(announced, [7]);
+    }, () => mock.client);
+  });
 }
