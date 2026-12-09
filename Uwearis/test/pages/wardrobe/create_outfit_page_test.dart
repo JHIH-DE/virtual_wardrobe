@@ -147,12 +147,12 @@ const _backgrounds = [
   ),
 ];
 
-/// The Reference Look card's own "⋮" (the app bar has another).
-Finder _referenceLookMenu() => find.descendant(
+/// The Reference Look card's remove button.
+Finder _removeReferenceLook() => find.descendant(
   of: find.byWidgetPredicate(
-    (w) => w.runtimeType.toString() == '_ReferenceLookCard',
+    (w) => w.runtimeType.toString() == '_ReferenceLookSection',
   ),
-  matching: find.byIcon(Icons.more_vert),
+  matching: find.byIcon(Icons.close),
 );
 
 /// Add Garment's card while nothing is picked, else the list's Add action.
@@ -440,26 +440,22 @@ void main() {
       findsNWidgets(3),
     );
     final dividers = find.descendant(of: list, matching: find.byType(Divider));
-    // One under the header, then one between each pair of rows.
-    expect(dividers, findsNWidgets(3));
+    // Only between rows: none under the header or after the last row.
+    expect(dividers, findsNWidgets(2));
     List<bool> shown() => [
       for (final d in tester.widgetList<Divider>(dividers))
         d.color != Colors.transparent,
     ];
-    expect(shown(), [true, true, true]);
+    expect(shown(), [true, true]);
 
-    // Sliding the middle row hides the hairlines on both sides of it.
+    // Sliding a row keeps the hairlines on both sides of it.
     final middle = find.descendant(
       of: list,
       matching: find.byType(SwipeActionCard),
     );
     await tester.drag(middle.at(1), const Offset(-300, 0));
     await tester.pumpAndSettle();
-    expect(shown(), [true, false, false]);
-
-    await tester.drag(middle.at(1), const Offset(300, 0), warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(shown(), [true, true, true]);
+    expect(shown(), [true, true]);
   });
 
   group('Manual mode', () {
@@ -3042,7 +3038,9 @@ void main() {
         expect(find.text('1 pieces matched'), findsOneWidget);
 
         // Changing the photo and backing out keeps the paid match.
-        await tester.tap(find.text('Change'));
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Match a Look'));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(AppDialog.dismissButtonKey));
         await tester.pumpAndSettle();
@@ -3050,9 +3048,7 @@ void main() {
         expect(find.text('1 pieces matched'), findsOneWidget);
         expect(sent.where((r) => r.startsWith('DELETE')), isEmpty);
 
-        await tester.tap(_referenceLookMenu());
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Remove Reference Look'));
+        await tester.tap(_removeReferenceLook());
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 
@@ -3141,6 +3137,16 @@ void main() {
           await tester.pump();
         }
         expect(find.text('2 pieces matched'), findsOneWidget);
+        // The reference look sits in the Selected Items card, above its title.
+        final referenceLook = find.descendant(
+          of: find.byType(OutfitGarmentList),
+          matching: find.text('Reference Look'),
+        );
+        expect(referenceLook, findsOneWidget);
+        expect(
+          tester.getTopLeft(referenceLook).dy,
+          lessThan(tester.getTopLeft(find.text('Selected Items')).dy),
+        );
 
         // Swap the matched top for Tee by hand.
         await tester.tap(find.text('Polo'));
@@ -3149,9 +3155,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('1 pieces matched'), findsOneWidget);
 
-        await tester.tap(_referenceLookMenu());
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Remove Reference Look'));
+        await tester.tap(_removeReferenceLook());
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 

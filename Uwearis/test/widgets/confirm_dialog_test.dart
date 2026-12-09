@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/app/theme/app_colors.dart';
+import 'package:uwearis/features/widgets/common/buttons/glass_fill.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/overlays/confirm_dialog.dart';
 
@@ -39,15 +40,13 @@ void main() {
   }
 
   Color? primaryFill(WidgetTester tester) => tester
-      .widget<ElevatedButton>(
+      .widget<GlassFill>(
         find.descendant(
           of: find.byType(AppDialog),
-          matching: find.byType(ElevatedButton),
+          matching: find.byType(GlassFill),
         ),
       )
-      .style!
-      .backgroundColor
-      ?.resolve({});
+      .color;
 
   testWidgets('Confirm returns true', (tester) async {
     final results = await open(tester);

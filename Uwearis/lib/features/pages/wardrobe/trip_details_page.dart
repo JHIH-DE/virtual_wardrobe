@@ -33,6 +33,7 @@ import '../../widgets/common/overlays/confirm_dialog.dart';
 import '../../widgets/common/overlays/app_snack_bar.dart';
 import '../../widgets/common/overlays/empty_state_placeholder.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
+import '../../widgets/common/overlays/inline_error_text.dart';
 import '../../widgets/common/overlays/loading_overlay.dart';
 import '../../widgets/common/overlays/text_input_dialog.dart';
 import '../../widgets/outfit/outfit_grid.dart';
@@ -318,7 +319,19 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
             final hasChange = legs.isNotEmpty && !_legsEqual(initialLegs, legs);
             return AppDialog(
               title: _l10n.editItinerary,
-              content: TripLegsEditor(legsNotifier: legsNotifier),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TripLegsEditor(legsNotifier: legsNotifier),
+                  // Every leg can be removed; Save stays off until one is back.
+                  if (legs.isEmpty)
+                    InlineErrorText(
+                      message: _l10n.tripNeedsDestination,
+                      padding: const EdgeInsets.only(top: 12),
+                    ),
+                ],
+              ),
               primaryLabel: _l10n.save,
               onPrimary: hasChange ? () => Navigator.pop(ctx, legs) : null,
             );

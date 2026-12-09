@@ -8,6 +8,7 @@ import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/outfit_group.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_outfit_version_page.dart';
 import 'package:uwearis/features/widgets/common/carousel_dots_indicator.dart';
+import 'package:uwearis/features/widgets/garment/garment_detail_dialog.dart';
 
 import '../../helpers/fake_auth.dart';
 import '../../helpers/mock_http.dart';
@@ -94,6 +95,22 @@ void main() {
     await tester.pumpAndSettle();
     return () => popped;
   }
+
+  testWidgets('a garment opens the same dialog as Outfit Details, with View '
+      'Details', (tester) async {
+    final client = MockClient((_) async => http.Response('', 500));
+    await http.runWithClient(() async {
+      await pumpPage(
+        tester,
+        Outfit(id: 72, groupId: 41, imageUrl: '', garmentIds: const [1]),
+      );
+      await tester.tap(find.text('Tee'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GarmentDetailDialog), findsOneWidget);
+      expect(find.text('View Details'), findsOneWidget);
+    }, () => client);
+  });
 
   testWidgets('a group passed in shows every version at once, on the tapped '
       'one, even if the group fetch fails', (tester) async {

@@ -4,6 +4,7 @@ import 'package:uwearis/app/theme/app_colors.dart';
 import 'package:uwearis/app/theme/app_dimens.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/bottom_action_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/glass_fill.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../helpers/text_scale_harness.dart';
@@ -15,6 +16,9 @@ void main() {
       body: Padding(padding: const EdgeInsets.all(20), child: child),
     ),
   );
+
+  Color glassColor(WidgetTester tester) =>
+      tester.widget<GlassFill>(find.byType(GlassFill)).color;
 
   ButtonStyle styleOf(WidgetTester tester) =>
       tester.widget<ElevatedButton>(find.byType(ElevatedButton)).style!;
@@ -94,7 +98,7 @@ void main() {
     );
   });
 
-  testWidgets('primary is the default: accent fill with a white label', (
+  testWidgets('primary is the default: glass accent fill with a white label', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -102,7 +106,8 @@ void main() {
     );
 
     final style = styleOf(tester);
-    expect(style.backgroundColor!.resolve({}), AppColors.accent);
+    expect(glassColor(tester), AppColors.accent);
+    expect(style.backgroundColor!.resolve({}), Colors.transparent);
     expect(style.foregroundColor!.resolve({}), AppColors.textOnPrimary);
   });
 
@@ -252,37 +257,52 @@ void main() {
     }
   });
 
-  testWidgets('destructive: error fill with a light label; disabled matches '
-      'the disabled primary', (tester) async {
-    await tester.pumpWidget(
-      host(
-        ActionButton(
-          label: 'Delete',
-          variant: ActionButtonVariant.destructive,
-          onPressed: () {},
+  testWidgets(
+    'destructive: glass error fill with a light label; disabled matches '
+    'the disabled primary',
+    (tester) async {
+      await tester.pumpWidget(
+        host(
+          ActionButton(
+            label: 'Delete',
+            variant: ActionButtonVariant.destructive,
+            onPressed: () {},
+          ),
         ),
-      ),
-    );
-    var style = styleOf(tester);
-    expect(style.backgroundColor!.resolve({}), AppColors.error);
-    expect(style.foregroundColor!.resolve({}), AppColors.textOnPrimary);
+      );
+      var style = styleOf(tester);
+      expect(glassColor(tester), AppColors.error);
+      expect(style.backgroundColor!.resolve({}), Colors.transparent);
+      expect(style.foregroundColor!.resolve({}), AppColors.textOnPrimary);
 
-    await tester.pumpWidget(
-      host(
-        const ActionButton(
-          label: 'Delete',
-          variant: ActionButtonVariant.destructive,
+      await tester.pumpWidget(
+        host(
+          const ActionButton(
+            label: 'Delete',
+            variant: ActionButtonVariant.destructive,
+          ),
         ),
-      ),
-    );
-    style = styleOf(tester);
-    expect(
-      style.backgroundColor!.resolve({WidgetState.disabled}),
-      AppColors.borderSubtle,
-    );
-    expect(
-      style.foregroundColor!.resolve({WidgetState.disabled}),
-      AppColors.hintText,
-    );
+      );
+      style = styleOf(tester);
+      expect(
+        style.backgroundColor!.resolve({WidgetState.disabled}),
+        AppColors.borderSubtle,
+      );
+      expect(
+        style.foregroundColor!.resolve({WidgetState.disabled}),
+        AppColors.hintText,
+      );
+    },
+  );
+
+  testWidgets('toggling enabled keeps the same button state', (tester) async {
+    Widget button(VoidCallback? onPressed) =>
+        host(ActionButton(label: 'Save', onPressed: onPressed));
+    await tester.pumpWidget(button(null));
+    final before = tester.state(find.byType(ElevatedButton));
+    await tester.pumpWidget(button(() {}));
+    expect(tester.state(find.byType(ElevatedButton)), same(before));
+    await tester.pumpWidget(button(null));
+    expect(tester.state(find.byType(ElevatedButton)), same(before));
   });
 }

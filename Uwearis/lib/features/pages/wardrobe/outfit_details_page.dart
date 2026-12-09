@@ -48,7 +48,6 @@ import '../../widgets/common/overlays/loading_overlay.dart';
 import '../../widgets/common/overlays/save_changes_dialog.dart';
 import '../../widgets/common/overlays/text_input_dialog.dart';
 import '../../widgets/common/overlays/try_on_dialogs.dart';
-import '../../widgets/garment/garment_detail_dialog.dart';
 import 'garment_details_page.dart';
 import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_garment_section.dart';
@@ -1174,36 +1173,8 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
 
   /// A garment restored from the dialog ("Add Back to Closet") is swapped
   /// in locally so its warning badge clears without a re-fetch.
-  Future<void> _openGarmentDetail(Garment g) async {
-    final restored = await GarmentDetailDialog.show(
-      context,
-      g,
-      onViewDetails: () => _openGarmentDetailsPage(g),
-    );
-    if (restored == null || !mounted) return;
-    ref.read(garmentsProvider.notifier).updateGarment(restored);
-    _replaceGarment(restored);
-  }
-
-  /// Back returns here. Edits there sync garmentsProvider; a garment deleted
-  /// there is only hidden while this outfit uses it.
-  Future<void> _openGarmentDetailsPage(Garment g) async {
-    final id = g.id;
-    if (id == null) return;
-    final deleted = await GarmentDetailsPage.open(context, ref, g);
-    if (!mounted) return;
-    if (deleted) {
-      _replaceGarment(g.copyWith(isDeleted: true));
-      return;
-    }
-    // The list may be loading or failed: missing from it isn't deleted.
-    final latest = ref
-        .read(garmentsProvider)
-        .value
-        ?.where((existing) => existing.id == id)
-        .firstOrNull;
-    if (latest != null) _replaceGarment(latest);
-  }
+  Future<void> _openGarmentDetail(Garment g) =>
+      showGarmentDetailDialog(context, ref, g, onChanged: _replaceGarment);
 
   void _replaceGarment(Garment garment) {
     setState(() {

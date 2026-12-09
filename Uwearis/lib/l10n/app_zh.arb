@@ -249,7 +249,6 @@
       "count": { "type": "int" }
     }
   },
-  "change": "更換",
   "removeReferenceLook": "移除參考穿搭",
   "editPhoto": "編輯照片",
 
@@ -298,6 +297,7 @@
   "selected": "已選擇",
   "confirm": "確認",
   "addDestination": "新增目的地",
+  "tripNeedsDestination": "請至少新增一個目的地。",
 
   "camera": "拍照",
   "switchCamera": "切換鏡頭",

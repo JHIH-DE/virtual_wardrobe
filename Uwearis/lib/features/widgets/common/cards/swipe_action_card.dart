@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../../app/theme/app_colors.dart';
@@ -24,14 +23,6 @@ class SwipeAction {
     this.backgroundColor = AppColors.primary,
     this.iconColor = AppColors.textOnPrimary,
   });
-}
-
-/// Bubbles up from a [SwipeActionCard] whenever it leaves or returns to its
-/// resting position, so a list can restyle around a slid row.
-class SwipeSlidingNotification extends Notification {
-  final bool sliding;
-
-  const SwipeSlidingNotification(this.sliding);
 }
 
 /// A card that slides left to reveal round [actions] at its right end, and
@@ -86,30 +77,6 @@ class _SwipeActionCardState extends State<SwipeActionCard>
     vsync: this,
     duration: AppDurations.standard,
   );
-
-  bool _sliding = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_reportSliding);
-  }
-
-  void _reportSliding() {
-    final sliding = _controller.value != 0;
-    if (sliding == _sliding) return;
-    _sliding = sliding;
-    // didUpdateWidget resets the offset mid-build; a listener's setState
-    // then would be an error, so that report waits for the frame to end.
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) SwipeSlidingNotification(_sliding).dispatch(context);
-      });
-    } else {
-      SwipeSlidingNotification(sliding).dispatch(context);
-    }
-  }
 
   static double _widthOf(List<SwipeAction> actions) => actions.isEmpty
       ? 0

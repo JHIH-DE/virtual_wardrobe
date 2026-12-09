@@ -792,9 +792,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get change => 'Change';
-
-  @override
   String get removeReferenceLook => 'Remove Reference Look';
 
   @override
@@ -933,6 +930,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addDestination => 'Add Destination';
+
+  @override
+  String get tripNeedsDestination => 'Add at least one destination.';
 
   @override
   String get camera => 'Camera';

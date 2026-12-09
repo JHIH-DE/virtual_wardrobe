@@ -285,7 +285,6 @@
       "count": { "type": "int" }
     }
   },
-  "change": "Change",
   "removeReferenceLook": "Remove Reference Look",
   "editPhoto": "Edit Photo",
 
@@ -345,6 +344,7 @@
   "selected": "Selected",
   "confirm": "Confirm",
   "addDestination": "Add Destination",
+  "tripNeedsDestination": "Add at least one destination.",
 
   "camera": "Camera",
   "switchCamera": "Switch camera",

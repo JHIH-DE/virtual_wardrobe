@@ -18,13 +18,14 @@ import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/carousel_dots_indicator.dart';
 import '../../widgets/common/labeled_divider.dart';
-import '../../widgets/garment/garment_detail_dialog.dart';
 import '../../widgets/garment/garment_list_card.dart';
 import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/outfit/outfit_title.dart';
+import 'garment_details_page.dart';
 
-/// Pops with the version on screen to add to the trip, or null. Deliberately
-/// read-only (no favourite / regenerate / cover / delete).
+/// Pops with the version on screen to add to the trip, or null. The outfit
+/// itself is read-only here (no favourite / regenerate / cover / delete); a
+/// garment still opens Garment Details, as everywhere else.
 class TripOutfitVersionPage extends ConsumerStatefulWidget {
   final Outfit outfit;
 
@@ -200,7 +201,14 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage> {
                 ),
                 child: GarmentListCard(
                   garment: g,
-                  onTap: () => GarmentDetailDialog.show(context, g),
+                  // The list reads garmentsProvider, which Garment Details
+                  // keeps in sync.
+                  onTap: () => showGarmentDetailDialog(
+                    context,
+                    ref,
+                    g,
+                    onChanged: (_) {},
+                  ),
                 ),
               ),
           ],

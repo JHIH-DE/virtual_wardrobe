@@ -34,9 +34,9 @@ import '../../widgets/common/overlays/error_dialog.dart';
 import '../../widgets/common/overlays/error_state_widget.dart';
 import '../../widgets/common/overlays/loading_overlay.dart';
 import '../../widgets/common/overlays/try_on_dialogs.dart';
-import '../../widgets/garment/garment_detail_dialog.dart';
 import '../../widgets/garment/garment_list_card.dart';
 import '../../widgets/trip/trip_collection_actions.dart';
+import 'garment_details_page.dart';
 import 'outfit_edit_page.dart';
 
 enum _TripOutfitMenuAction { edit, keep, unkeep, remove }
@@ -275,6 +275,18 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
     );
   }
 
+  /// The trip's garments are its own copies, so a restore or an edit made in
+  /// Garment Details re-reads the trip to show it here.
+  Future<void> _openGarmentDetail(Garment g) {
+    final detailNotifier = ref.read(tripDetailProvider(tripId).notifier);
+    return showGarmentDetailDialog(
+      context,
+      ref,
+      g,
+      onChanged: (_) => unawaited(_reloadQuietly(detailNotifier)),
+    );
+  }
+
   Future<void> _reloadQuietly(TripDetailNotifier notifier) async {
     try {
       await notifier.reloadTripDetail(syncSavedOutfits: true);
@@ -424,7 +436,7 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
                     child: GarmentListCard(
                       garment: g,
                       isUnavailable: missingIds.contains(g.id),
-                      onTap: () => GarmentDetailDialog.show(context, g),
+                      onTap: () => _openGarmentDetail(g),
                     ),
                   ),
               ],

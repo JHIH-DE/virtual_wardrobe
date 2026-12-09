@@ -36,6 +36,9 @@ import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/style_type_localization.dart';
 import '../../widgets/common/app_popup_menu.dart';
+import '../../widgets/common/buttons/circle_icon_button.dart';
+import '../../widgets/common/cards/app_card_shell.dart';
+import '../../widgets/common/images/fullscreen_image_viewer.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../settings/my_outfit_profile_page.dart';
@@ -69,8 +72,6 @@ import 'select_garment_page.dart' show SelectGarmentPage;
 
 /// No error state: a failed match shows a dialog and drops back to [idle].
 enum _MatchALookStatus { idle, analyzing, matched }
-
-enum _ReferenceLookCardAction { remove }
 
 /// One "Outfit Items" row: a core slot pick ([slot] set; [topIndex] too for
 /// a top) or an accessory ([accessoryIndex] set).
@@ -967,17 +968,6 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         ),
       ),
       const SizedBox(height: AppDimens.sectionSpacing),
-      if (_referenceImagePath != null) ...[
-        _hInset(
-          _ReferenceLookCard(
-            referenceImagePath: _referenceImagePath!,
-            matchedSlotCount: _aiPickedCount,
-            onChange: _startMatchALookFlow,
-            onRemove: _clearMatchALookSession,
-          ),
-        ),
-        const SizedBox(height: AppDimens.sectionSpacing),
-      ],
       _hInset(_buildYourOutfitRow(adjustmentTable)),
     ];
   }
@@ -995,12 +985,25 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     Map<String, AdjustmentDefinition>? adjustmentTable,
   ) {
     final entries = _outfitEntries();
+    final referencePath = _referenceImagePath;
+    final referenceLook = referencePath == null
+        ? null
+        : _ReferenceLookSection(
+            referenceImagePath: referencePath,
+            matchedSlotCount: _aiPickedCount,
+            onRemove: _clearMatchALookSession,
+          );
     return Column(
       children: [
-        if (entries.isEmpty)
-          _buildAddGarmentRow()
-        else
+        if (entries.isEmpty) ...[
+          if (referenceLook != null) ...[
+            AppCardShell(padding: EdgeInsets.zero, child: referenceLook),
+            const SizedBox(height: AppDimens.sectionSpacing),
+          ],
+          _buildAddGarmentRow(),
+        ] else
           OutfitGarmentList(
+            top: referenceLook,
             title: _l10n.selectedItemsTitle,
             trailing: TextActionBar(
               actions: [
@@ -1786,107 +1789,76 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   }
 }
 
-/// Remove lives in the overflow menu by design, not as a visible button.
-class _ReferenceLookCard extends StatelessWidget {
+class _ReferenceLookSection extends StatelessWidget {
   final String referenceImagePath;
   final int matchedSlotCount;
-  final VoidCallback onChange;
   final VoidCallback onRemove;
 
-  const _ReferenceLookCard({
+  const _ReferenceLookSection({
     required this.referenceImagePath,
     required this.matchedSlotCount,
-    required this.onChange,
     required this.onRemove,
   });
 
-  static final BoxDecoration _cardDecoration = BoxDecoration(
-    gradient: const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [AppColors.surface, AppColors.uwearisCardTint],
-    ),
-    borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-    border: Border.all(color: AppColors.primary.withValues(alpha: 0.1)),
-    boxShadow: [
-      BoxShadow(
-        color: AppColors.primary.withValues(alpha: 0.06),
-        blurRadius: 16,
-        offset: const Offset(0, 6),
-      ),
-    ],
-  );
+  static const double _verticalPadding = 12;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDecoration,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.file(
-              File(referenceImagePath),
-              width: 64,
-              height: 64,
-              fit: BoxFit.cover,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome,
-                      size: 16,
-                      color: AppColors.icon,
-                    ),
-                    const SizedBox(width: 6),
-                    SectionTitle(l10n.referenceLookLabel),
-                  ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: OutfitGarmentList.inset,
+        vertical: _verticalPadding,
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: OutfitGarmentRow.minHeight - 2 * _verticalPadding,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            GestureDetector(
+              onTap: () => showFullscreenImageWidget(
+                context,
+                image: Image.file(
+                  File(referenceImagePath),
+                  fit: BoxFit.contain,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.piecesMatchedCount(matchedSlotCount),
-                  style: AppTextStyle.regular14.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: onChange,
-                  child: Text(
-                    l10n.change,
-                    style: AppTextStyle.bold14.copyWith(
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          AppPopupMenu<_ReferenceLookCardAction>(
-            onSelected: (action) {
-              switch (action) {
-                case _ReferenceLookCardAction.remove:
-                  onRemove();
-              }
-            },
-            items: [
-              AppPopupMenu.item(
-                value: _ReferenceLookCardAction.remove,
-                label: l10n.removeReferenceLook,
-                isDestructive: true,
               ),
-            ],
-          ),
-        ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+                child: Image.file(
+                  File(referenceImagePath),
+                  width: 56,
+                  height: 56,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionTitle(l10n.referenceLookLabel),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.piecesMatchedCount(matchedSlotCount),
+                    style: AppTextStyle.regular14.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            CircleIconButton(
+              icon: const Icon(Icons.close),
+              tooltip: l10n.removeReferenceLook,
+              discAlignment: Alignment.centerRight,
+              onPressed: onRemove,
+            ),
+          ],
+        ),
       ),
     );
   }

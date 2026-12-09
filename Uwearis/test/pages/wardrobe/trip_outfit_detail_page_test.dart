@@ -5,8 +5,11 @@ import 'package:http/testing.dart';
 import 'package:uwearis/core/providers/trip_detail_provider.dart';
 import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/data/trip_outfit.dart';
+import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_outfit_detail_page.dart';
 import 'package:uwearis/features/widgets/common/overlays/error_state_widget.dart';
+import 'package:uwearis/features/widgets/garment/garment_detail_dialog.dart';
+import 'package:uwearis/features/widgets/garment/garment_list_card.dart';
 import 'package:uwearis/l10n/generated/app_localizations_en.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -38,6 +41,75 @@ Map<String, dynamic> _outfitJson(int id, String name) => {
 
 void main() {
   setUp(setUpFakeAuth);
+
+  testWidgets('a garment opens the same dialog as Outfit Details, with View '
+      'Details', (tester) async {
+    await pumpApp(
+      tester,
+      const TripOutfitDetailPage(tripId: 7, tripOutfitId: 1),
+      overrides: [
+        tripDetailProvider.overrideWithBuild(
+          (_, _) => TripOutfitCollection.fromJson(
+            _collectionJson([_outfitJson(1, 'Airport Layers')]),
+          ),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(GarmentListCard));
+    await tester.tap(find.byType(GarmentListCard));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GarmentDetailDialog), findsOneWidget);
+    expect(find.text(AppLocalizationsEn().viewDetails), findsOneWidget);
+  });
+
+  testWidgets('View Details opens the closet garment, not the trip copy', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/garments/1')) {
+        return jsonResponse(
+          envelope({
+            'id': 1,
+            'name': 'Item 1',
+            'category': 'top',
+            'sub_category': 't_shirt',
+            'brand': 'Uniqlo',
+          }),
+        );
+      }
+      return jsonResponse(envelope(<String, dynamic>{}));
+    });
+    await http.runWithClient(() async {
+      await pumpApp(
+        tester,
+        const TripOutfitDetailPage(tripId: 7, tripOutfitId: 1),
+        overrides: [
+          tripDetailProvider.overrideWithBuild(
+            (_, _) => TripOutfitCollection.fromJson(
+              _collectionJson([_outfitJson(1, 'Airport Layers')]),
+            ),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(GarmentListCard));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppLocalizationsEn().viewDetails));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final page = tester.widget<GarmentDetailsPage>(
+        find.byType(GarmentDetailsPage),
+      );
+      expect(page.initialGarment.brand, 'Uniqlo');
+      expect(page.initialGarment.subCategory, 't_shirt');
+    }, () => client);
+  });
 
   testWidgets('a trip that fails to load shows an error, not an empty pop', (
     tester,

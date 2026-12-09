@@ -9,7 +9,6 @@ import '../../../data/garment.dart';
 import '../../../l10n/garment_localization.dart';
 import '../common/adaptive_side_layout.dart';
 import '../common/cards/app_card_shell.dart';
-import '../common/cards/swipe_action_card.dart';
 import 'garment_image.dart';
 
 enum OutfitGarmentRowVariant {
@@ -221,53 +220,45 @@ class OutfitGarmentRow extends ConsumerWidget {
 
 /// [rows] (usually [OutfitGarmentRow]s with
 /// [OutfitGarmentRowVariant.listItem], each possibly in a `SwipeActionCard`)
-/// in one card under [title], each preceded by a hairline. [trailing] sits
-/// beside the title (e.g. an Add action). A row slid open hides the
-/// hairlines above and below it.
-class OutfitGarmentList extends StatefulWidget {
+/// in one card under [title], split by hairlines. [trailing] sits
+/// beside the title (e.g. an Add action); [top] sits above the title,
+/// followed by a hairline.
+class OutfitGarmentList extends StatelessWidget {
   /// The header's and each list-item row's side inset.
   static const double inset = 16;
 
   final String title;
   final Widget? trailing;
   final List<Widget> rows;
+  final Widget? top;
 
   const OutfitGarmentList({
     super.key,
     required this.title,
     required this.rows,
     this.trailing,
+    this.top,
   });
 
   @override
-  State<OutfitGarmentList> createState() => _OutfitGarmentListState();
-}
-
-class _OutfitGarmentListState extends State<OutfitGarmentList> {
-  final Set<int> _sliding = {};
-
-  @override
-  void didUpdateWidget(OutfitGarmentList oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Rows are matched by position: one replaced by another key is disposed
-    // without reporting it stopped sliding.
-    final previous = oldWidget.rows;
-    final rows = widget.rows;
-    _sliding.removeWhere(
-      (i) =>
-          i >= rows.length ||
-          i >= previous.length ||
-          !Widget.canUpdate(previous[i], rows[i]),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    const inset = OutfitGarmentList.inset;
-    final trailing = widget.trailing;
-    final rows = widget.rows;
+    const divider = Divider(
+      height: 1,
+      thickness: 1,
+      indent: inset,
+      endIndent: inset,
+      color: AppColors.borderSubtle,
+    );
+    final top = this.top;
     return AppCardShell(
-      title: widget.title,
+      top: top == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [top, divider],
+            ),
+      title: title,
       trailing: trailing,
       padding: const EdgeInsets.fromLTRB(inset, 4, inset, 0),
       headerGap: 0,
@@ -277,25 +268,10 @@ class _OutfitGarmentListState extends State<OutfitGarmentList> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            Divider(
-              height: 1,
-              thickness: 1,
-              indent: inset,
-              endIndent: inset,
-              color: _sliding.contains(i) || _sliding.contains(i - 1)
-                  ? Colors.transparent
-                  : AppColors.borderSubtle,
-            ),
-            NotificationListener<SwipeSlidingNotification>(
-              onNotification: (n) {
-                setState(() {
-                  n.sliding ? _sliding.add(i) : _sliding.remove(i);
-                });
-                return true;
-              },
-              child: rows[i],
-            ),
+            if (i > 0) divider,
+            rows[i],
           ],
+          const SizedBox(height: 24),
         ],
       ),
     );

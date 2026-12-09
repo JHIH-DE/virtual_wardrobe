@@ -78,14 +78,6 @@ class AppColors {
   // SegmentedSwitch's track.
   static const Color segmentedTrack = Color(0xFFE6E3E0);
 
-  // AI call-out background.
-  static const Color uwearisCardTint = Color(0xFFF3EFE6);
-  static const LinearGradient uwearisGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [surface, uwearisCardTint],
-  );
-
   // CategoryTag (season/style/collection chips)
   static const Color tagBackground = Color(0xFFEFEAE2);
   static const Color tagText = Color(0xFF6F655A);

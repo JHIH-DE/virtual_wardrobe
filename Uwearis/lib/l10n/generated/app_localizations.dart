@@ -1503,12 +1503,6 @@ abstract class AppLocalizations {
   /// **'{count} pieces matched'**
   String piecesMatchedCount(int count);
 
-  /// No description provided for @change.
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get change;
-
   /// No description provided for @removeReferenceLook.
   ///
   /// In en, this message translates to:
@@ -1772,6 +1766,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add Destination'**
   String get addDestination;
+
+  /// No description provided for @tripNeedsDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one destination.'**
+  String get tripNeedsDestination;
 
   /// No description provided for @camera.
   ///

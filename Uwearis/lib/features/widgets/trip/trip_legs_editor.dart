@@ -14,19 +14,12 @@ import '../common/app_divider.dart';
 import 'trip_leg_date_range_picker.dart';
 
 /// Edits a trip's legs through [legsNotifier], which the hosting dialog
-/// reads on submit.
+/// reads on submit. Every leg can be removed; the host's submit gate must
+/// reject an empty list.
 class TripLegsEditor extends StatefulWidget {
   final ValueNotifier<List<TripLeg>> legsNotifier;
 
-  /// Lets the last leg be removed too: a new trip's own submit gate already
-  /// requires a leg, while a saved trip must always keep one.
-  final bool allowsEmpty;
-
-  const TripLegsEditor({
-    super.key,
-    required this.legsNotifier,
-    this.allowsEmpty = false,
-  });
+  const TripLegsEditor({super.key, required this.legsNotifier});
 
   @override
   State<TripLegsEditor> createState() => _TripLegsEditorState();
@@ -139,7 +132,6 @@ class _TripLegsEditorState extends State<TripLegsEditor> {
               icon: const Icon(Icons.close),
               discAlignment: Alignment.centerRight,
               tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-              enabled: widget.allowsEmpty || _legs.length > 1,
               onPressed: () => _removeLeg(index),
             ),
           ],

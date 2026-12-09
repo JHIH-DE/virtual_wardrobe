@@ -742,9 +742,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get change => '更換';
-
-  @override
   String get removeReferenceLook => '移除參考穿搭';
 
   @override
@@ -879,6 +876,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get addDestination => '新增目的地';
+
+  @override
+  String get tripNeedsDestination => '請至少新增一個目的地。';
 
   @override
   String get camera => '拍照';
@@ -3207,9 +3207,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get change => '更換';
-
-  @override
   String get removeReferenceLook => '移除參考穿搭';
 
   @override
@@ -3344,6 +3341,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get addDestination => '新增目的地';
+
+  @override
+  String get tripNeedsDestination => '請至少新增一個目的地。';
 
   @override
   String get camera => '拍照';

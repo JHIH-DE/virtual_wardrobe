@@ -11,6 +11,7 @@ import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/outfit_group.dart';
 import 'package:uwearis/features/pages/wardrobe/today_outfit_page.dart';
+import 'package:uwearis/features/widgets/garment/garment_detail_dialog.dart';
 import 'package:uwearis/features/widgets/outfit/outfit_tag_row.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -109,6 +110,21 @@ void main() {
       expect(find.text('Garments (1)'), findsOneWidget);
       expect(find.text('Tee'), findsOneWidget);
       expect(find.text('Jeans'), findsNothing);
+    }, _garmentClient);
+  });
+
+  testWidgets('a garment opens the same dialog as Outfit Details, with View '
+      'Details', (tester) async {
+    await http.runWithClient(() async {
+      useTallSurface(tester);
+      await pumpApp(tester, const TodayOutfitPage(), overrides: _overrides());
+      await _settle(tester);
+
+      await tester.tap(find.text('Tee'));
+      await _settle(tester);
+
+      expect(find.byType(GarmentDetailDialog), findsOneWidget);
+      expect(find.text('View Details'), findsOneWidget);
     }, _garmentClient);
   });
 

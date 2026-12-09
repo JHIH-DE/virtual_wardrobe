@@ -22,12 +22,12 @@ import '../../widgets/common/carousel_dots_indicator.dart';
 import '../../widgets/common/images/fullscreen_image_viewer.dart';
 import '../../widgets/common/images/refreshable_network_image.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
-import '../../widgets/garment/garment_detail_dialog.dart';
 import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_garment_section.dart';
 import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/outfit/outfit_tag_row.dart';
 import '../../widgets/outfit/outfit_tags_sheet.dart';
+import 'garment_details_page.dart';
 import 'outfit_details_page.dart';
 import 'trip_outfit_detail_page.dart';
 
@@ -293,15 +293,15 @@ class _TodayOutfitPageState extends ConsumerState<TodayOutfitPage> {
 
   /// "Add Back to Closet" on a soft-deleted garment swaps the restored one
   /// into [garmentsProvider] and every option's list here.
-  Future<void> _openGarmentDetail(Garment g) async {
-    final restored = await GarmentDetailDialog.show(context, g);
-    if (restored == null || !mounted) return;
-    ref.read(garmentsProvider.notifier).updateGarment(restored);
+  Future<void> _openGarmentDetail(Garment g) =>
+      showGarmentDetailDialog(context, ref, g, onChanged: _replaceGarment);
+
+  void _replaceGarment(Garment garment) {
     setState(() {
       _garmentsByOutfitId.updateAll(
         (_, garments) => [
           for (final existing in garments)
-            existing.id == restored.id ? restored : existing,
+            existing.id == garment.id ? garment : existing,
         ],
       );
     });

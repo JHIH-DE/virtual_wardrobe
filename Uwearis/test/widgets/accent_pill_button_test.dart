@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/app/theme/app_colors.dart';
 import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/glass_fill.dart';
 
 void main() {
   Widget host(Widget child) => MaterialApp(
@@ -17,7 +18,7 @@ void main() {
       .backgroundColor!
       .resolve({});
 
-  testWidgets('enabled: solid accent with a white label; taps fire onPressed', (
+  testWidgets('enabled: glass accent with a white label; taps fire onPressed', (
     tester,
   ) async {
     var taps = 0;
@@ -29,7 +30,11 @@ void main() {
 
     expect(find.text('Complete with AI'), findsOneWidget);
     expect(find.byType(Icon), findsNothing);
-    expect(fillColor(tester), AppColors.accent);
+    expect(
+      tester.widget<GlassFill>(find.byType(GlassFill)).color,
+      AppColors.accent,
+    );
+    expect(fillColor(tester), Colors.transparent);
     expect(labelColor(tester, 'Complete with AI'), AppColors.textOnPrimary);
 
     await tester.tap(find.byType(AccentPillButton));
@@ -90,5 +95,17 @@ void main() {
     );
 
     expect(find.text('Missing a core item'), findsNothing);
+  });
+
+  testWidgets('toggling enabled keeps the same button state', (tester) async {
+    Widget pill(bool enabled) => host(
+      AccentPillButton(label: 'Analyze', enabled: enabled, onPressed: () {}),
+    );
+    await tester.pumpWidget(pill(false));
+    final before = tester.state(find.byType(TextButton));
+    await tester.pumpWidget(pill(true));
+    expect(tester.state(find.byType(TextButton)), same(before));
+    await tester.pumpWidget(pill(false));
+    expect(tester.state(find.byType(TextButton)), same(before));
   });
 }

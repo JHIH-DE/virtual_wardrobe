@@ -133,6 +133,71 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
   ConsumerState<GarmentDetailsPage> createState() => _GarmentDetailsPageState();
 }
 
+/// [GarmentDetailDialog] for a garment inside an outfit, with View Details.
+/// [onChanged] gets the garment as it now is after a restore, an edit, or a
+/// delete there (`isDeleted: true`).
+///
+/// A trip's garments are partial copies, and Garment Details auto-saves
+/// every field, so View Details opens the closet's full garment instead.
+Future<void> showGarmentDetailDialog(
+  BuildContext context,
+  WidgetRef ref,
+  Garment garment, {
+  required ValueChanged<Garment> onChanged,
+}) async {
+  final restored = await GarmentDetailDialog.show(
+    context,
+    garment,
+    onViewDetails: () =>
+        _openFullGarmentDetails(context, ref, garment, onChanged),
+  );
+  if (restored == null || !context.mounted) return;
+  ref.read(garmentsProvider.notifier).updateGarment(restored);
+  onChanged(restored);
+}
+
+Future<void> _openFullGarmentDetails(
+  BuildContext context,
+  WidgetRef ref,
+  Garment garment,
+  ValueChanged<Garment> onChanged,
+) async {
+  final id = garment.id;
+  if (id == null) return;
+  Garment? closetGarment() =>
+      ref.read(garmentsProvider).value?.where((g) => g.id == id).firstOrNull;
+  Garment full;
+  try {
+    full =
+        closetGarment() ??
+        await GarmentService().getGarment(id, includeDeleted: true);
+  } on AuthExpiredException {
+    if (context.mounted) await AuthExpiredHandler.handle(context);
+    return;
+  } on SessionChangedException {
+    return;
+  } catch (e) {
+    debugLog('Failed to load garment $id: $e');
+    if (!context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+    await showErrorDialog(
+      context,
+      message: apiErrorMessage(l10n, e, fallback: l10n.failedToLoadGarments),
+    );
+    return;
+  }
+  if (!context.mounted) return;
+  final deleted = await GarmentDetailsPage.open(context, ref, full);
+  if (!context.mounted) return;
+  if (deleted) {
+    onChanged(full.copyWith(isDeleted: true));
+    return;
+  }
+  // The list may be loading or failed: missing from it isn't deleted.
+  final latest = closetGarment();
+  if (latest != null) onChanged(latest);
+}
+
 class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();

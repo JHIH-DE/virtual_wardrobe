@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/app/theme/app_colors.dart';
 import 'package:uwearis/app/theme/app_text_styles.dart';
+import 'package:uwearis/features/widgets/common/buttons/glass_fill.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 
 void main() {
   Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
-  ButtonStyle style(WidgetTester tester) =>
-      tester.widget<ElevatedButton>(find.byType(ElevatedButton)).style!;
+  Color glassColor(WidgetTester tester) =>
+      tester.widget<GlassFill>(find.byType(GlassFill)).color;
 
   testWidgets('enabled primary button is accent-colored and taps fire '
       'onPrimary', (tester) async {
@@ -24,7 +25,7 @@ void main() {
       ),
     );
 
-    expect(style(tester).backgroundColor?.resolve({}), AppColors.accent);
+    expect(glassColor(tester), AppColors.accent);
 
     await tester.tap(find.byType(ElevatedButton));
     expect(taps, 1);
@@ -157,7 +158,7 @@ void main() {
         ),
       ),
     );
-    expect(style(tester).backgroundColor?.resolve({}), AppColors.error);
+    expect(glassColor(tester), AppColors.error);
   });
 
   testWidgets('dismiss: cancel adds a Cancel under both buttons, and none in '

@@ -3,16 +3,17 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import 'glass_fill.dart';
 
 enum ActionButtonVariant {
-  /// Solid accent fill — the screen's main action.
+  /// Glass accent fill — the screen's main action.
   primary,
 
   /// Pale accent tint — an action that shouldn't compete with a primary one
   /// on the same screen.
   secondary,
 
-  /// Solid error fill — the main action when it deletes or can't be undone.
+  /// Glass error fill — the main action when it deletes or can't be undone.
   destructive,
 }
 
@@ -74,8 +75,10 @@ class ActionButton extends StatelessWidget {
         BorderSide.none,
       ),
     };
+    final glossy = !disabled && variant != ActionButtonVariant.secondary;
+    final radius = BorderRadius.circular(AppDimens.actionButtonRadius);
     var style = ElevatedButton.styleFrom(
-      backgroundColor: background,
+      backgroundColor: glossy ? Colors.transparent : background,
       foregroundColor: foreground,
       disabledBackgroundColor: background,
       disabledForegroundColor: foreground,
@@ -86,9 +89,7 @@ class ActionButton extends StatelessWidget {
         vertical: _labelVerticalPadding,
       ),
       side: border,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimens.actionButtonRadius),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: radius),
     );
     if (variant == ActionButtonVariant.secondary) {
       // The tint is the state feedback (no ripple); disabled is paler than
@@ -112,16 +113,22 @@ class ActionButton extends StatelessWidget {
       );
     }
     // Grows taller rather than truncating: a long or enlarged label wraps.
+    final button = ElevatedButton(
+      onPressed: onPressed,
+      style: style,
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: AppTextStyle.medium16.copyWith(color: foreground),
+      ),
+    );
     return SizedBox(
       width: double.infinity,
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: style,
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: AppTextStyle.medium16.copyWith(color: foreground),
-        ),
+      child: GlassFill(
+        color: background,
+        borderRadius: radius,
+        glossy: glossy,
+        child: button,
       ),
     );
   }

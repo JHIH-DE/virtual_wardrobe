@@ -40,6 +40,10 @@ class AppCardShell extends StatelessWidget {
   /// Between the header and [child].
   final double headerGap;
 
+  /// A section above the header, across the card's full width (past
+  /// [padding]). Not with [actionIcon].
+  final Widget? top;
+
   const AppCardShell({
     super.key,
     this.child,
@@ -54,10 +58,15 @@ class AppCardShell extends StatelessWidget {
     this.clipBehavior = Clip.none,
     this.childFullWidth = false,
     this.headerGap = AppDimens.cardHeaderGap,
+    this.top,
   }) : assert(child != null || title != null),
        assert(
          actionIcon == null || trailing == null,
          'A card has either an icon action or a trailing widget',
+       ),
+       assert(
+         actionIcon == null || top == null,
+         'The icon action is pinned to the card\'s top, over a top section',
        );
 
   /// Disc inset from the card's top and right edges.
@@ -89,6 +98,14 @@ class AppCardShell extends StatelessWidget {
         child: title == null ? child! : _buildWithHeader(actionIcon),
       );
     }
+    final top = this.top;
+    final Widget body = top == null
+        ? padded
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [top, padded],
+          );
     return Container(
       width: double.infinity,
       clipBehavior: clipBehavior,
@@ -104,10 +121,10 @@ class AppCardShell extends StatelessWidget {
         ],
       ),
       child: actionIcon == null
-          ? padded
+          ? body
           : Stack(
               children: [
-                padded,
+                body,
                 Positioned(
                   top: 0,
                   right: 0,
