@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -98,7 +100,7 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
                           inactiveIcon: Icons.checkroom_outlined,
                           label: l10n.navCloset,
                         ),
-                        const SizedBox(width: _centerButtonSize),
+                        SizedBox(width: _notchGapFor(context)),
                         _tab(
                           WardrobeTab.outfits,
                           activeIcon: Icons.style_rounded,
@@ -128,6 +130,17 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
         ),
       ),
     );
+  }
+
+  /// Wide enough that the highlights beside the notch keep
+  /// [NavBarTab.highlightInset] from it, as they do from the bar's edges.
+  double _notchGapFor(BuildContext context) {
+    const inset = NavBarTab.highlightInset;
+    final r = NavBarTab.highlightRadiusFor(context);
+    final toCenter = math.sqrt(
+      math.pow(_notchRadius + inset + r, 2) - math.pow(inset + r, 2),
+    );
+    return math.max(_centerButtonSize, 2 * (toCenter - r));
   }
 
   Widget _tab(

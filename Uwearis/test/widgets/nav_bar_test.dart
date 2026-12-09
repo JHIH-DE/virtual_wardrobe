@@ -87,6 +87,19 @@ void _expectHighlightCentered(WidgetTester tester) {
     expect(ink.top - bar.top, greaterThan(0));
     expect(ink.top - bar.top, closeTo(bar.bottom - ink.bottom, 0.5));
   }
+  // The outer tabs' highlight keeps the same gap from the bar's round ends.
+  Rect ink(Element e) => tester.getRect(
+    find.descendant(
+      of: find.byWidget(e.widget),
+      matching: find.byType(InkWell),
+    ),
+  );
+  final tabs = find.byType(NavBarTab).evaluate().toList();
+  final first = ink(tabs.first);
+  final last = ink(tabs.last);
+  final gap = first.top - bar.top;
+  expect(first.left - bar.left, closeTo(gap, 0.5));
+  expect(bar.right - last.right, closeTo(gap, 0.5));
 }
 
 /// Icons and labels stay clear of the round ends.
@@ -136,13 +149,15 @@ void main() {
   setUpAll(loadAppFont);
 
   for (final locale in [const Locale('en'), const Locale('zh', 'TW')]) {
-    testWidgets('390pt · 1.0× · $locale: every tab in both bars is the same '
-        '${NavBarTabRow.tabWidth}px', (tester) async {
+    testWidgets('390pt · 1.0× · $locale: every highlight in both bars is '
+        'the same width', (tester) async {
       applyLayoutCase(tester, (width: 390, scale: 1.0, locale: locale));
       await _pumpMain(tester);
-      expect(_tabWidths(tester, 4), everyElement(NavBarTabRow.tabWidth));
+      final main = _tabWidths(tester, 4);
+      expect(main, everyElement(closeTo(main.first, 0.01)));
       await _pumpExplore(tester);
-      expect(_tabWidths(tester, 5), everyElement(NavBarTabRow.tabWidth));
+      final explore = _tabWidths(tester, 5);
+      expect(explore, everyElement(closeTo(explore.first, 0.01)));
     });
   }
 
