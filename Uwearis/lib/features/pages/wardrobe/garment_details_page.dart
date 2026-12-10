@@ -60,6 +60,7 @@ import '../../widgets/garment/garment_image.dart';
 import '../../widgets/garment/garment_share_sheet.dart';
 import 'create_outfit_page.dart';
 import 'garment_outfits_page.dart';
+import '../../widgets/common/app_svg_icon.dart';
 
 enum _GarmentMenuAction { rename, viewOriginalPhoto, reanalyze, share, delete }
 
@@ -123,7 +124,7 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
       showFeedbackOverlay(
         context,
         message: AppLocalizations.of(context).itemDeleted,
-        imagePath: 'assets/images/delete_success.png',
+        imagePath: CommonIcons.deleteSuccess,
       );
     }
     return true;
@@ -1180,9 +1181,10 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
               ),
             ),
           ),
-          Image.asset(
-            'assets/images/arrow_down.png',
-            height: AppDimens.iconSmallSize,
+          const AppSvgIcon(
+            CommonIcons.arrowDown,
+            size: AppDimens.iconSmallSize,
+            color: AppColors.icon,
           ),
         ],
       ),

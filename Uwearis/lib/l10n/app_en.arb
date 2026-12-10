@@ -132,6 +132,8 @@
   "@adjustmentDefault": {"description": "Adjustment chip meaning no explicit pick: the backend's outfit-dependent default applies"},
   "garmentAdjustedCount": "{count, plural, =1{1 adjustment} other{{count} adjustments}}",
   "@garmentAdjustedCount": {"description": "Garment row note: how many adjustments are picked (Create Outfit) or were applied (Outfit Details)", "placeholders": {"count": {"type": "int"}}},
+  "garmentAdjustmentTag": "{name}: {option}",
+  "@garmentAdjustmentTag": {"description": "Create Outfit garment row tag: an adjustment's name and its picked option (e.g. Zipper: Open)", "placeholders": {"name": {"type": "String"}, "option": {"type": "String"}}},
   "adjustmentOptionsLoadFailed": "Couldn't load the styling options. Please try again.",
   "noGarmentAdjustments": "There’s nothing to adjust on this item yet.",
   "adjustmentNeedsLongTrousers": "Applies when worn with long trousers.",
@@ -730,7 +732,7 @@
   "photoPickFailed": "Couldn't open your photos. Check photo access for Uwearis in Settings and try again.",
   "reset": "Reset",
   "pinchToZoomHint": "Pinch to zoom the image to make sure the picture have the whole details.",
-  "retake": "Retake",
+  "openCamera": "Camera",
   "album": "Album",
 
   "heightHint": "Height",

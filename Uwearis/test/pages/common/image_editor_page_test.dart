@@ -287,7 +287,7 @@ void main() {
       WidgetTester tester,
       AppLocalizationsLookup l10n,
     ) async {
-      await tester.tap(find.text(l10n.retake));
+      await tester.tap(find.text(l10n.openCamera));
       await settleRoute(tester);
     }
 

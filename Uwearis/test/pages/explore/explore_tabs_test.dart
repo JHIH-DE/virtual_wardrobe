@@ -23,7 +23,10 @@ Future<void> _pumpShell(WidgetTester tester) async {
 
 Future<void> _tapTab(WidgetTester tester, String label) async {
   await tester.tap(
-    find.descendant(of: find.byType(ExploreNavBar), matching: find.text(label)),
+    find.descendant(
+      of: find.byType(ExploreNavBar),
+      matching: find.byTooltip(label),
+    ),
   );
   await tester.pump();
   await tester.pump();

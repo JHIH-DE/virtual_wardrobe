@@ -5,6 +5,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import 'app_text_field.dart';
+import '../app_svg_icon.dart';
 
 // Matches AppTextField/appInputDecoration's defaults so mixed text-field/
 // dropdown rows line up.
@@ -108,10 +109,10 @@ class _TapToPickField extends StatelessWidget {
                     ),
                   ),
                 ),
-                Image.asset(
-                  'assets/images/arrow_down.png',
-                  width: AppDimens.iconSmallSize,
-                  height: AppDimens.iconSmallSize,
+                const AppSvgIcon(
+                  CommonIcons.arrowDown,
+                  size: AppDimens.iconSmallSize,
+                  color: AppColors.icon,
                 ),
               ],
             ),

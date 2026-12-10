@@ -414,6 +414,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String garmentAdjustmentTag(String name, String option) {
+    return '$name: $option';
+  }
+
+  @override
   String get adjustmentOptionsLoadFailed =>
       'Couldn\'t load the styling options. Please try again.';
 
@@ -1973,7 +1978,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pinch to zoom the image to make sure the picture have the whole details.';
 
   @override
-  String get retake => 'Retake';
+  String get openCamera => 'Camera';
 
   @override
   String get album => 'Album';

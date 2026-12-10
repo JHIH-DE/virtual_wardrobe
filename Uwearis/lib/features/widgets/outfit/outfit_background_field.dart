@@ -218,6 +218,7 @@ class _BackgroundPickerState extends State<_BackgroundPicker> {
                 ? SizedBox(
                     height: _tabsHeight,
                     child: ChipTabRow<BackgroundCategory?>(
+                      variant: ChipTabRowVariant.sheet,
                       tabs: _tabs,
                       selected: _tab,
                       labelOf: (c) => c == null

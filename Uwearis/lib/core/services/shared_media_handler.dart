@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
-import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_dimens.dart';
 import '../../app/theme/app_text_styles.dart';
 import '../../app/wardrobe_shell.dart';
 import '../../features/widgets/common/overlays/app_dialog.dart';
@@ -71,10 +70,11 @@ class SharedMediaHandler {
                 Expanded(
                   child: DialogOptionCard(
                     variant: DialogOptionCardVariant.square,
-                    icon: const Icon(
-                      Icons.dry_cleaning_outlined,
-                      color: AppColors.icon,
-                      size: AppDimens.iconMediumSize,
+                    // Same Icons8 Retro set and size as the photo-source
+                    // dialog's camera / album.
+                    icon: SvgPicture.asset(
+                      'assets/icons/photo_source/add_clothing.svg',
+                      height: 36,
                     ),
                     label: Text(
                       l10n.quickActionAddClothing,
@@ -99,10 +99,11 @@ class SharedMediaHandler {
                 Expanded(
                   child: DialogOptionCard(
                     variant: DialogOptionCardVariant.square,
-                    icon: const Icon(
-                      Icons.auto_awesome,
-                      color: AppColors.icon,
-                      size: AppDimens.iconMediumSize,
+                    // Same Icons8 Retro set and size as the photo-source
+                    // dialog's camera / album.
+                    icon: SvgPicture.asset(
+                      'assets/icons/photo_source/match_a_look.svg',
+                      height: 36,
                     ),
                     label: Text(
                       l10n.matchALookTitle,

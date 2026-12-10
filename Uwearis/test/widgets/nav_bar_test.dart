@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/features/widgets/common/explore_nav_bar.dart';
 import 'package:uwearis/features/widgets/common/nav_bar_tab.dart';
@@ -22,18 +23,6 @@ List<double> _tabWidths(WidgetTester tester, int count) {
           )
           .width,
   ];
-}
-
-/// At the default text size no label is ever cut.
-void _expectWholeLabels(WidgetTester tester) {
-  for (final e in find.byType(NavBarTab).evaluate()) {
-    if (MediaQuery.textScalerOf(e).scale(1) != 1) return;
-    final label = find.descendant(
-      of: find.byWidget(e.widget),
-      matching: find.byType(Text),
-    );
-    expect(isTruncated(tester, label), isFalse);
-  }
 }
 
 /// Whether [p] is inside the stadium (round-ended pill) [bar].
@@ -102,17 +91,15 @@ void _expectHighlightCentered(WidgetTester tester) {
   expect(bar.right - last.right, closeTo(gap, 0.5));
 }
 
-/// Icons and labels stay clear of the round ends.
+/// Icons stay clear of the round ends.
 void _expectNothingClipped(WidgetTester tester) {
   final bar = tester.getRect(find.byType(NavBarGlass));
   final tabs = find.byType(NavBarTab);
-  for (final type in [Icon, Text]) {
-    _expectInsideStadium(
-      tester,
-      bar,
-      find.descendant(of: tabs, matching: find.byType(type)),
-    );
-  }
+  _expectInsideStadium(
+    tester,
+    bar,
+    find.descendant(of: tabs, matching: find.byType(SvgPicture)),
+  );
 }
 
 Future<void> _pumpMain(
@@ -148,6 +135,41 @@ Future<void> _pumpExplore(
 void main() {
   setUpAll(loadAppFont);
 
+  testWidgets('tabs show icons only, and the label stays for semantics', (
+    tester,
+  ) async {
+    await _pumpMain(tester);
+    expect(
+      find.descendant(of: find.byType(NavBarTab), matching: find.byType(Text)),
+      findsNothing,
+    );
+    final first = tester.widget<NavBarTab>(find.byType(NavBarTab).first);
+    expect(find.bySemanticsLabel(first.label), findsOneWidget);
+  });
+
+  testWidgets('only the selected tab keeps the pressed highlight', (
+    tester,
+  ) async {
+    await _pumpMain(tester, current: WardrobeTab.closet);
+    final highlight = Theme.of(
+      tester.element(find.byType(NavBarTab).first),
+    ).highlightColor;
+    final fills = [
+      for (final e in find.byType(NavBarTab).evaluate())
+        ((tester
+                    .widget<Ink>(
+                      find.descendant(
+                        of: find.byWidget(e.widget),
+                        matching: find.byType(Ink),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration?)
+            ?.color),
+    ];
+    expect(fills, [null, highlight, null, null]);
+  });
+
   for (final locale in [const Locale('en'), const Locale('zh', 'TW')]) {
     testWidgets('390pt · 1.0× · $locale: every highlight in both bars is '
         'the same width', (tester) async {
@@ -162,16 +184,13 @@ void main() {
   }
 
   for (final c in layoutCases) {
-    testWidgets('${describeCase(c)}: no overflow, and no label cut at the '
-        'default text size, and nothing clipped by the round ends', (
-      tester,
-    ) async {
+    testWidgets('${describeCase(c)}: no overflow, and nothing clipped by the '
+        'round ends', (tester) async {
       applyLayoutCase(tester, c);
       for (final tab in [WardrobeTab.home, WardrobeTab.tripPlanner]) {
         await _pumpMain(tester, current: tab);
         await tester.pumpAndSettle();
         _tabWidths(tester, 4);
-        _expectWholeLabels(tester);
         _expectNothingClipped(tester);
         _expectHighlightCentered(tester);
       }
@@ -179,7 +198,6 @@ void main() {
         await _pumpExplore(tester, current: tab);
         await tester.pumpAndSettle();
         _tabWidths(tester, 5);
-        _expectWholeLabels(tester);
         _expectNothingClipped(tester);
         _expectHighlightCentered(tester);
       }

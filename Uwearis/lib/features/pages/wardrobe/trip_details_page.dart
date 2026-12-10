@@ -237,10 +237,10 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
           items: [
             AppPopupMenu.item(
               value: _TripMenuAction.editName,
-              icon: Image.asset(
-                'assets/images/edit.png',
-                width: 20,
-                height: 20,
+              icon: const Icon(
+                Icons.edit_outlined,
+                size: 20,
+                color: AppColors.icon,
               ),
               label: _l10n.editTripName,
             ),

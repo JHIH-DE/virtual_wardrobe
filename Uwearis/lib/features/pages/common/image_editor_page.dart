@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
@@ -503,8 +504,11 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
       children: [
         Expanded(
           child: CommonButton(
-            label: Text(_l10n.retake, style: AppTextStyle.bold16),
-            icon: Image.asset('assets/images/camera.png', height: 32),
+            label: Text(_l10n.openCamera, style: AppTextStyle.bold16),
+            icon: SvgPicture.asset(
+              'assets/icons/photo_source/camera.svg',
+              height: 32,
+            ),
             onPressed: _handleRetake,
           ),
         ),
@@ -512,7 +516,10 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
         Expanded(
           child: CommonButton(
             label: Text(_l10n.album, style: AppTextStyle.bold16),
-            icon: Image.asset('assets/images/album.png', height: 32),
+            icon: SvgPicture.asset(
+              'assets/icons/photo_source/photo_gallery.svg',
+              height: 32,
+            ),
             onPressed: _handleAlbum,
           ),
         ),

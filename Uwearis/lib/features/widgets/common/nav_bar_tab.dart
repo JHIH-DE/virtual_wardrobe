@@ -2,15 +2,36 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_effects.dart';
-import '../../../app/theme/app_text_styles.dart';
+
+/// A nav bar tab's glyph pair: Icons8 SF Symbols-style Regular (inactive) /
+/// Regular Filled (active) SVGs in `assets/icons/nav/`,
+/// single-path black glyphs tinted at paint time by [NavBarTab]. Glyphs:
+/// home, wardrobe (closet), jacket (outfits), suitcase (trips), search
+/// (both states: the set has no filled one), shopping-bag, like (saved),
+/// inbox. Each viewBox is cropped to 57.8 of the 64 grid so the glyphs fill
+/// the slot like the Forma set did. Source: https://icons8.com, paid
+/// licence (no attribution needed).
+enum NavBarIcon {
+  home,
+  closet,
+  outfits,
+  trips,
+  search,
+  bag,
+  saved,
+  inbox;
+
+  String get activeAsset => 'assets/icons/nav/${name}_active.svg';
+  String get inactiveAsset => 'assets/icons/nav/${name}_inactive.svg';
+}
 
 /// One tab of the frosted bottom nav bars ([WardrobeNavBar], [ExploreNavBar]).
 class NavBarTab extends StatelessWidget {
-  final IconData activeIcon;
-  final IconData inactiveIcon;
+  final NavBarIcon icon;
   final String label;
   final bool isActive;
   final VoidCallback onTap;
@@ -23,8 +44,7 @@ class NavBarTab extends StatelessWidget {
 
   const NavBarTab({
     super.key,
-    required this.activeIcon,
-    required this.inactiveIcon,
+    required this.icon,
     required this.label,
     required this.isActive,
     required this.onTap,
@@ -32,8 +52,7 @@ class NavBarTab extends StatelessWidget {
        _trailingReach = 0;
 
   const NavBarTab._reaching({
-    required this.activeIcon,
-    required this.inactiveIcon,
+    required this.icon,
     required this.label,
     required this.isActive,
     required this.onTap,
@@ -44,8 +63,7 @@ class NavBarTab extends StatelessWidget {
 
   NavBarTab _reachingTo({double leading = 0, double trailing = 0}) =>
       NavBarTab._reaching(
-        activeIcon: activeIcon,
-        inactiveIcon: inactiveIcon,
+        icon: icon,
         label: label,
         isActive: isActive,
         onTap: onTap,
@@ -54,96 +72,69 @@ class NavBarTab extends StatelessWidget {
       );
 
   /// From the tab's top edge to its icon's top.
-  static const double _iconTop = 9;
+  static const double _iconTop = 12;
 
   /// The gap between the tap highlight and the bar's top edge — and, via
   /// [NavBarTabRow], its bottom edge too, so the highlight is centered.
   static const double highlightInset = 6;
   static const double _horizontalPadding = 4;
-  static const double _iconSize = 28;
-  static const double _labelGap = 3;
+  static const double _iconSize = 32;
 
-  /// Under the label.
-  static const double labelBottomPadding = 1;
-
-  /// The active label's style; text set on the label line beside the tabs
-  /// uses it too.
-  static TextStyle get labelStyle =>
-      AppTextStyle.regular13.copyWith(fontWeight: FontWeight.w700);
+  /// Under the icon.
+  static const double _bottomPadding = 6;
 
   /// The pill highlight's end radius: concentric with the bar's round ends.
   static double highlightRadiusFor(BuildContext context) =>
       (heightFor(context) - highlightInset) / 2;
 
-  /// This tab's height at [context]'s text scale.
-  static double heightFor(BuildContext context) {
-    final painter = TextPainter(
-      text: TextSpan(text: 'Ag', style: labelStyle),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final height =
-        _iconTop + _iconSize + _labelGap + painter.height + labelBottomPadding;
-    painter.dispose();
-    return height;
-  }
+  /// This tab's height. Icons don't follow the text scale, so neither does it.
+  static double heightFor(BuildContext context) =>
+      _iconTop + _iconSize + _bottomPadding;
 
-  /// The width this tab takes at [context]'s text scale when nothing
-  /// constrains it — measured with the active (bold) label, the wider one.
-  static double naturalWidthFor(BuildContext context, String label) {
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: labelStyle),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    // Rounded up: a box exactly the painted width can still ellipsize.
-    final width =
-        math.max(_iconSize, painter.width.ceilToDouble()) +
-        2 * _horizontalPadding;
-    painter.dispose();
-    return width;
-  }
+  /// The width this tab takes when nothing constrains it.
+  static double naturalWidthFor(BuildContext context) =>
+      _iconSize + 2 * _horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? AppColors.accent : AppColors.navBarInactive;
+    final color = isActive ? AppColors.icon : AppColors.navBarInactive;
+    final radius = BorderRadius.circular(highlightRadiusFor(context));
     return Semantics(
       selected: isActive,
       button: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: highlightInset),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(highlightRadiusFor(context)),
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              _horizontalPadding + _leadingReach,
-              _iconTop - highlightInset,
-              _horizontalPadding + _trailingReach,
-              labelBottomPadding,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isActive ? activeIcon : inactiveIcon,
-                  color: color,
-                  size: _iconSize,
+      label: label,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.only(top: highlightInset),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Ink(
+              decoration: BoxDecoration(
+                color: isActive ? Theme.of(context).highlightColor : null,
+                borderRadius: radius,
+              ),
+              child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  _horizontalPadding + _leadingReach,
+                  _iconTop - highlightInset,
+                  _horizontalPadding + _trailingReach,
+                  _bottomPadding,
                 ),
-                const SizedBox(height: _labelGap),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyle.regular13.copyWith(
-                    color: color,
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+                child: Center(
+                  heightFactor: 1,
+                  // The SVGs keep Material's ~2/24 inner padding, so they
+                  // fill the whole slot like the Icon they replaced.
+                  child: SvgPicture.asset(
+                    isActive ? icon.activeAsset : icon.inactiveAsset,
+                    width: _iconSize,
+                    height: _iconSize,
+                    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -156,13 +147,11 @@ class NavBarTab extends StatelessWidget {
 /// fixed-width [SizedBox] gap).
 ///
 /// Normally the tabs split the bar evenly, [NavBarTab.highlightInset] in from
-/// each end, so every highlight is the same pill. When that would cut a
-/// label or push the outer icon/label into the round end (narrow screen,
-/// enlarged text), readability wins: tabs get [tabWidth] or their own widths,
-/// each end inset just enough to clear the curve, and only if even those
-/// don't fit do they shrink in proportion with ellipsized labels.
+/// each end, so every highlight is the same pill. When that would push an
+/// outer icon into the round end (narrow screen), tabs get [tabWidth] or
+/// their own widths, each end inset just enough to clear the curve, and only
+/// if even those don't fit do they shrink in proportion.
 class NavBarTabRow extends StatelessWidget {
-  /// Fits the widest current label at the default text size.
   static const double tabWidth = 60;
 
   final List<Widget> children;
@@ -182,21 +171,18 @@ class NavBarTabRow extends StatelessWidget {
     double curveAt(double fromCenter) =>
         radius -
         math.sqrt(math.max(0, radius * radius - fromCenter * fromCenter));
-    final labelBottomCurve = curveAt(
-      radius - NavBarTab.highlightInset - NavBarTab.labelBottomPadding,
-    );
     final iconTopCurve = curveAt(radius - NavBarTab._iconTop);
+    final iconBottomCurve = curveAt(
+      radius - NavBarTab.highlightInset - NavBarTab._bottomPadding,
+    );
 
-    // The inset an outer tab [w] wide (natural width [natural]) needs so its
-    // centered icon and label clear the curve.
-    double endInset(double w, double natural) {
-      final label = natural - 2 * NavBarTab._horizontalPadding;
-      return [
-        0.0,
-        iconTopCurve - (w - NavBarTab._iconSize) / 2,
-        labelBottomCurve - (w - math.min(label, w)) / 2,
-      ].reduce(math.max);
-    }
+    // The inset an outer tab [w] wide needs so its centered icon clears the
+    // curve.
+    double endInset(double w, double natural) => [
+      0.0,
+      iconTopCurve - (w - NavBarTab._iconSize) / 2,
+      iconBottomCurve - (w - NavBarTab._iconSize) / 2,
+    ].reduce(math.max);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -204,8 +190,8 @@ class NavBarTabRow extends StatelessWidget {
         var fixed = 0.0;
         for (final child in children) {
           switch (child) {
-            case NavBarTab(:final label):
-              natural.add(NavBarTab.naturalWidthFor(context, label));
+            case NavBarTab():
+              natural.add(NavBarTab.naturalWidthFor(context));
             case SizedBox(:final width?):
               natural.add(null);
               fixed += width;
@@ -278,7 +264,7 @@ class NavBarTabRow extends StatelessWidget {
             widths[i] + (i == 0 ? startReach : 0) + (i == n - 1 ? endReach : 0),
         ];
         // Spare room widens the narrowest highlights first, so they come as
-        // close to one width as the labels allow.
+        // close to one width as the tabs allow.
         var highlights = least;
         if (!shrink) {
           final room = available - 2 * inset;

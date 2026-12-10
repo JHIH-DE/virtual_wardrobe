@@ -1061,6 +1061,27 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     );
   }
 
+  /// One tag per pick in the table's order ("Zipper: Open" — option labels
+  /// repeat across adjustments), then a count of any pick without a label
+  /// (the table not in yet, or a key / code it doesn't list), so every pick
+  /// that's sent shows.
+  List<String> _adjustmentDetails(
+    Map<String, int> picks,
+    Map<String, AdjustmentDefinition>? adjustmentTable,
+  ) {
+    if (picks.isEmpty) return const [];
+    final tags = <String>[];
+    for (final def in adjustmentTable?.values ?? <AdjustmentDefinition>[]) {
+      final code = picks[def.key];
+      if (code == null || def.label.isEmpty) continue;
+      final option = def.options.where((o) => o.code == code).firstOrNull;
+      if (option == null || option.label.isEmpty) continue;
+      tags.add(_l10n.garmentAdjustmentTag(def.label, option.label));
+    }
+    final unlabeled = picks.length - tags.length;
+    return [...tags, if (unlabeled > 0) _l10n.garmentAdjustedCount(unlabeled)];
+  }
+
   Widget _buildOutfitGarmentRow(
     _OutfitEntry entry,
     Map<String, AdjustmentDefinition>? adjustmentTable,
@@ -1068,9 +1089,9 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     final g = entry.garment;
     final locked = _isLocked(g);
     // Adjustments only shape the render, which Manual doesn't make.
-    final adjustedCount = _isManualMode
-        ? 0
-        : _effectiveAdjustments()[g.id]?.length ?? 0;
+    final picks = _isManualMode
+        ? const <String, int>{}
+        : _effectiveAdjustments()[g.id] ?? const <String, int>{};
     final canAdjust = !_isManualMode && _canAdjust(g, adjustmentTable);
 
     return SwipeActionCard(
@@ -1104,9 +1125,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         garment: g,
         category: entry.category,
         variant: OutfitGarmentRowVariant.listItem,
-        subtitleSuffix: adjustedCount > 0
-            ? _l10n.garmentAdjustedCount(adjustedCount)
-            : null,
+        details: _adjustmentDetails(picks, adjustmentTable),
         onTap: (isOutfitLoading || _waitingForCloset)
             ? null
             : () => _pickGarmentForOutfit(

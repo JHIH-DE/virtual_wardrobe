@@ -33,32 +33,27 @@ class ExploreNavBar extends StatelessWidget {
               children: [
                 _tab(
                   ExploreTab.home,
-                  activeIcon: Icons.home_rounded,
-                  inactiveIcon: Icons.home_outlined,
+                  icon: NavBarIcon.home,
                   label: l10n.navHome,
                 ),
                 _tab(
                   ExploreTab.search,
-                  activeIcon: Icons.search,
-                  inactiveIcon: Icons.search,
+                  icon: NavBarIcon.search,
                   label: l10n.exploreNavSearch,
                 ),
                 _tab(
                   ExploreTab.bag,
-                  activeIcon: Icons.shopping_bag,
-                  inactiveIcon: Icons.shopping_bag_outlined,
+                  icon: NavBarIcon.bag,
                   label: l10n.exploreNavBag,
                 ),
                 _tab(
                   ExploreTab.saved,
-                  activeIcon: Icons.favorite,
-                  inactiveIcon: Icons.favorite_border,
+                  icon: NavBarIcon.saved,
                   label: l10n.exploreNavSaved,
                 ),
                 _tab(
                   ExploreTab.inbox,
-                  activeIcon: Icons.inbox,
-                  inactiveIcon: Icons.inbox_outlined,
+                  icon: NavBarIcon.inbox,
                   label: l10n.exploreNavInbox,
                 ),
               ],
@@ -71,13 +66,11 @@ class ExploreNavBar extends StatelessWidget {
 
   Widget _tab(
     ExploreTab tab, {
-    required IconData activeIcon,
-    required IconData inactiveIcon,
+    required NavBarIcon icon,
     required String label,
   }) {
     return NavBarTab(
-      activeIcon: activeIcon,
-      inactiveIcon: inactiveIcon,
+      icon: icon,
       label: label,
       isActive: tab == current,
       onTap: () => onSelect(tab),

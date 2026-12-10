@@ -19,12 +19,17 @@ class CategoryTag extends StatelessWidget {
   /// Optional glyph before [label] (the outfit header's temperature).
   final IconData? icon;
 
+  /// Wraps a label too wide for one line instead of ellipsizing it, for a
+  /// tag whose whole text matters (Create Outfit's adjustment tags).
+  final bool wrapsLabel;
+
   const CategoryTag({
     super.key,
     required this.label,
     this.borderColor,
     this.variant = CategoryTagVariant.standard,
     this.icon,
+    this.wrapsLabel = false,
   });
 
   @override
@@ -35,8 +40,8 @@ class CategoryTag extends StatelessWidget {
       style: AppTextStyle.bold12.copyWith(
         color: isHeader ? AppColors.headerChipText : AppColors.tagText,
       ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      maxLines: wrapsLabel ? null : 1,
+      overflow: wrapsLabel ? null : TextOverflow.ellipsis,
     );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

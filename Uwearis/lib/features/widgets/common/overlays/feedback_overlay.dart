@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import 'dialog_glass_panel.dart';
+import '../app_svg_icon.dart';
 
 /// Auto-dismissing status confirmation. Show it on the page a flow pops back
 /// to, not the page being popped.
 Future<void> showFeedbackOverlay(
   BuildContext context, {
   required String message,
-  String imagePath = 'assets/images/success.png',
+  String imagePath = CommonIcons.success,
   Duration duration = const Duration(seconds: 2),
 }) async {
   // Its own route, so only this overlay is closed below.
@@ -34,7 +36,7 @@ Future<void> showFeedbackOverlay(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Image.asset(imagePath, width: 64, height: 64),
+                  SvgPicture.asset(imagePath, width: 64, height: 64),
                   const SizedBox(height: 8),
                   Text(
                     message,

@@ -455,9 +455,10 @@ class _TripSuitcasePageState extends ConsumerState<TripSuitcasePage> {
       onBack: _leaveWithCommit,
       actions: [
         ActionDiscButton(
-          icon: Image.asset(
-            'assets/images/plus.png',
-            height: ActionDisc.iconSize,
+          icon: const Icon(
+            Icons.add,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
           ),
           // Packing before the suitcase has loaded would be overwritten
           // by the load.

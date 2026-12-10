@@ -2,7 +2,7 @@ name: uwearis
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.0+26
+version: 1.0.0+27
 
 environment:
   sdk: ^3.9.2
@@ -96,6 +96,11 @@ flutter:
   generate: true
   assets:
     - assets/images/
+    # Icons8 SF Symbols-style Regular SVGs (paid licence, no attribution needed).
+    - assets/icons/nav/
+    - assets/icons/settings/
+    - assets/icons/photo_source/
+    - assets/icons/common/
     # Meteocons (MIT, Bas Milius) — see assets/images/weather/LICENSE.
     - assets/images/weather/
     # google_fonts resolves these by file name instead of downloading at

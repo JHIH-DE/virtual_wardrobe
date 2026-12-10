@@ -4,6 +4,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../app_divider.dart';
+import '../app_svg_icon.dart';
 
 /// Header for picker sheets: drag handle, title row (optional [trailing]
 /// action) and divider. Put the list after it in the same [Column].
@@ -102,14 +103,19 @@ Future<T?> showPickerSheet<T>(
 /// One row of [showActionListSheet].
 class SheetAction<T> {
   final T value;
-  final IconData icon;
+
+  /// A Material/Lucide glyph, or [iconAsset] for an SVG one ([AppSvgIcon]);
+  /// exactly one of the two.
+  final IconData? icon;
+  final String? iconAsset;
   final String label;
 
   const SheetAction({
     required this.value,
-    required this.icon,
+    this.icon,
+    this.iconAsset,
     required this.label,
-  });
+  }) : assert((icon == null) != (iconAsset == null));
 }
 
 /// A titled list of actions (icon + label); resolves to the tapped one's
@@ -129,7 +135,9 @@ Future<T?> showActionListSheet<T>(
         for (final action in actions)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(action.icon, color: AppColors.icon),
+            leading: action.iconAsset != null
+                ? AppSvgIcon(action.iconAsset!, color: AppColors.icon)
+                : Icon(action.icon, color: AppColors.icon),
             title: Text(action.label, style: AppTextStyle.regular16),
             onTap: () => Navigator.pop(sheetContext, action.value),
           ),

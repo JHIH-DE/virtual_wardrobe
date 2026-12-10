@@ -63,7 +63,7 @@ abstract class AppDimens {
   static const double backArrowIconSize = 26;
 
   // Bottom padding so a tab's last row scrolls clear of the nav bar overlay.
-  static const double navBarClearance = 95;
+  static const double navBarClearance = 85;
   static const double bottomActionBtnClearance = 85;
 
   // ActionButton — the full-width pill CTA.

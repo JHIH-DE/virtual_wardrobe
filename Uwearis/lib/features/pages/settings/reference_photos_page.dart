@@ -20,6 +20,7 @@ import '../../../core/utils/user_acknowledgement.dart';
 import '../../../data/image_edit_result.dart';
 import '../../../data/profile_data.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/adaptive_side_layout.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/accent_pill_button.dart';
@@ -464,7 +465,7 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
     ReferencePhotoKind kind,
     String? url,
     String? cacheKey, {
-    required IconData placeholder,
+    required String placeholder,
   }) {
     final slot = _slotFor(kind);
     return AspectRatio(
@@ -491,7 +492,7 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
                       fit: BoxFit.contain,
                     )
                   : Center(
-                      child: Icon(
+                      child: AppSvgIcon(
                         placeholder,
                         color: AppColors.borderStrong,
                         size: 28,
@@ -538,8 +539,8 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
         url,
         _cacheKeyOf(kind, data),
         placeholder: failed
-            ? Icons.error_outline
-            : (isFace ? Icons.face_outlined : Icons.accessibility_new_outlined),
+            ? SettingsIcons.error
+            : (isFace ? SettingsIcons.facePhoto : SettingsIcons.bodyPhoto),
       ),
       subtitle: failed
           ? _l10n.photoLoadFailedSubtitle

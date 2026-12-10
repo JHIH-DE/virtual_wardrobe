@@ -22,6 +22,7 @@ import '../../widgets/outfit/outfit_grid.dart';
 import '../../widgets/outfit/outfit_insights_sheet.dart';
 import 'create_outfit_page.dart';
 import 'outfit_details_page.dart';
+import '../../widgets/common/app_svg_icon.dart';
 
 class OutfitsPage extends ConsumerStatefulWidget {
   const OutfitsPage({super.key});
@@ -54,8 +55,8 @@ class _OutfitsPageState extends ConsumerState<OutfitsPage> {
               ? l10n.outfitSaved
               : l10n.outfitDeleted,
           imagePath: next == OutfitFeedbackKind.deleted
-              ? 'assets/images/delete_success.png'
-              : 'assets/images/success.png',
+              ? CommonIcons.deleteSuccess
+              : CommonIcons.success,
         );
         ref.read(outfitFeedbackProvider.notifier).state = null;
       });

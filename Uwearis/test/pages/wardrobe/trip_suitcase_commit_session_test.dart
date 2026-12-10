@@ -16,6 +16,7 @@ import 'package:uwearis/data/trip.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_suitcase_page.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/garment/garment_card.dart';
+import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart';
 
 import '../../helpers/mock_http.dart';
 import '../../helpers/scripted_auth_storage.dart';
@@ -232,10 +233,7 @@ void main() {
 
     await tester.tap(
       find.byWidgetPredicate(
-        (w) =>
-            w is Image &&
-            w.image is AssetImage &&
-            (w.image as AssetImage).assetName == 'assets/images/plus.png',
+        (w) => w is Icon && w.icon == Icons.add && w.size == ActionDisc.iconSize,
       ),
     );
     await _settle(tester);

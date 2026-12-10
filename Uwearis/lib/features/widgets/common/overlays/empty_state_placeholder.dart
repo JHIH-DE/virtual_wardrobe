@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../buttons/accent_pill_button.dart';
+import '../app_svg_icon.dart';
 import '../section_title.dart';
 
 /// Centered "nothing here yet" message, optionally with an icon, a [title],
@@ -10,6 +11,9 @@ import '../section_title.dart';
 class EmptyStatePlaceholder extends StatelessWidget {
   final String message;
   final IconData? icon;
+
+  /// An SVG glyph ([AppSvgIcon]) in place of [icon]; at most one of the two.
+  final String? iconAsset;
   final double? height;
   final BoxDecoration? decoration;
   final EdgeInsetsGeometry padding;
@@ -36,6 +40,7 @@ class EmptyStatePlaceholder extends StatelessWidget {
     super.key,
     required this.message,
     this.icon,
+    this.iconAsset,
     this.height,
     this.decoration,
     this.padding = EdgeInsets.zero,
@@ -45,7 +50,8 @@ class EmptyStatePlaceholder extends StatelessWidget {
     this.fillAvailableSpace = false,
     this.pinnedTop,
     this.bottomInset = 0,
-  }) : assert(
+  }) : assert(icon == null || iconAsset == null),
+       assert(
          (actionLabel == null) == (onAction == null),
          'actionLabel and onAction must be given together',
        ),
@@ -74,8 +80,11 @@ class EmptyStatePlaceholder extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
-              Icon(icon, size: 64, color: AppColors.icon),
+            if (iconAsset != null || icon != null) ...[
+              if (iconAsset != null)
+                AppSvgIcon(iconAsset!, size: 64, color: AppColors.icon)
+              else
+                Icon(icon, size: 64, color: AppColors.icon),
               const SizedBox(height: 16),
             ],
             if (title != null) ...[

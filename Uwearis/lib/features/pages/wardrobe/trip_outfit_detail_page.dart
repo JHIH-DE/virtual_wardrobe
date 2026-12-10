@@ -523,7 +523,11 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
       items: [
         AppPopupMenu.item(
           value: _TripOutfitMenuAction.edit,
-          icon: Image.asset('assets/images/edit.png', width: 20, height: 20),
+          icon: const Icon(
+            Icons.edit_outlined,
+            size: 20,
+            color: AppColors.icon,
+          ),
           label: _l10n.editOutfitTitle,
           enabled: !locked,
         ),

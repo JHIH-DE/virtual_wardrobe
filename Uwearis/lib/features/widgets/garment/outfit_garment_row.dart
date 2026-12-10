@@ -9,7 +9,9 @@ import '../../../data/garment.dart';
 import '../../../l10n/garment_localization.dart';
 import '../common/adaptive_side_layout.dart';
 import '../common/cards/app_card_shell.dart';
+import '../common/cards/category_tag.dart';
 import 'garment_image.dart';
+import 'garment_list_card.dart';
 
 enum OutfitGarmentRowVariant {
   /// Its own card.
@@ -20,18 +22,26 @@ enum OutfitGarmentRowVariant {
 }
 
 /// A garment in an outfit being built (Create Outfit, Outfit Edit): photo,
-/// name and category line ("Top · T-shirt", the sub-category by its
-/// display label, then [subtitleSuffix]), plus optional [trailing] actions.
-/// The category line matches the Add Garment `AppListCard`'s subtitle size.
+/// name (one line until [GarmentListCard.twoLineNameScale], like the
+/// closet's rows), category line ("Top · T-shirt", the sub-category by its
+/// display label) and optional [details] tags, plus optional [trailing]
+/// actions. The category line matches the Add Garment `AppListCard`'s
+/// subtitle size.
 ///
-/// When the name's or subtitle's widest word no longer fits beside the
-/// photo at the current text size, the photo moves above the text.
+/// When the widest word of the name, subtitle or a tag no longer fits
+/// beside the photo at the current text size, the photo moves above the
+/// text.
 class OutfitGarmentRow extends ConsumerWidget {
   static const double minHeight = 84;
   static const double thumbnailWidth = 78;
   static const EdgeInsets _textPadding = EdgeInsets.fromLTRB(10, 8, 14, 8);
 
   static const TextStyle _nameStyle = AppTextStyle.bold14;
+
+  /// [CategoryTag]'s label style and horizontal padding.
+  static const TextStyle _tagStyle = AppTextStyle.bold12;
+  static const double _tagPadding = 20;
+
   static final TextStyle _subtitleStyle = AppTextStyle.regular14.copyWith(
     color: AppColors.textSecondary,
   );
@@ -40,7 +50,9 @@ class OutfitGarmentRow extends ConsumerWidget {
 
   /// The outfit slot's category (can differ from [garment]'s own).
   final GarmentCategory category;
-  final String? subtitleSuffix;
+
+  /// Tags under the category line (Create Outfit: the try-on adjustments).
+  final List<String> details;
   final VoidCallback? onTap;
 
   /// Marks the photo with an error badge (the garment can't be used).
@@ -55,7 +67,7 @@ class OutfitGarmentRow extends ConsumerWidget {
     super.key,
     required this.garment,
     required this.category,
-    this.subtitleSuffix,
+    this.details = const [],
     this.onTap,
     this.isInvalid = false,
     this.trailing,
@@ -68,7 +80,6 @@ class OutfitGarmentRow extends ConsumerWidget {
       category.localizedLabel(context),
       // Only a garment with a sub-category needs the lists.
       if (type.isNotEmpty) watchSubCategoryLabel(ref, context)(type),
-      ?subtitleSuffix,
     ].join(' · ');
   }
 
@@ -78,6 +89,8 @@ class OutfitGarmentRow extends ConsumerWidget {
     final widest = [
       longestLatinWordWidth(garment.name, _nameStyle, scaler),
       longestLatinWordWidth(subtitle, _subtitleStyle, scaler),
+      for (final d in details)
+        longestLatinWordWidth(d, _tagStyle, scaler) + _tagPadding,
     ].reduce((a, b) => a > b ? a : b);
     return widest > textWidth;
   }
@@ -85,6 +98,11 @@ class OutfitGarmentRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final subtitle = _subtitle(context, ref);
+    final nameLines =
+        MediaQuery.textScalerOf(context).scale(1) >=
+            GarmentListCard.twoLineNameScale
+        ? 2
+        : 1;
     final text = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,7 +110,7 @@ class OutfitGarmentRow extends ConsumerWidget {
         Text(
           garment.name,
           style: _nameStyle,
-          maxLines: 2,
+          maxLines: nameLines,
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 2),
@@ -102,6 +120,16 @@ class OutfitGarmentRow extends ConsumerWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        if (details.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final d in details) CategoryTag(label: d, wrapsLabel: true),
+            ],
+          ),
+        ],
       ],
     );
     final textArea = Padding(

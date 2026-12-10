@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -23,6 +22,7 @@ import '../../../core/utils/external_links.dart';
 import '../../../core/utils/user_acknowledgement.dart';
 import '../../../data/profile_data.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/images/app_spinner.dart';
@@ -209,8 +209,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  Widget _buildLeadingIcon(IconData icon) {
-    return Icon(icon, color: AppColors.icon);
+  Widget _buildLeadingIcon(String asset) {
+    return AppSvgIcon(asset, color: AppColors.icon);
   }
 
   Widget _buildPointsCard() {
@@ -220,7 +220,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         context,
         MaterialPageRoute(builder: (_) => const PointsPage()),
       ),
-      leading: _buildLeadingIcon(LucideIcons300.circleStar),
+      leading: _buildLeadingIcon(SettingsIcons.points),
       showArrow: true,
       summary: balance == null
           ? null
@@ -232,7 +232,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _buildPersonalDetailsCard() {
     return AppListCard(
       onTap: _openPersonalDetails,
-      leading: _buildLeadingIcon(LucideIcons300.user),
+      leading: _buildLeadingIcon(SettingsIcons.personalDetails),
       showArrow: true,
       child: Text(_l10n.personalDetails, style: AppTextStyle.bold16),
     );
@@ -241,7 +241,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _buildOutfitProfileCard() {
     return AppListCard(
       onTap: _openMyOutfitProfile,
-      leading: _buildLeadingIcon(LucideIcons300.personStanding),
+      leading: _buildLeadingIcon(SettingsIcons.outfitProfile),
       showArrow: true,
       child: Text(_l10n.myOutfitProfileTitle, style: AppTextStyle.bold16),
     );
@@ -251,7 +251,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final locale = ref.watch(localeProvider);
     return AppListCard(
       onTap: _openLanguagePicker,
-      leading: _buildLeadingIcon(LucideIcons300.globe),
+      leading: _buildLeadingIcon(SettingsIcons.language),
       showArrow: true,
       summary: _localeDisplayLabel(locale),
       child: Text(_l10n.language, style: AppTextStyle.bold16),
@@ -279,8 +279,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           for (final option in options)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                Icons.language_outlined,
+              leading: AppSvgIcon(
+                SettingsIcons.language,
                 color: option == current ? AppColors.accent : AppColors.icon,
               ),
               title: Text(
@@ -290,7 +290,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     : AppTextStyle.regular16,
               ),
               trailing: option == current
-                  ? const Icon(Icons.check, color: AppColors.accent)
+                  ? const AppSvgIcon(
+                      SettingsIcons.check,
+                      color: AppColors.accent,
+                    )
                   : null,
               onTap: () => Navigator.pop(sheetContext, _LanguageChoice(option)),
             ),
@@ -305,7 +308,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _buildHelpAndLegalCard() {
     return AppListCard(
       onTap: _openHelpAndLegal,
-      leading: _buildLeadingIcon(LucideIcons300.lifeBuoy),
+      leading: _buildLeadingIcon(SettingsIcons.help),
       showArrow: true,
       summary: _appVersion == null ? null : _l10n.appVersionLabel(_appVersion!),
       child: Text(_l10n.helpAndLegal, style: AppTextStyle.bold16),
@@ -321,23 +324,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       actions: [
         SheetAction(
           value: _HelpAction.privacyPolicy,
-          icon: LucideIcons300.shieldCheck,
+          iconAsset: SettingsIcons.privacyPolicy,
           label: _l10n.privacyPolicy,
         ),
         SheetAction(
           value: _HelpAction.termsOfService,
-          icon: LucideIcons300.fileText,
+          iconAsset: SettingsIcons.terms,
           label: _l10n.termsOfService,
         ),
         SheetAction(
           value: _HelpAction.contactSupport,
-          icon: LucideIcons300.mail,
+          iconAsset: SettingsIcons.contactSupport,
           label: _l10n.contactSupport,
         ),
         if (aiConsentGranted)
           SheetAction(
             value: _HelpAction.withdrawAiConsent,
-            icon: LucideIcons300.sparkles,
+            iconAsset: SettingsIcons.aiConsent,
             label: _l10n.withdrawAiConsent,
           ),
       ],
@@ -375,7 +378,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         context,
         MaterialPageRoute(builder: (_) => const DebugToolsPage()),
       ),
-      leading: _buildLeadingIcon(LucideIcons300.bug),
+      leading: _buildLeadingIcon(SettingsIcons.debug),
       showArrow: true,
       child: Text(_l10n.debugTools, style: AppTextStyle.bold16),
     );
@@ -384,7 +387,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _buildLogoutCard() {
     return AppListCard(
       onTap: _logout,
-      leading: _buildLeadingIcon(LucideIcons300.logOut),
+      leading: _buildLeadingIcon(SettingsIcons.logout),
       showArrow: true,
       child: Text(_l10n.logout, style: AppTextStyle.bold16),
     );
@@ -393,7 +396,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _buildDeleteAccountCard() {
     return AppListCard(
       onTap: _deleteAccount,
-      leading: _buildLeadingIcon(LucideIcons300.trash2),
+      leading: _buildLeadingIcon(SettingsIcons.deleteAccount),
       showArrow: true,
       child: Text(_l10n.deleteAccount, style: AppTextStyle.bold16),
     );

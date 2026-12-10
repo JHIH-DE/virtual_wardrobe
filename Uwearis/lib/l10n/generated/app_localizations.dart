@@ -801,6 +801,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 adjustment} other{{count} adjustments}}'**
   String garmentAdjustedCount(int count);
 
+  /// Create Outfit garment row tag: an adjustment's name and its picked option (e.g. Zipper: Open)
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {option}'**
+  String garmentAdjustmentTag(String name, String option);
+
   /// No description provided for @adjustmentOptionsLoadFailed.
   ///
   /// In en, this message translates to:
@@ -3729,11 +3735,11 @@ abstract class AppLocalizations {
   /// **'Pinch to zoom the image to make sure the picture have the whole details.'**
   String get pinchToZoomHint;
 
-  /// No description provided for @retake.
+  /// No description provided for @openCamera.
   ///
   /// In en, this message translates to:
-  /// **'Retake'**
-  String get retake;
+  /// **'Camera'**
+  String get openCamera;
 
   /// No description provided for @album.
   ///

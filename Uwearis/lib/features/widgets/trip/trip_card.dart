@@ -79,10 +79,10 @@ class TripCard extends StatelessWidget {
                             items: [
                               AppPopupMenu.item(
                                 value: _TripCardAction.editName,
-                                icon: Image.asset(
-                                  'assets/images/edit.png',
-                                  width: 20,
-                                  height: 20,
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                  color: AppColors.icon,
                                 ),
                                 label: l10n.editTripName,
                               ),

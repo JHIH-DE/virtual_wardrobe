@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat, NumberFormat;
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
@@ -11,6 +10,7 @@ import '../../../core/utils/debug_log.dart';
 import '../../../data/points.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/points_localization.dart';
+import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/app_divider.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
@@ -114,7 +114,7 @@ class _PointsActivityPageState extends State<PointsActivityPage> {
       }
       if (_loading) return const Center(child: AppSpinner());
       return EmptyStatePlaceholder(
-        icon: LucideIcons300.coins,
+        iconAsset: SettingsIcons.points,
         message: _l10n.pointsActivityEmpty,
         fillAvailableSpace: true,
       );

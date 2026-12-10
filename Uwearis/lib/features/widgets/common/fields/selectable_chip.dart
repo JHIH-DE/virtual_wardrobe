@@ -21,6 +21,9 @@ class SelectableChip extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final Color? swatch;
 
+  /// The pill's own minimum height (label centred); taller text still grows it.
+  final double? pillMinHeight;
+
   const SelectableChip({
     super.key,
     required this.label,
@@ -34,6 +37,7 @@ class SelectableChip extends StatelessWidget {
     this.textStyle = AppTextStyle.semibold14,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     this.swatch,
+    this.pillMinHeight,
   });
 
   static const double _swatchSize = 14;
@@ -49,6 +53,7 @@ class SelectableChip extends StatelessWidget {
     );
     final swatch = this.swatch;
     final pill = Container(
+      constraints: BoxConstraints(minHeight: pillMinHeight ?? 0),
       padding: padding,
       decoration: BoxDecoration(
         color: selected ? selectedColor : unselectedFillColor,
@@ -58,7 +63,7 @@ class SelectableChip extends StatelessWidget {
         ),
       ),
       child: swatch == null
-          ? text
+          ? Center(widthFactor: 1, heightFactor: 1, child: text)
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
@@ -15,6 +14,7 @@ import '../../../core/utils/api_error_text.dart';
 import '../../../data/points.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/points_localization.dart';
+import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/app_divider.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/action_disc_button.dart';
@@ -124,7 +124,7 @@ class _PointsPageState extends ConsumerState<PointsPage> {
               tooltip: _l10n.pointsCostsTitle,
               icon: const Icon(
                 Icons.info_outline,
-                size: 26,
+                size: ActionDisc.iconSize,
                 color: AppColors.icon,
               ),
               onPressed: () => _showCosts(summary),
@@ -165,8 +165,8 @@ class _PointsPageState extends ConsumerState<PointsPage> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(
-                      LucideIcons300.arrowRight,
+                    const AppSvgIcon(
+                      SettingsIcons.arrowRight,
                       size: AppDimens.iconSmallSize,
                     ),
                   ],

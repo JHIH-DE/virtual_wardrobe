@@ -90,27 +90,23 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
                       children: [
                         _tab(
                           WardrobeTab.home,
-                          activeIcon: Icons.home_rounded,
-                          inactiveIcon: Icons.home_outlined,
+                          icon: NavBarIcon.home,
                           label: l10n.navHome,
                         ),
                         _tab(
                           WardrobeTab.closet,
-                          activeIcon: Icons.checkroom_rounded,
-                          inactiveIcon: Icons.checkroom_outlined,
+                          icon: NavBarIcon.closet,
                           label: l10n.navCloset,
                         ),
                         SizedBox(width: _notchGapFor(context)),
                         _tab(
                           WardrobeTab.outfits,
-                          activeIcon: Icons.style_rounded,
-                          inactiveIcon: Icons.style_outlined,
+                          icon: NavBarIcon.outfits,
                           label: l10n.navOutfits,
                         ),
                         _tab(
                           WardrobeTab.tripPlanner,
-                          activeIcon: Icons.luggage_rounded,
-                          inactiveIcon: Icons.luggage_outlined,
+                          icon: NavBarIcon.trips,
                           label: l10n.navTrips,
                         ),
                       ],
@@ -145,13 +141,11 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
 
   Widget _tab(
     WardrobeTab tab, {
-    required IconData activeIcon,
-    required IconData inactiveIcon,
+    required NavBarIcon icon,
     required String label,
   }) {
     return NavBarTab(
-      activeIcon: activeIcon,
-      inactiveIcon: inactiveIcon,
+      icon: icon,
       label: label,
       isActive: tab == widget.current,
       onTap: () => widget.onSelect(tab),
@@ -197,7 +191,7 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
         child: Align(
           alignment: Alignment.bottomCenter,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 100),
+            padding: const EdgeInsets.only(bottom: 90),
             child: NavBarGlass(
               clipper: const ShapeBorderClipper(
                 shape: RoundedRectangleBorder(

@@ -381,6 +381,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String garmentAdjustmentTag(String name, String option) {
+    return '$name：$option';
+  }
+
+  @override
   String get adjustmentOptionsLoadFailed => '無法載入穿法選項，請再試一次。';
 
   @override
@@ -1890,7 +1895,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pinchToZoomHint => '用兩指縮放圖片，確保照片包含完整細節。';
 
   @override
-  String get retake => '重拍';
+  String get openCamera => '相機';
 
   @override
   String get album => '相簿';
@@ -2843,6 +2848,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String garmentAdjustedCount(int count) {
     return '已調整 $count 項';
+  }
+
+  @override
+  String garmentAdjustmentTag(String name, String option) {
+    return '$name：$option';
   }
 
   @override
@@ -4355,7 +4365,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pinchToZoomHint => '用兩指縮放圖片，確保照片包含完整細節。';
 
   @override
-  String get retake => '重拍';
+  String get openCamera => '相機';
 
   @override
   String get album => '相簿';

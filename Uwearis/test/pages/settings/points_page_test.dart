@@ -15,6 +15,7 @@ import '../../helpers/points_fixture.dart';
 import '../../helpers/text_scale_harness.dart';
 import '../../helpers/widget_harness.dart';
 
+
 const _allCosts = {
   'try_on': 30,
   'garment_analysis': 1,

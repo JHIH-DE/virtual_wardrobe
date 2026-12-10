@@ -18,6 +18,7 @@ import '../../../core/utils/debug_log.dart';
 import '../../../data/image_edit_result.dart';
 import '../../../data/location_result.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
@@ -666,8 +667,8 @@ class _PersonalDetailsPageState extends ConsumerState<PersonalDetailsPage> {
               ),
             ),
           ),
-          const Icon(
-            Icons.location_on_outlined,
+          const AppSvgIcon(
+            SettingsIcons.location,
             size: 18,
             color: AppColors.icon,
           ),

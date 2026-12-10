@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/theme/app_text_styles.dart';
@@ -40,7 +41,11 @@ Future<String?> showPhotoSourceDialog(
                 Expanded(
                   child: DialogOptionCard(
                     variant: DialogOptionCardVariant.square,
-                    icon: Image.asset('assets/images/camera.png', height: 32),
+                    // Icons8 glyphs keep ~10% padding, hence 36 not 32.
+                    icon: SvgPicture.asset(
+                      'assets/icons/photo_source/camera.svg',
+                      height: 36,
+                    ),
                     label: Text(
                       l10n.takePhotoLabel,
                       style: AppTextStyle.bold16,
@@ -52,7 +57,10 @@ Future<String?> showPhotoSourceDialog(
                 Expanded(
                   child: DialogOptionCard(
                     variant: DialogOptionCardVariant.square,
-                    icon: Image.asset('assets/images/album.png', height: 32),
+                    icon: SvgPicture.asset(
+                      'assets/icons/photo_source/photo_gallery.svg',
+                      height: 36,
+                    ),
                     label: Text(
                       l10n.chooseFromAlbumLabel,
                       style: AppTextStyle.bold16,

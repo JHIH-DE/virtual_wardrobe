@@ -876,18 +876,18 @@ void main() {
     await _tapSheetOption(tester, 'Tucked');
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 adjustment'), findsNothing);
+    expect(find.text('Hem: Tucked'), findsNothing);
 
     await addChinos();
-    expect(find.textContaining('1 adjustment'), findsOneWidget);
+    expect(find.text('Hem: Tucked'), findsOneWidget);
 
     // Kept while the bottom is out, so it applies again once one is back.
     await _revealSwipeActions(tester, 'Chinos');
     await tester.tap(find.byIcon(Icons.delete_outline));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 adjustment'), findsNothing);
+    expect(find.text('Hem: Tucked'), findsNothing);
     await addChinos();
-    expect(find.textContaining('1 adjustment'), findsOneWidget);
+    expect(find.text('Hem: Tucked'), findsOneWidget);
 
     await _revealAdjustAction(tester, 'Shirt');
     await tester.tap(find.byIcon(Icons.tune));
@@ -1004,7 +1004,8 @@ void main() {
 
       await _pickAdjustment(tester, 'Boots', 'Tucked in');
       await _pickAdjustment(tester, 'Straight Jeans', 'Cuffed');
-      expect(find.textContaining('1 adjustment'), findsOneWidget);
+      expect(find.text('Pant hem: Cuffed'), findsOneWidget);
+      expect(find.text('Boots & pants: Tucked in'), findsNothing);
 
       await tester.tap(
         find.widgetWithText(BottomActionButton, 'Create Outfit'),
@@ -1088,6 +1089,56 @@ void main() {
       expect(fetches, 1);
     });
 
+    testWidgets('a count until the table is in, then the option labels', (
+      tester,
+    ) async {
+      useTallSurface(tester);
+      await pumpApp(
+        tester,
+        CreateOutfitPage(
+          initialGarments: closet,
+          targetGroupId: 40,
+          initialAdjustments: const {
+            1: {'sleeve': 2},
+          },
+        ),
+        overrides: slowTable(),
+      );
+      await tester.pump();
+      expect(find.text('1 adjustment'), findsOneWidget);
+
+      table.complete(_adjustmentTable);
+      await tester.pumpAndSettle();
+      expect(find.text('1 adjustment'), findsNothing);
+      expect(find.text('Sleeves: Rolled'), findsOneWidget);
+    });
+
+    testWidgets('a pick the table has no label for still shows, as a count', (
+      tester,
+    ) async {
+      useTallSurface(tester);
+      await pumpApp(
+        tester,
+        CreateOutfitPage(
+          initialGarments: closet,
+          targetGroupId: 40,
+          initialAdjustments: const {
+            1: {'sleeve': 2},
+          },
+        ),
+        overrides: slowTable(),
+      );
+      await tester.pump();
+
+      // The sleeve's option has no label: no blank tag, a count instead.
+      table.complete({
+        'sleeve': _def('sleeve', 'Sleeves', {1: 'Natural', 2: ''}),
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('1 adjustment'), findsOneWidget);
+      expect(find.text('Sleeves: '), findsNothing);
+    });
+
     testWidgets("a table without this garment's keys says so", (tester) async {
       useTallSurface(tester);
       await pumpApp(
@@ -1140,13 +1191,13 @@ void main() {
       await tester.pump();
 
       await _pickAdjustment(tester, 'Denim Jacket', 'Zipped');
-      expect(find.textContaining('1 adjustment'), findsOneWidget);
+      expect(find.text('Jacket zipper: Zipped'), findsOneWidget);
 
       await tester.tap(_addGarment());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tee'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('1 adjustment'), findsOneWidget);
+      expect(find.text('Jacket zipper: Zipped'), findsOneWidget);
 
       await tester.tap(
         find.widgetWithText(BottomActionButton, 'Create Outfit'),
@@ -3578,7 +3629,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.textContaining('1 adjustment'), findsOneWidget);
+        expect(find.text('Sleeves: Rolled'), findsOneWidget);
         await tester.tap(
           find.widgetWithText(BottomActionButton, 'Create Version'),
         );

@@ -119,6 +119,7 @@
   "adjustGarmentDetails": "調整細節",
   "adjustmentDefault": "預設",
   "garmentAdjustedCount": "已調整 {count} 項",
+  "garmentAdjustmentTag": "{name}：{option}",
   "adjustmentOptionsLoadFailed": "無法載入穿法選項，請再試一次。",
   "noGarmentAdjustments": "這件單品目前沒有可調整的穿法。",
   "adjustmentNeedsLongTrousers": "搭配長褲時才會套用。",
@@ -644,7 +645,7 @@
   "confirm": "確認",
   "reset": "重設",
   "pinchToZoomHint": "用兩指縮放圖片，確保照片包含完整細節。",
-  "retake": "重拍",
+  "openCamera": "相機",
   "album": "相簿",
 
   "heightHint": "身高",
