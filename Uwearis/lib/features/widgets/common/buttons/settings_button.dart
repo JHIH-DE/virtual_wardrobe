@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -15,7 +15,7 @@ class SettingsButton extends StatelessWidget {
     return ActionDiscButton(
       tooltip: AppLocalizations.of(context).settings,
       icon: const Icon(
-        LucideIcons300.settings,
+        LucideIcons400.settings,
         size: 24,
         color: AppColors.icon,
       ),

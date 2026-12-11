@@ -851,6 +851,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       actions: [
         AppPopupMenu<_OutfitTool>(
           variant: AppPopupMenuVariant.toolbar,
+          triggerIcon: Icons.auto_fix_high_outlined,
           onSelected: _runOutfitTool,
           items: [
             AppPopupMenu.item(
@@ -869,7 +870,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
             AppPopupMenu.item(
               value: _OutfitTool.matchALook,
               icon: const Icon(
-                Icons.photo_camera_outlined,
+                Icons.search,
                 size: 20,
                 color: AppColors.icon,
               ),

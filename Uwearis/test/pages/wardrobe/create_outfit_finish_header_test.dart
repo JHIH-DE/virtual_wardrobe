@@ -37,7 +37,7 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CreateOutfitPage)),
       );
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(Icons.auto_fix_high_outlined));
       await tester.pumpAndSettle();
       for (final label in [l10n.finishOutfit, l10n.matchALookTitle]) {
         final text = find.text(label);

@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_button.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 
-/// Opens Create Outfit's AI Styling dialog from its "⋮" menu. Plain
+/// Opens Create Outfit's AI Styling dialog from its toolbar menu. Plain
 /// pumps: the page may have a spinner that never settles.
 Future<void> openAiStylingDialog(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.more_vert));
+  await tester.tap(find.byIcon(Icons.auto_fix_high_outlined));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
   await tester.tap(find.byIcon(Icons.auto_awesome_outlined));

@@ -255,7 +255,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(Icons.auto_fix_high_outlined));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('AI Styling'));
@@ -282,7 +282,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byIcon(Icons.more_vert), findsOneWidget);
+      expect(find.byIcon(Icons.auto_fix_high_outlined), findsOneWidget);
       expect(find.text('Reference Look'), findsNothing);
       expect(find.text('OUTFIT ITEMS'), findsNothing);
       expect(find.text('Add Garment'), findsOneWidget);
@@ -371,7 +371,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6)); // weather lookup settles
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byIcon(Icons.auto_fix_high_outlined));
     await tester.pumpAndSettle();
     expect(find.byType(PickerSheetHeader), findsNothing);
     final aiStyling = find.text('AI Styling');
@@ -3089,7 +3089,7 @@ void main() {
         expect(find.text('1 pieces matched'), findsOneWidget);
 
         // Changing the photo and backing out keeps the paid match.
-        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.tap(find.byIcon(Icons.auto_fix_high_outlined));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Match a Look'));
         await tester.pumpAndSettle();
@@ -3533,7 +3533,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Add Version'), findsOneWidget);
-      expect(find.byIcon(Icons.more_vert), findsOneWidget);
+      expect(find.byIcon(Icons.auto_fix_high_outlined), findsOneWidget);
       expect(find.text('Tokyo Street 1'), findsOneWidget);
 
       // Unchanged: the tap explains instead of re-rendering the source.

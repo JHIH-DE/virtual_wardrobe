@@ -10,7 +10,7 @@ import '../../../app/theme/app_effects.dart';
 /// A nav bar tab's glyph pair: Icons8 SF Symbols-style Regular (inactive) /
 /// Regular Filled (active) SVGs in `assets/icons/nav/`,
 /// single-path black glyphs tinted at paint time by [NavBarTab]. Glyphs:
-/// home, wardrobe (closet), jacket (outfits), suitcase (trips), search
+/// home, wardrobe (closet), jacket (outfits), airplane-take-off (trips), search
 /// (both states: the set has no filled one), shopping-bag, like (saved),
 /// inbox. Each viewBox is cropped to 57.8 of the 64 grid so the glyphs fill
 /// the slot like the Forma set did. Source: https://icons8.com, paid

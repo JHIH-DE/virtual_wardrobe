@@ -13,11 +13,13 @@ import 'buttons/action_disc_button.dart';
 /// rather than the trigger. A [CompositedTransformFollower] keeps the menu's
 /// top-right pinned to the trigger's bottom-right.
 ///
-/// Pass [trigger] for a custom trigger (e.g. over a photo).
+/// Pass [trigger] for a custom trigger (e.g. over a photo), or [triggerIcon]
+/// to keep the default trigger with another glyph.
 class AppPopupMenu<T> extends StatefulWidget {
   final List<AppPopupMenuItem<T>> items;
   final ValueChanged<T> onSelected;
   final Widget? trigger;
+  final IconData triggerIcon;
   final AppPopupMenuVariant variant;
 
   const AppPopupMenu({
@@ -25,6 +27,7 @@ class AppPopupMenu<T> extends StatefulWidget {
     required this.items,
     required this.onSelected,
     this.trigger,
+    this.triggerIcon = Icons.more_vert,
     this.variant = AppPopupMenuVariant.inline,
   });
 
@@ -148,14 +151,14 @@ class _AppPopupMenuState<T> extends State<AppPopupMenu<T>>
             dimension: AppDimens.toolbarHeight,
             child: Center(
               child: switch (widget.variant) {
-                AppPopupMenuVariant.inline => const Icon(
-                  Icons.more_vert,
+                AppPopupMenuVariant.inline => Icon(
+                  widget.triggerIcon,
                   size: AppDimens.toolbarActionIconSize,
                   color: AppColors.icon,
                 ),
-                AppPopupMenuVariant.toolbar => const ActionDisc(
+                AppPopupMenuVariant.toolbar => ActionDisc(
                   child: Icon(
-                    Icons.more_vert,
+                    widget.triggerIcon,
                     size: ActionDisc.iconSize,
                     color: AppColors.icon,
                   ),
