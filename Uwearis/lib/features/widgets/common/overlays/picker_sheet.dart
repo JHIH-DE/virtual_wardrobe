@@ -157,11 +157,17 @@ Future<T?> showSingleChoiceSheet<T>(
   return showPickerSheet<T>(
     context,
     fitContent: true,
+    padding: SingleChoiceList.sheetPadding,
     builder: (sheetContext) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PickerSheetHeader(title),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SingleChoiceList.rowInset,
+          ),
+          child: PickerSheetHeader(title),
+        ),
         Flexible(
           child: ListView(
             shrinkWrap: true,
@@ -184,7 +190,19 @@ Future<T?> showSingleChoiceSheet<T>(
 /// Radio rows — label left (bold when selected), radio right. A null
 /// option can't be told from "nothing selected": wrap nullable values in a
 /// record, e.g. `({StyleType? style})`.
+///
+/// Rows extend [rowInset] past the text on each side so the pressed
+/// highlight doesn't end flush with the label; a sheet hosting the list uses
+/// [sheetPadding] and indents its other content by [rowInset].
 class SingleChoiceList<T> extends StatelessWidget {
+  static const double rowInset = 12;
+  static const EdgeInsets sheetPadding = EdgeInsets.fromLTRB(
+    20 - rowInset,
+    12,
+    20 - rowInset,
+    20,
+  );
+
   final List<T> options;
   final T? selected;
   final String Function(T) labelOf;
@@ -210,7 +228,10 @@ class SingleChoiceList<T> extends StatelessWidget {
         children: [
           for (final option in options)
             ListTile(
-              contentPadding: EdgeInsets.zero,
+              contentPadding: const EdgeInsets.symmetric(horizontal: rowInset),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+              ),
               title: Text(
                 labelOf(option),
                 style: option == selected

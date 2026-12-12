@@ -76,7 +76,16 @@ Outfit _outfit({
 
 /// The image badge opens Change Image; this waits for the sheet.
 Future<void> openImageOptions(WidgetTester tester) async {
-  await tester.tap(find.byIcon(LucideIcons400.images).first);
+  // A saved outfit's photo has a ⋯ menu; an unsaved one only the badge.
+  if (find.byIcon(Icons.more_horiz).evaluate().isNotEmpty) {
+    await tester.tap(find.byIcon(Icons.more_horiz).first);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Change Image').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  } else {
+    await tester.tap(find.byIcon(LucideIcons400.images).first);
+  }
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -1900,10 +1909,7 @@ void main() {
           await tester.tap(find.text('Regenerate').last);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 50));
-          await tester.tap(
-            find.byIcon(LucideIcons400.images).first,
-            warnIfMissed: false,
-          );
+          await openImageOptions(tester);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           final confirmsWhileChecking = confirms.evaluate().length;

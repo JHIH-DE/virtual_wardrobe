@@ -50,7 +50,7 @@ import '../../widgets/common/cards/swipe_action_card.dart';
 import '../../widgets/common/cards/category_tag.dart';
 import '../../widgets/common/fields/labeled_field.dart';
 import '../../widgets/common/fields/picker_field.dart';
-import '../../widgets/common/images/dashed_border_painter.dart';
+import '../../widgets/common/images/dashed_add_box.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/app_dialog.dart';
 import '../../widgets/common/overlays/app_snack_bar.dart';
@@ -879,11 +879,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
             ),
             AppPopupMenu.item(
               value: _OutfitTool.matchALook,
-              icon: const Icon(
-                Icons.search,
-                size: 20,
-                color: AppColors.icon,
-              ),
+              icon: const Icon(Icons.search, size: 20, color: AppColors.icon),
               label: _l10n.matchALookTitle,
             ),
           ],
@@ -1043,7 +1039,6 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
 
   Widget _buildAddGarmentRow() {
     final enabled = _canAddGarment;
-    final iconColor = enabled ? AppColors.icon : AppColors.hintText;
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: AppListCard(
@@ -1053,13 +1048,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         leading: SizedBox(
           width: _addGarmentIconSize,
           height: _addGarmentIconSize,
-          child: CustomPaint(
-            painter: DashedBorderPainter(
-              color: enabled ? AppColors.borderStrong : AppColors.hintText,
-              radius: AppDimens.cardRadius,
-            ),
-            child: Center(child: Icon(Icons.add, size: 22, color: iconColor)),
-          ),
+          child: DashedAddBox(enabled: enabled),
         ),
         title: _l10n.addGarment,
         child: Text(

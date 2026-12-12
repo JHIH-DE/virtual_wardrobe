@@ -1,5 +1,6 @@
 import '../core/utils/image_cache_bust.dart';
 import 'api_enum.dart';
+import 'daily_outfit_pin.dart';
 import 'garment_adjustment.dart';
 import 'outfit_temperature_band.dart';
 import 'temperature_fit.dart';
@@ -120,6 +121,14 @@ class Outfit {
   final int? tripPlanId;
   final int? tripOutfitId;
 
+  /// In a daily plan: this is the day's pinned first option.
+  final bool isPinned;
+
+  /// Today and later days this version is pinned to, ascending (Taipei
+  /// date on the backend). Null when the response doesn't say (only the
+  /// `/outfit` endpoints do); `[]` = none.
+  final List<DateTime>? pinnedDates;
+
   OutfitTemperature get suitableTemperature => (
     minC: suitableTempMinC,
     maxC: suitableTempMaxC,
@@ -150,6 +159,8 @@ class Outfit {
     this.garmentAdjustments = const {},
     this.tripPlanId,
     this.tripOutfitId,
+    this.isPinned = false,
+    this.pinnedDates,
   });
 
   /// The cache key every widget displaying this outfit's image should use:
@@ -169,6 +180,8 @@ class Outfit {
     Set<OutfitTemperatureBand>? temperatureBands,
     TemperatureFit? temperatureFit,
     TemperatureHint? temperatureHint,
+    bool? isPinned,
+    List<DateTime>? pinnedDates,
   }) {
     return Outfit(
       id: id,
@@ -204,6 +217,8 @@ class Outfit {
       garmentAdjustments: garmentAdjustments,
       tripPlanId: tripPlanId,
       tripOutfitId: tripOutfitId,
+      isPinned: isPinned ?? this.isPinned,
+      pinnedDates: pinnedDates ?? this.pinnedDates,
     );
   }
 
@@ -271,7 +286,14 @@ class Outfit {
       ),
       tripPlanId: (json['trip_plan_id'] as num?)?.toInt(),
       tripOutfitId: (json['trip_outfit_id'] as num?)?.toInt(),
+      isPinned: json['is_pinned'] == true,
+      pinnedDates: _parseDates(json['pinned_dates']),
     );
+  }
+
+  static List<DateTime>? _parseDates(Object? raw) {
+    if (raw is! List) return null;
+    return [for (final v in raw) ?parseDailyOutfitDate(v)]..sort();
   }
 
   static Set<OutfitTemperatureBand>? _parseBands(Object? raw) {
@@ -315,6 +337,8 @@ class Outfit {
       'garment_adjustments': garmentAdjustmentsToJson(garmentAdjustments),
       'trip_plan_id': tripPlanId,
       'trip_outfit_id': tripOutfitId,
+      'is_pinned': isPinned,
+      'pinned_dates': pinnedDates?.map(dailyOutfitDateKey).toList(),
     };
   }
 }

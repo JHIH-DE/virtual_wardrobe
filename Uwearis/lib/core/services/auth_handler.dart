@@ -12,6 +12,7 @@ import '../providers/daily_outfit_provider.dart';
 import '../providers/garment_outfits_provider.dart';
 import '../providers/garments_provider.dart';
 import '../providers/locale_provider.dart';
+import '../providers/outfit_pins_provider.dart';
 import '../providers/outfits_provider.dart';
 import '../providers/points_provider.dart';
 import '../providers/profile_provider.dart';
@@ -82,6 +83,7 @@ void invalidateSignedInProviders(BuildContext context) {
   container.invalidate(tripDetailProvider);
   container.invalidate(tripSuggestionProvider);
   container.invalidate(dailyOutfitProvider);
+  container.invalidate(outfitPinsProvider);
   container.invalidate(styleProfileProvider);
   container.invalidate(styleTasteProfileProvider);
   container.invalidate(weatherProvider);

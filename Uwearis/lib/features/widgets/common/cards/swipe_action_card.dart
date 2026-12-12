@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../../../app/theme/app_colors.dart';
@@ -23,6 +24,13 @@ class SwipeAction {
     this.backgroundColor = AppColors.primary,
     this.iconColor = AppColors.textOnPrimary,
   });
+}
+
+/// Sent up the tree when a [SwipeActionCard] leaves or returns to rest.
+class SwipeActionSlideNotification extends Notification {
+  final bool isSlid;
+
+  const SwipeActionSlideNotification(this.isSlid);
 }
 
 /// A card that slides left to reveal round [actions] at its right end, and
@@ -86,6 +94,32 @@ class _SwipeActionCardState extends State<SwipeActionCard>
   bool get _canSwipe =>
       widget.enabled &&
       (widget.actions.isNotEmpty || widget.leadingActions.isNotEmpty);
+
+  bool _isSlid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onOffsetChanged);
+  }
+
+  void _onOffsetChanged() {
+    final slid = _controller.value != 0;
+    if (slid == _isSlid) return;
+    _isSlid = slid;
+    // A reset from didUpdateWidget lands mid-build, where an ancestor
+    // can't rebuild yet.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isSlid == slid) {
+          SwipeActionSlideNotification(slid).dispatch(context);
+        }
+      });
+    } else {
+      SwipeActionSlideNotification(slid).dispatch(context);
+    }
+  }
 
   @override
   void didUpdateWidget(SwipeActionCard oldWidget) {

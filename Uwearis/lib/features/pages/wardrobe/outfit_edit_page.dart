@@ -11,7 +11,7 @@ import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/cards/card_corner_badge.dart';
 import '../../widgets/common/field_label.dart';
-import '../../widgets/common/images/dashed_border_painter.dart';
+import '../../widgets/common/images/dashed_add_box.dart';
 import '../../widgets/garment/outfit_garment_row.dart';
 import 'create_outfit_selection.dart';
 import 'select_garment_page.dart' show SelectGarmentPage;
@@ -242,7 +242,6 @@ class _OutfitEditPageState extends State<OutfitEditPage> {
   Widget _buildAddGarmentRow() {
     final exhausted =
         _garmentPool.isNotEmpty && _addGarmentCandidates().isEmpty;
-    final iconColor = exhausted ? AppColors.hintText : AppColors.icon;
     return Opacity(
       opacity: exhausted ? 0.5 : 1,
       child: AppListCard(
@@ -252,13 +251,7 @@ class _OutfitEditPageState extends State<OutfitEditPage> {
         leading: SizedBox(
           width: _addGarmentIconSize,
           height: _addGarmentIconSize,
-          child: CustomPaint(
-            painter: DashedBorderPainter(
-              color: exhausted ? AppColors.hintText : AppColors.borderStrong,
-              radius: AppDimens.cardRadius,
-            ),
-            child: Center(child: Icon(Icons.add, size: 22, color: iconColor)),
-          ),
+          child: DashedAddBox(enabled: !exhausted),
         ),
         title: _l10n.addGarment,
         child: Text(

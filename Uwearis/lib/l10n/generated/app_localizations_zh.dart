@@ -2534,6 +2534,119 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get aiStylingOutsideUnknown =>
       '衣柜里没有完全适合这个温度的组合，这套穿起来可能不舒适。创建前可以自行调整单品。';
+
+  @override
+  String get wearOnADay => '指定穿搭日期';
+
+  @override
+  String get wearOnADayDescription => '选一天穿这套，当天会排在第一套。';
+
+  @override
+  String outfitPinCalendarDayPlanned(String day, String name) {
+    return '$day，已安排：$name';
+  }
+
+  @override
+  String plannedOn(String day) {
+    return '已安排 · $day';
+  }
+
+  @override
+  String plannedOnWithMore(String day, String count) {
+    return '已安排 · $day +$count';
+  }
+
+  @override
+  String get removeFromPlanTitle => '取消这天的安排？';
+
+  @override
+  String removeFromPlanBody(String day) {
+    return '$day 将不再安排这套穿搭。';
+  }
+
+  @override
+  String get replacePlannedOutfitTitle => '要替换已安排的穿搭吗？';
+
+  @override
+  String replacePlannedOutfitBody(String day, String name) {
+    return '$day 已安排「$name」，要改穿这套吗？';
+  }
+
+  @override
+  String get replace => '替换';
+
+  @override
+  String plannedForDay(String day) {
+    return '已安排在 $day';
+  }
+
+  @override
+  String plannedForDayTemperatureWarning(String day) {
+    return '已安排在 $day，但可能不适合当天的气温。';
+  }
+
+  @override
+  String removedFromDay(String day) {
+    return '已取消 $day 的安排';
+  }
+
+  @override
+  String get failedToUpdatePlan => '无法更新安排，请再试一次。';
+
+  @override
+  String get pinErrorDateInPast => '这天已经过了。';
+
+  @override
+  String pinErrorDateTooFar(String days) {
+    return '最多只能安排 $days 天内的穿搭。';
+  }
+
+  @override
+  String get pinErrorGarmentUnavailable => '这套穿搭有已删除或尚未拥有的单品，无法安排。';
+
+  @override
+  String get pinErrorNotPinnable => '这套穿搭无法安排。';
+
+  @override
+  String replacePlannedVersionBody(String day) {
+    return '$day 已安排这套的另一个版本，要改穿这个版本吗？';
+  }
+
+  @override
+  String get wearOnADayVersionDescription =>
+      '选一天穿这个版本，当天会排在第一套。浅色标记的日子已安排这套的其他版本。';
+
+  @override
+  String get dailyOutfitPlanned => '已安排';
+
+  @override
+  String get dailyOutfitMayBeTooCold => '可能太冷';
+
+  @override
+  String get dailyOutfitMayBeTooWarm => '可能太热';
+
+  @override
+  String get dailyOutfitMayNotSuitTemperature => '可能不适合今天的气温';
+
+  @override
+  String get dailyOutfitPinUnavailableNote => '今天安排的穿搭有已删除或尚未拥有的单品，先显示其他穿搭。';
+
+  @override
+  String get changeOutfit => '更换穿搭';
+
+  @override
+  String addOutfitForDay(String day) {
+    return '为$day新增穿搭';
+  }
+
+  @override
+  String get failedToLoadOutfit => '无法载入这套穿搭，请再试一次。';
+
+  @override
+  String get planForThisDay => '安排在这天';
+
+  @override
+  String get calendarPinUnavailable => '这套穿搭有已删除或尚未拥有的单品，当天不会显示。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -5066,4 +5179,117 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get aiStylingOutsideUnknown =>
       '衣櫃裡沒有完全適合這個溫度的組合，這套穿起來可能不舒適。建立前可以自行調整單品。';
+
+  @override
+  String get wearOnADay => '指定穿搭日期';
+
+  @override
+  String get wearOnADayDescription => '選一天穿這套，當天會排在第一套。';
+
+  @override
+  String outfitPinCalendarDayPlanned(String day, String name) {
+    return '$day，已安排：$name';
+  }
+
+  @override
+  String plannedOn(String day) {
+    return '已安排 · $day';
+  }
+
+  @override
+  String plannedOnWithMore(String day, String count) {
+    return '已安排 · $day +$count';
+  }
+
+  @override
+  String get removeFromPlanTitle => '取消這天的安排？';
+
+  @override
+  String removeFromPlanBody(String day) {
+    return '$day 將不再安排這套穿搭。';
+  }
+
+  @override
+  String get replacePlannedOutfitTitle => '要替換已安排的穿搭嗎？';
+
+  @override
+  String replacePlannedOutfitBody(String day, String name) {
+    return '$day 已安排「$name」，要改穿這套嗎？';
+  }
+
+  @override
+  String get replace => '替換';
+
+  @override
+  String plannedForDay(String day) {
+    return '已安排在 $day';
+  }
+
+  @override
+  String plannedForDayTemperatureWarning(String day) {
+    return '已安排在 $day，但可能不適合當天的氣溫。';
+  }
+
+  @override
+  String removedFromDay(String day) {
+    return '已取消 $day 的安排';
+  }
+
+  @override
+  String get failedToUpdatePlan => '無法更新安排，請再試一次。';
+
+  @override
+  String get pinErrorDateInPast => '這天已經過了。';
+
+  @override
+  String pinErrorDateTooFar(String days) {
+    return '最多只能安排 $days 天內的穿搭。';
+  }
+
+  @override
+  String get pinErrorGarmentUnavailable => '這套穿搭有已刪除或尚未擁有的單品，無法安排。';
+
+  @override
+  String get pinErrorNotPinnable => '這套穿搭無法安排。';
+
+  @override
+  String replacePlannedVersionBody(String day) {
+    return '$day 已安排這套的另一個版本，要改穿這個版本嗎？';
+  }
+
+  @override
+  String get wearOnADayVersionDescription =>
+      '選一天穿這個版本，當天會排在第一套。淺色標記的日子已安排這套的其他版本。';
+
+  @override
+  String get dailyOutfitPlanned => '已安排';
+
+  @override
+  String get dailyOutfitMayBeTooCold => '可能太冷';
+
+  @override
+  String get dailyOutfitMayBeTooWarm => '可能太熱';
+
+  @override
+  String get dailyOutfitMayNotSuitTemperature => '可能不適合今天的氣溫';
+
+  @override
+  String get dailyOutfitPinUnavailableNote => '今天安排的穿搭有已刪除或尚未擁有的單品，先顯示其他穿搭。';
+
+  @override
+  String get changeOutfit => '更換穿搭';
+
+  @override
+  String addOutfitForDay(String day) {
+    return '為$day新增穿搭';
+  }
+
+  @override
+  String get failedToLoadOutfit => '無法載入這套穿搭，請再試一次。';
+
+  @override
+  String get planForThisDay => '安排在這天';
+
+  @override
+  String get calendarPinUnavailable => '這套穿搭有已刪除或尚未擁有的單品，當天不會顯示。';
 }

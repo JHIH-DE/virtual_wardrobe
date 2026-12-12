@@ -10,6 +10,7 @@ import '../../../l10n/garment_localization.dart';
 import '../common/adaptive_side_layout.dart';
 import '../common/cards/app_card_shell.dart';
 import '../common/cards/category_tag.dart';
+import '../common/cards/swipe_action_card.dart';
 import 'garment_image.dart';
 import 'garment_list_card.dart';
 
@@ -248,10 +249,11 @@ class OutfitGarmentRow extends ConsumerWidget {
 
 /// [rows] (usually [OutfitGarmentRow]s with
 /// [OutfitGarmentRowVariant.listItem], each possibly in a `SwipeActionCard`)
-/// in one card under [title], split by hairlines. [trailing] sits
+/// in one card under [title], split by hairlines (hidden beside a slid
+/// row, whose own fill marks it off). [trailing] sits
 /// beside the title (e.g. an Add action); [top] sits above the title,
 /// followed by a hairline.
-class OutfitGarmentList extends StatelessWidget {
+class OutfitGarmentList extends StatefulWidget {
   /// The header's and each list-item row's side inset.
   static const double inset = 16;
 
@@ -269,7 +271,28 @@ class OutfitGarmentList extends StatelessWidget {
   });
 
   @override
+  State<OutfitGarmentList> createState() => _OutfitGarmentListState();
+}
+
+class _OutfitGarmentListState extends State<OutfitGarmentList> {
+  static const double inset = OutfitGarmentList.inset;
+
+  // By row key, since a keyed row (and its slid state) moves when a row is
+  // added or removed above it; an unkeyed row's state stays at its index.
+  final Set<Key> _slidRows = {};
+
+  Key _rowKey(int index) => widget.rows[index].key ?? ValueKey(index);
+
+  @override
+  void didUpdateWidget(OutfitGarmentList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final keys = {for (var i = 0; i < widget.rows.length; i++) _rowKey(i)};
+    _slidRows.removeWhere((k) => !keys.contains(k));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final rows = widget.rows;
     const divider = Divider(
       height: 1,
       thickness: 1,
@@ -277,7 +300,12 @@ class OutfitGarmentList extends StatelessWidget {
       endIndent: inset,
       color: AppColors.borderSubtle,
     );
-    final top = this.top;
+    const hiddenDivider = Divider(
+      height: 1,
+      thickness: 1,
+      color: Colors.transparent,
+    );
+    final top = widget.top;
     return AppCardShell(
       top: top == null
           ? null
@@ -286,8 +314,8 @@ class OutfitGarmentList extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [top, divider],
             ),
-      title: title,
-      trailing: trailing,
+      title: widget.title,
+      trailing: widget.trailing,
       padding: const EdgeInsets.fromLTRB(inset, 4, inset, 0),
       headerGap: 0,
       childFullWidth: true,
@@ -296,8 +324,21 @@ class OutfitGarmentList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) divider,
-            rows[i],
+            if (i > 0)
+              _slidRows.contains(_rowKey(i - 1)) ||
+                      _slidRows.contains(_rowKey(i))
+                  ? hiddenDivider
+                  : divider,
+            NotificationListener<SwipeActionSlideNotification>(
+              onNotification: (n) {
+                final key = _rowKey(i);
+                setState(() {
+                  n.isSlid ? _slidRows.add(key) : _slidRows.remove(key);
+                });
+                return true;
+              },
+              child: rows[i],
+            ),
           ],
           const SizedBox(height: 24),
         ],

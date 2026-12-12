@@ -6,7 +6,7 @@ import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/outfit_group.dart';
-import 'package:uwearis/features/pages/wardrobe/trip_outfit_version_page.dart';
+import 'package:uwearis/features/pages/wardrobe/outfit_version_picker_page.dart';
 import 'package:uwearis/features/widgets/common/carousel_dots_indicator.dart';
 import 'package:uwearis/features/widgets/garment/garment_detail_dialog.dart';
 
@@ -58,6 +58,7 @@ void main() {
     Set<int> packedGarmentIds = const {},
     Set<int> addedOutfitIds = const {},
     OutfitGroup? group,
+    OutfitPickPurpose purpose = OutfitPickPurpose.trip,
   }) async {
     tester.view.physicalSize = const Size(1000, 3000);
     tester.view.devicePixelRatio = 1.0;
@@ -72,8 +73,9 @@ void main() {
               popped = await Navigator.push<Outfit>(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => TripOutfitVersionPage(
+                  builder: (_) => OutfitVersionPickerPage(
                     outfit: seed,
+                    purpose: purpose,
                     group: group,
                     packedGarmentIds: packedGarmentIds,
                     addedOutfitIds: addedOutfitIds,
@@ -110,6 +112,71 @@ void main() {
       expect(find.byType(GarmentDetailDialog), findsOneWidget);
       expect(find.text('View Details'), findsOneWidget);
     }, () => client);
+  });
+
+  group('planning a day', () {
+    final client = MockClient((_) async => http.Response('', 500));
+
+    testWidgets('pops with the version on screen', (tester) async {
+      await http.runWithClient(() async {
+        final popped = await pumpPage(
+          tester,
+          Outfit(id: 72, groupId: 41, imageUrl: '', garmentIds: const [1, 2]),
+          purpose: OutfitPickPurpose.dailyPlan,
+        );
+        expect(find.text('Add to Trip'), findsNothing);
+
+        await tester.tap(find.text('Plan for This Day'));
+        await tester.pumpAndSettle();
+
+        expect(popped()?.id, 72);
+      }, () => client);
+    });
+
+    testWidgets('an unfinished version can\'t be planned, and says so', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        await pumpPage(
+          tester,
+          Outfit(
+            id: 72,
+            groupId: 41,
+            imageUrl: '',
+            garmentIds: const [1],
+            status: 'processing',
+          ),
+          purpose: OutfitPickPurpose.dailyPlan,
+        );
+
+        expect(find.text("This outfit can't be planned."), findsOneWidget);
+        expect(find.text('Plan for This Day'), findsNothing);
+      }, () => client);
+    });
+
+    for (final (label, garmentIds) in [
+      ('one not owned', const [1, 4]),
+      ('one deleted', const [1, 99]),
+    ]) {
+      testWidgets('an outfit with $label can\'t be planned', (tester) async {
+        await http.runWithClient(() async {
+          await pumpPage(
+            tester,
+            Outfit(id: 72, groupId: 41, imageUrl: '', garmentIds: garmentIds),
+            purpose: OutfitPickPurpose.dailyPlan,
+          );
+
+          expect(
+            find.text(
+              'This outfit has an item that was deleted or that you don\'t '
+              'own yet, so it can\'t be planned.',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Plan for This Day'), findsNothing);
+        }, () => client);
+      });
+    }
   });
 
   testWidgets('a group passed in shows every version at once, on the tapped '
@@ -206,7 +273,7 @@ void main() {
         await tester.tap(find.text('Add to Trip'));
         await tester.pumpAndSettle();
 
-        expect(find.byType(TripOutfitVersionPage), findsNothing);
+        expect(find.byType(OutfitVersionPickerPage), findsNothing);
         expect(popped()?.id, 66);
       }, () => client);
     },

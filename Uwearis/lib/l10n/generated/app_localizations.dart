@@ -4874,6 +4874,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing in your closet fully suits this temperature, so this outfit may not be comfortable. Adjust the pieces before you create it.'**
   String get aiStylingOutsideUnknown;
+
+  /// No description provided for @wearOnADay.
+  ///
+  /// In en, this message translates to:
+  /// **'Wear on a Day'**
+  String get wearOnADay;
+
+  /// No description provided for @wearOnADayDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a day for this outfit. It will be the first outfit shown that day.'**
+  String get wearOnADayDescription;
+
+  /// No description provided for @outfitPinCalendarDayPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}, planned: {name}'**
+  String outfitPinCalendarDayPlanned(String day, String name);
+
+  /// No description provided for @plannedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned · {day}'**
+  String plannedOn(String day);
+
+  /// No description provided for @plannedOnWithMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned · {day} +{count}'**
+  String plannedOnWithMore(String day, String count);
+
+  /// No description provided for @removeFromPlanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove From This Day?'**
+  String get removeFromPlanTitle;
+
+  /// No description provided for @removeFromPlanBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit will no longer be planned for {day}.'**
+  String removeFromPlanBody(String day);
+
+  /// No description provided for @replacePlannedOutfitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the Planned Outfit?'**
+  String get replacePlannedOutfitTitle;
+
+  /// No description provided for @replacePlannedOutfitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{day} already has “{name}” planned. Wear this outfit instead?'**
+  String replacePlannedOutfitBody(String day, String name);
+
+  /// No description provided for @replace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get replace;
+
+  /// No description provided for @plannedForDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned for {day}'**
+  String plannedForDay(String day);
+
+  /// No description provided for @plannedForDayTemperatureWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned for {day}, but it may not suit that day\'s temperature.'**
+  String plannedForDayTemperatureWarning(String day);
+
+  /// No description provided for @removedFromDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from {day}'**
+  String removedFromDay(String day);
+
+  /// No description provided for @failedToUpdatePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the plan. Please try again.'**
+  String get failedToUpdatePlan;
+
+  /// No description provided for @pinErrorDateInPast.
+  ///
+  /// In en, this message translates to:
+  /// **'That day has already passed.'**
+  String get pinErrorDateInPast;
+
+  /// No description provided for @pinErrorDateTooFar.
+  ///
+  /// In en, this message translates to:
+  /// **'You can plan up to {days} days ahead.'**
+  String pinErrorDateTooFar(String days);
+
+  /// No description provided for @pinErrorGarmentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit has an item that was deleted or that you don\'t own yet, so it can\'t be planned.'**
+  String get pinErrorGarmentUnavailable;
+
+  /// No description provided for @pinErrorNotPinnable.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit can\'t be planned.'**
+  String get pinErrorNotPinnable;
+
+  /// No description provided for @replacePlannedVersionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{day} already has another version of this outfit planned. Wear this version instead?'**
+  String replacePlannedVersionBody(String day);
+
+  /// No description provided for @wearOnADayVersionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a day to wear this version. It will be the first outfit shown that day. Days marked lightly already have another version of this outfit.'**
+  String get wearOnADayVersionDescription;
+
+  /// No description provided for @dailyOutfitPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned'**
+  String get dailyOutfitPlanned;
+
+  /// No description provided for @dailyOutfitMayBeTooCold.
+  ///
+  /// In en, this message translates to:
+  /// **'May be too cold'**
+  String get dailyOutfitMayBeTooCold;
+
+  /// No description provided for @dailyOutfitMayBeTooWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'May be too warm'**
+  String get dailyOutfitMayBeTooWarm;
+
+  /// No description provided for @dailyOutfitMayNotSuitTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'May not suit today\'s temperature'**
+  String get dailyOutfitMayNotSuitTemperature;
+
+  /// No description provided for @dailyOutfitPinUnavailableNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s planned outfit has an item that was deleted or that you don\'t own yet, so other outfits are shown.'**
+  String get dailyOutfitPinUnavailableNote;
+
+  /// No description provided for @changeOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Outfit'**
+  String get changeOutfit;
+
+  /// Screen-reader label of an empty day's + box in Outfit Calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Add an outfit for {day}'**
+  String addOutfitForDay(String day);
+
+  /// No description provided for @failedToLoadOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this outfit. Please try again.'**
+  String get failedToLoadOutfit;
+
+  /// No description provided for @planForThisDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan for This Day'**
+  String get planForThisDay;
+
+  /// No description provided for @calendarPinUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit has an item that was deleted or that you don\'t own yet, so it won\'t be shown that day.'**
+  String get calendarPinUnavailable;
 }
 
 class _AppLocalizationsDelegate

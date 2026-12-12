@@ -5,21 +5,29 @@ import '../../../data/temperature_fit.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/cards/category_tag.dart';
 
-/// "May feel cold" / "May feel warm" on a daily option that is only near
-/// the day's temperature, for the top-left corner of its photo (Home's
-/// Today's Outfit card, Today's Outfit). Nothing for a comfortable option,
-/// or when the fit or its direction is unknown.
+/// How a daily option misses the day's temperature, for the top-left corner
+/// of its photo (Home's Today's Outfit card, Today's Outfit): "May feel
+/// cold / warm" when only near it; "May be too cold / warm" when outside it,
+/// which only the user's own pinned outfit can be. Nothing for a
+/// comfortable option, an unknown fit, or a near one without a direction.
 class OutfitTemperatureFitTag extends StatelessWidget {
   final Outfit outfit;
 
   const OutfitTemperatureFitTag({super.key, required this.outfit});
 
   static String? labelFor(AppLocalizations l10n, Outfit outfit) {
-    if (outfit.temperatureFit != TemperatureFit.near) return null;
-    return switch (outfit.temperatureHint) {
-      TemperatureHint.mayFeelCold => l10n.dailyOutfitMayFeelCold,
-      TemperatureHint.mayFeelWarm => l10n.dailyOutfitMayFeelWarm,
-      null => null,
+    return switch (outfit.temperatureFit) {
+      TemperatureFit.near => switch (outfit.temperatureHint) {
+        TemperatureHint.mayFeelCold => l10n.dailyOutfitMayFeelCold,
+        TemperatureHint.mayFeelWarm => l10n.dailyOutfitMayFeelWarm,
+        null => null,
+      },
+      TemperatureFit.outside => switch (outfit.temperatureHint) {
+        TemperatureHint.mayFeelCold => l10n.dailyOutfitMayBeTooCold,
+        TemperatureHint.mayFeelWarm => l10n.dailyOutfitMayBeTooWarm,
+        null => l10n.dailyOutfitMayNotSuitTemperature,
+      },
+      TemperatureFit.comfortable || null => null,
     };
   }
 
@@ -29,9 +37,11 @@ class OutfitTemperatureFitTag extends StatelessWidget {
     if (label == null) return const SizedBox.shrink();
     return CategoryTag(
       label: label,
-      icon: outfit.temperatureHint == TemperatureHint.mayFeelCold
-          ? Icons.ac_unit_rounded
-          : Icons.wb_sunny_outlined,
+      icon: switch (outfit.temperatureHint) {
+        TemperatureHint.mayFeelCold => Icons.ac_unit_rounded,
+        TemperatureHint.mayFeelWarm => Icons.wb_sunny_outlined,
+        null => Icons.thermostat_rounded,
+      },
       variant: CategoryTagVariant.header,
     );
   }

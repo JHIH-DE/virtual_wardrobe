@@ -11,27 +11,27 @@ import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/overlays/error_state_widget.dart';
 import '../../widgets/outfit/outfit_grid.dart';
-import 'trip_outfit_version_page.dart';
+import 'outfit_version_picker_page.dart';
 
-/// Pick an outfit, then a version ([TripOutfitVersionPage]), to add to the
-/// trip; pops with the chosen [Outfit] or null.
-class TripOutfitSelectionPage extends ConsumerStatefulWidget {
+/// Pick an outfit, then a version ([OutfitVersionPickerPage]), for
+/// [purpose]; pops with the chosen [Outfit] or null.
+class OutfitPickerPage extends ConsumerStatefulWidget {
+  final OutfitPickPurpose purpose;
   final Set<int> packedGarmentIds;
   final Set<int> addedOutfitIds;
 
-  const TripOutfitSelectionPage({
+  const OutfitPickerPage({
     super.key,
+    this.purpose = OutfitPickPurpose.trip,
     this.packedGarmentIds = const {},
     this.addedOutfitIds = const {},
   });
 
   @override
-  ConsumerState<TripOutfitSelectionPage> createState() =>
-      _TripOutfitSelectionPageState();
+  ConsumerState<OutfitPickerPage> createState() => _OutfitPickerPageState();
 }
 
-class _TripOutfitSelectionPageState
-    extends ConsumerState<TripOutfitSelectionPage> {
+class _OutfitPickerPageState extends ConsumerState<OutfitPickerPage> {
   @override
   void initState() {
     super.initState();
@@ -50,8 +50,9 @@ class _TripOutfitSelectionPageState
     final version = await Navigator.push<Outfit>(
       context,
       MaterialPageRoute(
-        builder: (_) => TripOutfitVersionPage(
+        builder: (_) => OutfitVersionPickerPage(
           outfit: outfit,
+          purpose: widget.purpose,
           group: groupOf(outfit, ref.read(outfitsProvider).value),
           packedGarmentIds: widget.packedGarmentIds,
           addedOutfitIds: widget.addedOutfitIds,

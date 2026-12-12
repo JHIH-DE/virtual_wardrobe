@@ -38,7 +38,7 @@ import '../../widgets/common/section_title.dart';
 import '../../widgets/garment/garment_card.dart';
 import '../../widgets/garment/garment_grid.dart';
 import 'trip_garment_selection_page.dart';
-import 'trip_outfit_selection_page.dart';
+import 'outfit_picker_page.dart';
 
 class TripSuitcasePage extends ConsumerStatefulWidget {
   final Trip trip;
@@ -214,7 +214,7 @@ class _TripSuitcasePageState extends ConsumerState<TripSuitcasePage> {
       final outfit = await Navigator.push<Outfit>(
         context,
         MaterialPageRoute(
-          builder: (_) => TripOutfitSelectionPage(
+          builder: (_) => OutfitPickerPage(
             packedGarmentIds: _packedIds,
             addedOutfitIds:
                 _detailState.value?.addedSourceOutfitIds ?? const {},

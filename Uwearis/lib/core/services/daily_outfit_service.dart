@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
+import '../../data/daily_outfit_pin.dart';
 import '../../data/daily_outfit_plan.dart';
 import '../../data/temperature_coverage.dart';
 import '../config/app_config.dart';
@@ -88,6 +89,93 @@ class DailyOutfitService with BaseService {
       throw Exception('generate: response missing data object');
     }
     return _parsePlan(data, op: 'generate');
+  }
+
+  /// Pins [outfitId] to [date] (replacing that day's pin). A day that already
+  /// has a plan comes back re-ordered with it first. 400s:
+  /// [DailyOutfitPinErrorCode]. The backend decides "today" in Taipei time,
+  /// like [generate].
+  Future<DailyOutfitPinChange> pinOutfit({
+    required DateTime date,
+    required int outfitId,
+  }) async {
+    final day = dailyOutfitDateKey(date);
+    debugLog('--- pinOutfit: date=$day outfit=$outfitId ---');
+    final uri = Uri.parse('$_baseUrl/$day/pin');
+    final res = await withAuth(
+      (token) => http
+          .put(
+            uri,
+            headers: authHeaders(token),
+            body: jsonEncode({'outfit_id': outfitId}),
+          )
+          .timeout(const Duration(seconds: 15)),
+      // Same day + outfit again: idempotent.
+      retryOnTimeout: true,
+    );
+    return _parsePinChange(date, decodeMap(res, op: 'pinOutfit')['data']);
+  }
+
+  /// Removes [date]'s pin; succeeds when there is none.
+  Future<DailyOutfitPinChange> unpinOutfit(DateTime date) async {
+    final day = dailyOutfitDateKey(date);
+    debugLog('--- unpinOutfit: date=$day ---');
+    final uri = Uri.parse('$_baseUrl/$day/pin');
+    final res = await withAuth(
+      (token) => http
+          .delete(uri, headers: authHeaders(token))
+          .timeout(const Duration(seconds: 15)),
+      retryOnTimeout: true,
+    );
+    return _parsePinChange(date, decodeMap(res, op: 'unpinOutfit')['data']);
+  }
+
+  DailyOutfitPinChange _parsePinChange(DateTime date, Object? data) {
+    if (data is! Map<String, dynamic>) {
+      throw Exception('pin change: response missing data object');
+    }
+    final pin = data['pin'];
+    final plan = data['daily_outfit'];
+    return DailyOutfitPinChange(
+      date: DateTime(date.year, date.month, date.day),
+      pin: pin is Map<String, dynamic> ? DailyOutfitPin.fromJson(pin) : null,
+      dailyOutfit: plan is Map<String, dynamic>
+          ? _parsePlan(plan, op: 'pin change')
+          : null,
+    );
+  }
+
+  /// The pins from [from] to [to] (inclusive, at most 62 days), past days
+  /// included, by date.
+  Future<List<DailyOutfitPin>> getPins({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final fromKey = dailyOutfitDateKey(from);
+    final toKey = dailyOutfitDateKey(to);
+    debugLog('--- getPins: $fromKey..$toKey ---');
+    final uri = Uri.parse(
+      '$_baseUrl/pins',
+    ).replace(queryParameters: {'from': fromKey, 'to': toKey});
+    final res = await withAuth(
+      (token) => http
+          .get(uri, headers: authHeaders(token))
+          .timeout(const Duration(seconds: 15)),
+      retryOnTimeout: true,
+    );
+    final data = decodeMap(res, op: 'getPins')['data'];
+    final pins = data is Map<String, dynamic> ? data['pins'] : null;
+    if (pins is! List) throw Exception('getPins: response missing pins list');
+    // One malformed pin is dropped rather than failing the whole month.
+    final parsed = <DailyOutfitPin>[];
+    for (final json in pins.whereType<Map<String, dynamic>>()) {
+      try {
+        parsed.add(DailyOutfitPin.fromJson(json));
+      } on FormatException catch (e) {
+        debugLog('getPins: skipping a malformed pin: ${e.message}');
+      }
+    }
+    return parsed..sort((a, b) => a.date.compareTo(b.date));
   }
 
   /// Per temperature band, how many outfits [generate] could pick from.

@@ -2700,4 +2700,124 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiStylingOutsideUnknown =>
       'Nothing in your closet fully suits this temperature, so this outfit may not be comfortable. Adjust the pieces before you create it.';
+
+  @override
+  String get wearOnADay => 'Wear on a Day';
+
+  @override
+  String get wearOnADayDescription =>
+      'Pick a day for this outfit. It will be the first outfit shown that day.';
+
+  @override
+  String outfitPinCalendarDayPlanned(String day, String name) {
+    return '$day, planned: $name';
+  }
+
+  @override
+  String plannedOn(String day) {
+    return 'Planned · $day';
+  }
+
+  @override
+  String plannedOnWithMore(String day, String count) {
+    return 'Planned · $day +$count';
+  }
+
+  @override
+  String get removeFromPlanTitle => 'Remove From This Day?';
+
+  @override
+  String removeFromPlanBody(String day) {
+    return 'This outfit will no longer be planned for $day.';
+  }
+
+  @override
+  String get replacePlannedOutfitTitle => 'Replace the Planned Outfit?';
+
+  @override
+  String replacePlannedOutfitBody(String day, String name) {
+    return '$day already has “$name” planned. Wear this outfit instead?';
+  }
+
+  @override
+  String get replace => 'Replace';
+
+  @override
+  String plannedForDay(String day) {
+    return 'Planned for $day';
+  }
+
+  @override
+  String plannedForDayTemperatureWarning(String day) {
+    return 'Planned for $day, but it may not suit that day\'s temperature.';
+  }
+
+  @override
+  String removedFromDay(String day) {
+    return 'Removed from $day';
+  }
+
+  @override
+  String get failedToUpdatePlan =>
+      'Couldn\'t update the plan. Please try again.';
+
+  @override
+  String get pinErrorDateInPast => 'That day has already passed.';
+
+  @override
+  String pinErrorDateTooFar(String days) {
+    return 'You can plan up to $days days ahead.';
+  }
+
+  @override
+  String get pinErrorGarmentUnavailable =>
+      'This outfit has an item that was deleted or that you don\'t own yet, so it can\'t be planned.';
+
+  @override
+  String get pinErrorNotPinnable => 'This outfit can\'t be planned.';
+
+  @override
+  String replacePlannedVersionBody(String day) {
+    return '$day already has another version of this outfit planned. Wear this version instead?';
+  }
+
+  @override
+  String get wearOnADayVersionDescription =>
+      'Pick a day to wear this version. It will be the first outfit shown that day. Days marked lightly already have another version of this outfit.';
+
+  @override
+  String get dailyOutfitPlanned => 'Planned';
+
+  @override
+  String get dailyOutfitMayBeTooCold => 'May be too cold';
+
+  @override
+  String get dailyOutfitMayBeTooWarm => 'May be too warm';
+
+  @override
+  String get dailyOutfitMayNotSuitTemperature =>
+      'May not suit today\'s temperature';
+
+  @override
+  String get dailyOutfitPinUnavailableNote =>
+      'Today\'s planned outfit has an item that was deleted or that you don\'t own yet, so other outfits are shown.';
+
+  @override
+  String get changeOutfit => 'Change Outfit';
+
+  @override
+  String addOutfitForDay(String day) {
+    return 'Add an outfit for $day';
+  }
+
+  @override
+  String get failedToLoadOutfit =>
+      'Couldn\'t load this outfit. Please try again.';
+
+  @override
+  String get planForThisDay => 'Plan for This Day';
+
+  @override
+  String get calendarPinUnavailable =>
+      'This outfit has an item that was deleted or that you don\'t own yet, so it won\'t be shown that day.';
 }

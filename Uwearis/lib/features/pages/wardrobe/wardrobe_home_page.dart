@@ -23,6 +23,7 @@ import '../../../core/services/base_service.dart';
 import '../../../core/services/outfit_service.dart';
 import '../../../core/utils/date_locale.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../../data/daily_outfit_pin.dart';
 import '../../../data/daily_outfit_plan.dart';
 import '../../../data/garment.dart';
 import '../../../data/outfit.dart';
@@ -48,7 +49,7 @@ import '../../widgets/garment/garment_card.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
 import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_image.dart';
-import '../../widgets/outfit/outfit_temperature_fit_tag.dart';
+import '../../widgets/outfit/daily_option_tags.dart';
 import '../../widgets/trip/trip_card.dart';
 import '../settings/reference_photos_page.dart';
 import '../settings/personal_details_page.dart';
@@ -598,7 +599,11 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
     final options = isFallbackOutfit ? [outfit] : _todayOutfits;
     return _buildOutfitCardFrame(
       label: isFallbackOutfit ? _l10n.latestOutfitTitle : _l10n.todaysOutfit,
-      note: !isFallbackOutfit && (_todayPlan?.isOnlyNear ?? false)
+      note: isFallbackOutfit
+          ? null
+          : _todayPlan?.pinStatus == DailyPinStatus.unavailable
+          ? _l10n.dailyOutfitPinUnavailableNote
+          : (_todayPlan?.isOnlyNear ?? false)
           ? _l10n.dailyOutfitOnlyNearNote
           : null,
       image: Stack(
@@ -643,7 +648,7 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
                           right: 12,
                           child: Align(
                             alignment: Alignment.topLeft,
-                            child: OutfitTemperatureFitTag(outfit: option),
+                            child: DailyOptionTags(outfit: option),
                           ),
                         ),
                     ],

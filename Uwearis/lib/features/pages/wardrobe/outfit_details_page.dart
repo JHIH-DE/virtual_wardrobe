@@ -5,24 +5,28 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
 import '../../../core/providers/points_provider.dart';
 import '../../../core/providers/daily_outfit_provider.dart';
 import '../../../core/providers/garments_provider.dart';
+import '../../../core/providers/outfit_pins_provider.dart';
 import '../../../core/providers/outfits_provider.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
 import '../../../core/services/outfit_service.dart';
 import '../../../core/services/pending_try_on_store.dart';
 import '../../../core/utils/api_error_text.dart';
+import '../../../core/utils/date_locale.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/idempotency_key.dart';
 import '../../../core/utils/image_cache_bust.dart';
 import '../../../core/utils/outfit_garments.dart';
 import '../../../core/utils/remaining_points.dart';
 import '../../../core/utils/try_on_request.dart';
+import '../../../data/daily_outfit_pin.dart';
 import '../../../data/garment.dart';
 import '../../../data/outfit.dart';
 import '../../../data/outfit_group.dart';
@@ -35,6 +39,7 @@ import '../../widgets/common/overlays/picker_sheet.dart';
 import '../../widgets/common/overlays/photo_source_dialog.dart';
 import '../common/camera_capture_page.dart';
 import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/cards/category_tag.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/cards/card_corner_badge.dart';
 import '../../widgets/common/carousel_dots_indicator.dart';
@@ -52,6 +57,8 @@ import 'garment_details_page.dart';
 import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_garment_section.dart';
 import '../../widgets/outfit/outfit_image.dart';
+import '../../widgets/outfit/outfit_pin_actions.dart';
+import '../../widgets/outfit/outfit_pin_date_sheet.dart';
 import '../../widgets/outfit/outfit_share_sheet.dart';
 import '../../widgets/outfit/outfit_tag_row.dart';
 import '../../widgets/outfit/outfit_tags_sheet.dart';
@@ -60,7 +67,7 @@ import 'create_outfit_page.dart';
 
 enum _OutfitMenuAction { rename, share, delete }
 
-enum _VersionMenuAction { setCover, changeImage, delete }
+enum _VersionMenuAction { wearOnDay, setCover, changeImage, delete }
 
 enum _ImageAction { useOutfitBoard, addPhoto, generateTryOn }
 
@@ -140,6 +147,14 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   bool _isTogglingFavorite = false;
   // Keeps the tag button disabled so two tag saves can't race.
   bool _isSavingTags = false;
+
+  // The tag save's optimistic version while it's in flight; a pin change
+  // replaces it with its own copy, which stays this save's.
+  Outfit? _optimisticTags;
+  // Wear on a Day: raised before the date sheet, so a second tap opens no
+  // second sheet or confirm.
+  bool _isPinFlowActive = false;
+  StreamSubscription<DailyOutfitPinChange>? _pinChanges;
 
   // Seeded with widget.outfit, replaced by [_loadGroupOutfits].
   late final List<Outfit> _versions = [widget.outfit];
@@ -221,6 +236,17 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       );
       _versionsResolved = true;
     }
+    // Planned days change here or on the calendar.
+    _pinChanges = OutfitPinsNotifier.pinChanges.listen((change) {
+      if (!mounted) return;
+      setState(() {
+        for (var i = 0; i < _versions.length; i++) {
+          final next = _versions[i].withPinChange(change);
+          if (identical(_versions[i], _optimisticTags)) _optimisticTags = next;
+          _versions[i] = next;
+        }
+      });
+    });
     if (widget.outfit.garmentIds.isNotEmpty) _loadGarments();
     if (widget.isNew) {
       _isResolvingSavedStatus = !widget.showEditOutfitWhenSaved;
@@ -233,6 +259,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
 
   @override
   void dispose() {
+    _pinChanges?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -448,6 +475,90 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
     await outfits.refresh();
   }
 
+  /// Only a saved, finished `general` version can be pinned.
+  bool get _canPlanDay =>
+      _isSaved &&
+      !_isRegenerating &&
+      _current.groupType == OutfitGroupType.general &&
+      _current.status == 'completed';
+
+  static DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  /// [_current]'s planned days from today on.
+  List<DateTime> get _upcomingPinnedDates {
+    final today = _today();
+    return [
+      for (final d in _current.pinnedDates ?? const <DateTime>[])
+        if (!d.isBefore(today)) d,
+    ];
+  }
+
+  String _dayLabel(DateTime day) =>
+      DateFormat.MMMEd(dateLocaleOf(context)).format(day);
+
+  Widget _buildPlannedTag() {
+    final dates = _upcomingPinnedDates;
+    final day = _dayLabel(dates.first);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _canPlanDay && !_isPinFlowActive ? _planOutfitDay : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppDimens.minTouchTarget,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 1,
+              child: CategoryTag(
+                label: dates.length > 1
+                    ? _l10n.plannedOnWithMore(day, '${dates.length - 1}')
+                    : _l10n.plannedOn(day),
+                icon: Icons.event_outlined,
+                variant: CategoryTagVariant.header,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _planOutfitDay() async {
+    if (_isPinFlowActive) return;
+    setState(() => _isPinFlowActive = true);
+    try {
+      await _pickAndPinDay();
+    } finally {
+      if (mounted) setState(() => _isPinFlowActive = false);
+    }
+  }
+
+  /// Picks a day for [_current]: an empty day is pinned at once; the
+  /// outfit's own day asks to remove it, another outfit's day to replace it.
+  Future<void> _pickAndPinDay() async {
+    final target = _current;
+    final day = await showOutfitPinDateSheet(
+      context,
+      outfit: target,
+      today: _today(),
+      hasOtherVersions: _hasMultipleVersions,
+    );
+    if (day == null || !mounted) return;
+    final existing = ref.read(outfitPinsProvider(pinMonthOf(day))).value?[day];
+    if (existing?.outfit.id == target.id) {
+      await unpinOutfitDay(context, ref, day: day);
+    } else {
+      await pinOutfitToDay(context, ref, day: day, outfit: target);
+    }
+  }
+
   Widget _buildInfoCard() {
     return OutfitTagsHeader(
       style: _effectiveStyle,
@@ -483,13 +594,23 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
     final dailyOutfits = ref.read(dailyOutfitProvider.notifier);
     setState(() {
       _isSavingTags = true;
-      if (index < _versions.length) _versions[index] = updated;
+      if (index < _versions.length) {
+        _versions[index] = updated;
+        _optimisticTags = updated;
+      }
     });
+
+    bool holdsOwnWrite() =>
+        index < _versions.length &&
+        identical(_versions[index], _optimisticTags);
 
     void rollBack() {
       // Only undo our own optimistic write — a reload may have replaced it.
-      if (index < _versions.length && identical(_versions[index], updated)) {
-        _versions[index] = target;
+      // Planned days changed meanwhile are kept.
+      if (holdsOwnWrite()) {
+        _versions[index] = target.copyWith(
+          pinnedDates: _versions[index].pinnedDates,
+        );
       }
     }
 
@@ -502,13 +623,11 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
         suitableTemperature: edits.temperature,
       );
       // Going back to automatic is only known from the reply.
-      final settled = updated.copyWith(
+      final settled = (_optimisticTags ?? updated).copyWith(
         suitableTemperature: saved.suitableTemperature,
         temperatureBands: saved.temperatureBands,
       );
-      if (mounted &&
-          index < _versions.length &&
-          identical(_versions[index], updated)) {
+      if (mounted && holdsOwnWrite()) {
         setState(() => _versions[index] = settled);
       }
       outfits.updateOutfitTags(
@@ -535,10 +654,19 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
         onRetry: () => retry = true,
       );
     } finally {
+      _optimisticTags = null;
       if (mounted) setState(() => _isSavingTags = false);
     }
     // After the finally, or it would clear _isSavingTags under the retry.
-    if (retry && mounted) await _saveTags(index, target, edits);
+    // From the rolled-back version, which keeps planned days changed since.
+    if (retry && mounted) {
+      final current = index < _versions.length ? _versions[index] : null;
+      await _saveTags(
+        index,
+        current?.id == target.id ? current! : target,
+        edits,
+      );
+    }
   }
 
   void _shareOutfit() {
@@ -950,17 +1078,25 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
                     );
                   },
                 ),
-                // A single version without a photo has its actions below.
+                // A single version without a photo has its image actions
+                // below.
                 if (!_isRegenerating &&
                     _imageBusyLabel == null &&
-                    (_hasMultipleVersions || _current.imageUrl.isNotEmpty))
+                    (_showsVersionMenu || _current.imageUrl.isNotEmpty))
                   Positioned(
                     top: 12,
                     right: 12,
-                    // One version: Regenerate is the only action, no menu.
-                    child: _hasMultipleVersions
+                    // Change Image alone needs no menu.
+                    child: _showsVersionMenu
                         ? _buildVersionMenuButton()
                         : _buildRegenerateBadge(),
+                  ),
+                if (!_isRegenerating && _upcomingPinnedDates.isNotEmpty)
+                  Positioned(
+                    top: 8,
+                    left: 12,
+                    right: 60,
+                    child: _buildPlannedTag(),
                   ),
                 if (!_isRegenerating && _canAddVersion)
                   Positioned(
@@ -1092,10 +1228,25 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
     );
   }
 
+  /// The photo's ⋯ menu acts on the version shown: Wear on a Day, plus the
+  /// version actions with several versions.
+  bool get _showsVersionMenu => _hasMultipleVersions || _canPlanDay;
+
   Widget _buildVersionMenuButton() {
     return AppPopupMenu<_VersionMenuAction>(
       onSelected: _handleVersionMenuAction,
       items: [
+        if (_canPlanDay)
+          AppPopupMenu.item(
+            value: _VersionMenuAction.wearOnDay,
+            enabled: !_isPinFlowActive,
+            icon: const Icon(
+              Icons.event_outlined,
+              size: 20,
+              color: AppColors.icon,
+            ),
+            label: _l10n.wearOnADay,
+          ),
         if (_hasMultipleVersions)
           AppPopupMenu.item(
             value: _VersionMenuAction.setCover,
@@ -1107,15 +1258,16 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
             ),
             label: _l10n.setAsCover,
           ),
-        AppPopupMenu.item(
-          value: _VersionMenuAction.changeImage,
-          icon: const Icon(
-            LucideIcons400.images,
-            size: 20,
-            color: AppColors.icon,
+        if (_hasMultipleVersions || _current.imageUrl.isNotEmpty)
+          AppPopupMenu.item(
+            value: _VersionMenuAction.changeImage,
+            icon: const Icon(
+              LucideIcons400.images,
+              size: 20,
+              color: AppColors.icon,
+            ),
+            label: _l10n.changeImage,
           ),
-          label: _l10n.changeImage,
-        ),
         if (_hasMultipleVersions)
           AppPopupMenu.item(
             value: _VersionMenuAction.delete,
@@ -1149,6 +1301,9 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
 
   void _handleVersionMenuAction(_VersionMenuAction action) {
     switch (action) {
+      case _VersionMenuAction.wearOnDay:
+        _planOutfitDay();
+        break;
       case _VersionMenuAction.setCover:
         _setCover();
         break;

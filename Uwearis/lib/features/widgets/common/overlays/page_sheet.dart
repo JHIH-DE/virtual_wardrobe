@@ -7,7 +7,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../buttons/action_disc_button.dart';
 
 /// A bottom sheet used as a page of its own (e.g. Closet Match). Its top
-/// edge is level with the page toolbar's action discs. [builder]'s content
+/// edge is level with the bottom of the page toolbar. [builder]'s content
 /// fills the remaining height, so make it scrollable if it can overflow.
 /// Pass a [PageSheetAction] as [leading] to match the close button.
 Future<T?> pageSheet<T>(
@@ -19,8 +19,7 @@ Future<T?> pageSheet<T>(
   // Not MediaQuery.of(context): a Scaffold with an app bar strips the
   // status-bar inset from its body's MediaQuery.
   final media = MediaQueryData.fromView(View.of(context));
-  final sheetTop =
-      media.padding.top + (AppDimens.toolbarHeight - ActionDisc.size) / 2;
+  final sheetTop = media.padding.top + AppDimens.toolbarHeight;
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,

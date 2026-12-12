@@ -7,6 +7,7 @@ import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/core/providers/trips_provider.dart';
 import 'package:uwearis/core/providers/weather_provider.dart';
+import 'package:uwearis/data/daily_outfit_pin.dart';
 import 'package:uwearis/data/daily_outfit_plan.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/outfit.dart';
@@ -379,5 +380,107 @@ void main() {
         expect(tester.getRect(button).left, greaterThanOrEqualTo(0));
       });
     }
+  });
+
+  group('a pinned outfit', () {
+    Outfit pinned({TemperatureFit? fit, TemperatureHint? hint}) => Outfit(
+      id: 9,
+      groupId: 9,
+      imageUrl: '',
+      garmentIds: const [1, 2, 3],
+      temperatureFit: fit,
+      temperatureHint: hint,
+      isPinned: true,
+    );
+
+    testWidgets('comes first, marked Planned', (tester) async {
+      await _pumpHome(
+        tester,
+        DailyOutfitPlan(
+          [pinned(), _option(1)],
+          pinStatus: DailyPinStatus.applied,
+          pinnedOutfitId: 9,
+        ),
+      );
+
+      expect(find.text('Planned'), findsOneWidget);
+      expect(find.byType(OutfitTemperatureFitTag), findsNothing);
+    });
+
+    testWidgets('one outside the day says so beside Planned', (tester) async {
+      await _pumpHome(
+        tester,
+        DailyOutfitPlan(
+          [
+            pinned(
+              fit: TemperatureFit.outside,
+              hint: TemperatureHint.mayFeelCold,
+            ),
+          ],
+          pinStatus: DailyPinStatus.applied,
+          pinnedOutfitId: 9,
+        ),
+      );
+
+      expect(find.text('Planned'), findsOneWidget);
+      expect(find.text('May be too cold'), findsOneWidget);
+    });
+
+    testWidgets('one that cannot be worn explains the other picks', (
+      tester,
+    ) async {
+      await _pumpHome(
+        tester,
+        DailyOutfitPlan(
+          [_option(1), _option(2)],
+          pinStatus: DailyPinStatus.unavailable,
+          pinnedOutfitId: 9,
+        ),
+      );
+
+      expect(
+        find.text(
+          "Today's planned outfit has an item that was deleted or that you "
+          "don't own yet, so other outfits are shown.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Planned'), findsNothing);
+    });
+
+    group('layout', () {
+      setUpAll(loadAppFont);
+      for (final c in layoutCases) {
+        testWidgets('the tags stay on the photo at ${describeCase(c)}', (
+          tester,
+        ) async {
+          applyLayoutCase(tester, c, height: 2400);
+          await _pumpHome(
+            tester,
+            DailyOutfitPlan(
+              [
+                pinned(
+                  fit: TemperatureFit.outside,
+                  hint: TemperatureHint.mayFeelWarm,
+                ),
+              ],
+              pinStatus: DailyPinStatus.applied,
+              pinnedOutfitId: 9,
+            ),
+          );
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(WardrobeHomePage)),
+          );
+
+          for (final label in [
+            l10n.dailyOutfitPlanned,
+            l10n.dailyOutfitMayBeTooWarm,
+          ]) {
+            expect(isTruncated(tester, find.text(label)), isFalse);
+            expectWithin(tester, find.text(label), find.byType(PageView));
+          }
+        });
+      }
+    });
   });
 }

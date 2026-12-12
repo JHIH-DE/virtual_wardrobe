@@ -18,6 +18,7 @@ import '../services/outfit_service.dart';
 import '../services/profile_service.dart';
 import '../utils/debug_log.dart';
 import '../utils/signed_url.dart';
+import 'outfit_pins_provider.dart';
 import 'outfits_provider.dart';
 import 'retry_policy.dart';
 import 'trip_detail_provider.dart';
@@ -174,6 +175,24 @@ class DailyOutfitNotifier extends AsyncNotifier<DailyOutfitPlan> {
         _requestSync(generation);
       }
     });
+    // A pin change for today: apply the re-ordered plan its reply carried,
+    // or, when today had none yet, generate again (the pin gives it at
+    // least one option, so an earlier refusal no longer holds).
+    final pins = OutfitPinsNotifier.pinChanges.listen((change) {
+      if (!_isCurrent(generation) || !_isSameDay(change.date, now())) return;
+      final plan = change.dailyOutfit;
+      // An empty or stale reply (e.g. the unpinned outfit was the only one,
+      // and outside) goes through the read loop, which generates or
+      // re-picks.
+      if (plan == null || plan.isEmpty || plan.refreshRequired) {
+        _revalidate(generation);
+        return;
+      }
+      // A pass running now may have read before the change: one more
+      // follows it.
+      if (_loopFor == generation) _resyncPending = true;
+      state = AsyncData(plan);
+    });
     ref.onDispose(() {
       _generation++;
       _loopFor = null;
@@ -193,6 +212,7 @@ class DailyOutfitNotifier extends AsyncNotifier<DailyOutfitPlan> {
       offsets.cancel();
       images.cancel();
       trips.cancel();
+      pins.cancel();
     });
     // The build's fetch is the loop's first pass.
     _loopFor = generation;
@@ -558,8 +578,8 @@ class DailyOutfitNotifier extends AsyncNotifier<DailyOutfitPlan> {
     return _requestSync(_generation);
   }
 
-  /// Replaces the option with [outfit]'s id; its fit to the day stays
-  /// (copies from other endpoints don't carry one).
+  /// Replaces the option with [outfit]'s id; its fit to the day and its
+  /// pin stay (copies from other endpoints carry neither).
   void updateOutfit(Outfit outfit) {
     final current = state.value;
     if (current == null || !current.any((o) => o.id == outfit.id)) return;
@@ -570,6 +590,7 @@ class DailyOutfitNotifier extends AsyncNotifier<DailyOutfitPlan> {
               ? outfit.copyWith(
                   temperatureFit: o.temperatureFit,
                   temperatureHint: o.temperatureHint,
+                  isPinned: o.isPinned,
                 )
               : o,
       ]),

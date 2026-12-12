@@ -21,6 +21,7 @@ import '../../widgets/common/wardrobe_tab_async.dart';
 import '../../widgets/outfit/outfit_grid.dart';
 import '../../widgets/outfit/outfit_insights_sheet.dart';
 import 'create_outfit_page.dart';
+import 'outfit_calendar_sheet.dart';
 import 'outfit_details_page.dart';
 import '../../widgets/common/app_svg_icon.dart';
 
@@ -111,7 +112,6 @@ class _OutfitsPageState extends ConsumerState<OutfitsPage> {
       centerTitle: false,
       showBackButton: false,
       actions: [
-        // Placeholder: the calendar itself isn't built yet.
         ActionDiscButton(
           tooltip: l10n.outfitCalendar,
           icon: const Icon(
@@ -119,7 +119,7 @@ class _OutfitsPageState extends ConsumerState<OutfitsPage> {
             size: ActionDisc.iconSize,
             color: AppColors.icon,
           ),
-          onPressed: () {},
+          onPressed: () => showOutfitCalendarSheet(context),
         ),
         if (groups.isNotEmpty)
           ActionDiscButton(

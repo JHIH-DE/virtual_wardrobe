@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_colors.dart';
-import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
@@ -13,9 +12,9 @@ import '../common/app_divider.dart';
 import '../common/buttons/action_button.dart';
 import '../common/cards/category_tag.dart';
 import '../common/overlays/app_dialog.dart';
-import '../common/overlays/dialog_glass_panel.dart';
 import '../common/overlays/error_dialog.dart';
 import '../common/overlays/inline_error_text.dart';
+import '../common/overlays/preview_dialog.dart';
 import 'garment_image.dart';
 
 /// Tap-anywhere-to-close garment summary dialog. A soft-deleted garment also
@@ -82,90 +81,57 @@ class _GarmentDetailDialogState extends State<GarmentDetailDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final garment = widget.garment;
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      child: DialogGlassPanel(
-        borderRadius: BorderRadius.circular(AppDimens.dialogRadius),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => Navigator.of(context).pop(),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AspectRatio(
-                  aspectRatio: 1,
-                  child: Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: AppColors.pageBackground,
-                      border: Border.all(color: AppColors.borderSubtle),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: GarmentImage(
-                      url: garment.imageUrl,
-                      garmentId: garment.id,
-                      cacheKey: garment.imageCacheKey,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                CategoryTag(label: garment.category.localizedLabel(context)),
-                const SizedBox(height: 10),
-                Text(garment.name, style: AppTextStyle.bold20),
-                if (garment.color != null && garment.color!.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    garment.color!,
-                    style: AppTextStyle.regular14.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-                if (garment.price != null) ...[
-                  const AppDivider(topSpacing: 14, bottomSpacing: 12),
-                  _detailRow(
-                    l10n.price,
-                    '\$${garment.price!.toStringAsFixed(0)}',
-                  ),
-                  const AppDivider(topSpacing: 12, bottomSpacing: 16),
-                ] else if (_showsViewDetails)
-                  const SizedBox(height: 20),
-                if (_showsViewDetails) ...[
-                  ActionButton(
-                    label: l10n.viewDetails,
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      widget.onViewDetails!();
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  AppDialog.secondaryButton(
-                    MaterialLocalizations.of(context).closeButtonLabel,
-                    () => Navigator.of(context).pop(),
-                  ),
-                ],
-                if (garment.isDeleted) ...[
-                  InlineErrorText(
-                    message: l10n.garmentRemovedFromClosetNotice,
-                    padding: const EdgeInsets.only(bottom: 12),
-                  ),
-                  ActionButton(
-                    label: l10n.addBackToCloset,
-                    onPressed: _restoring ? null : _restore,
-                  ),
-                ],
-              ],
+    return PreviewDialog(
+      image: GarmentImage(
+        url: garment.imageUrl,
+        garmentId: garment.id,
+        cacheKey: garment.imageCacheKey,
+        fit: BoxFit.contain,
+      ),
+      children: [
+        CategoryTag(label: garment.category.localizedLabel(context)),
+        const SizedBox(height: 10),
+        Text(garment.name, style: AppTextStyle.bold20),
+        if (garment.color != null && garment.color!.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            garment.color!,
+            style: AppTextStyle.regular14.copyWith(
+              color: AppColors.textSecondary,
             ),
           ),
-        ),
-      ),
+        ],
+        if (garment.price != null) ...[
+          const AppDivider(topSpacing: 14, bottomSpacing: 12),
+          _detailRow(l10n.price, '\$${garment.price!.toStringAsFixed(0)}'),
+          const AppDivider(topSpacing: 12, bottomSpacing: 16),
+        ] else if (_showsViewDetails)
+          const SizedBox(height: 20),
+        if (_showsViewDetails) ...[
+          ActionButton(
+            label: l10n.viewDetails,
+            onPressed: () {
+              Navigator.of(context).pop();
+              widget.onViewDetails!();
+            },
+          ),
+          const SizedBox(height: 12),
+          AppDialog.secondaryButton(
+            MaterialLocalizations.of(context).closeButtonLabel,
+            () => Navigator.of(context).pop(),
+          ),
+        ],
+        if (garment.isDeleted) ...[
+          InlineErrorText(
+            message: l10n.garmentRemovedFromClosetNotice,
+            padding: const EdgeInsets.only(bottom: 12),
+          ),
+          ActionButton(
+            label: l10n.addBackToCloset,
+            onPressed: _restoring ? null : _restore,
+          ),
+        ],
+      ],
     );
   }
 

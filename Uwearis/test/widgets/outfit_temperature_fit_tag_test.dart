@@ -23,6 +23,30 @@ void main() {
       expect(OutfitTemperatureFitTag.labelFor(zhTw, warm), '可能稍暖');
     });
 
+    test('outside (a pinned outfit): too cold / warm, or just unsuited', () {
+      expect(
+        OutfitTemperatureFitTag.labelFor(
+          en,
+          outfit(TemperatureFit.outside, TemperatureHint.mayFeelCold),
+        ),
+        'May be too cold',
+      );
+      expect(
+        OutfitTemperatureFitTag.labelFor(
+          zhTw,
+          outfit(TemperatureFit.outside, TemperatureHint.mayFeelWarm),
+        ),
+        '可能太熱',
+      );
+      expect(
+        OutfitTemperatureFitTag.labelFor(
+          en,
+          outfit(TemperatureFit.outside, null),
+        ),
+        "May not suit today's temperature",
+      );
+    });
+
     test('nothing for comfortable, unknown, or near without a direction', () {
       for (final o in [
         outfit(TemperatureFit.comfortable, null),

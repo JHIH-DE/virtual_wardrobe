@@ -15,8 +15,8 @@ import 'package:uwearis/data/location_result.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/trip.dart';
 import 'package:uwearis/data/trip_outfit.dart';
-import 'package:uwearis/features/pages/wardrobe/trip_outfit_selection_page.dart';
-import 'package:uwearis/features/pages/wardrobe/trip_outfit_version_page.dart';
+import 'package:uwearis/features/pages/wardrobe/outfit_picker_page.dart';
+import 'package:uwearis/features/pages/wardrobe/outfit_version_picker_page.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_suitcase_page.dart';
 import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart';
@@ -318,10 +318,10 @@ void main() {
     Future<void> pickTheOutfit(WidgetTester tester) async {
       await tester.tap(find.text('Add from a Saved Outfit'));
       await tester.pumpAndSettle();
-      expect(find.byType(TripOutfitSelectionPage), findsOneWidget);
+      expect(find.byType(OutfitPickerPage), findsOneWidget);
       await tester.tap(find.byType(OutfitCard));
       await tester.pumpAndSettle();
-      expect(find.byType(TripOutfitVersionPage), findsOneWidget);
+      expect(find.byType(OutfitVersionPickerPage), findsOneWidget);
       await tester.tap(find.text('Add to Trip'));
       await tester.pumpAndSettle();
     }
@@ -343,7 +343,7 @@ void main() {
             await pickTheOutfit(tester);
 
             expect(sent, {'outfit_id': 50});
-            expect(find.byType(TripOutfitSelectionPage), findsNothing);
+            expect(find.byType(OutfitPickerPage), findsNothing);
             expect(find.text('Sneakers'), findsOneWidget);
             expect(
               find.text('Added to this trip and packed 1 garments.'),

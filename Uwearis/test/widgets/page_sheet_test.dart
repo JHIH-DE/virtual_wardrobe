@@ -52,8 +52,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('sheet\'s top is level with the top of the toolbar\'s action '
-      'discs, with a title and an X', (tester) async {
+  testWidgets('sheet\'s top is level with the bottom of the toolbar, with a '
+      'title and an X', (tester) async {
     await pumpAndOpen(tester);
 
     expect(find.text('Sheet'), findsOneWidget);
@@ -62,19 +62,7 @@ void main() {
     expect(find.byType(PickerSheetHeader), findsNothing);
     expect(find.byType(AppDivider), findsNothing);
     final sheet = tester.getRect(find.byType(BottomSheet));
-    expect(
-      sheet.top,
-      tester
-          .getRect(
-            find
-                .descendant(
-                  of: find.byType(AppToolBar),
-                  matching: find.byType(ActionDisc),
-                )
-                .last,
-          )
-          .top,
-    );
+    expect(sheet.top, tester.getRect(find.byType(AppToolBar)).bottom);
     expect(sheet.bottom, 844);
   });
 

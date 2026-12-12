@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:uwearis/core/config/app_config.dart';
 import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/services/daily_outfit_service.dart';
+import 'package:uwearis/data/daily_outfit_pin.dart';
 import 'package:uwearis/data/daily_outfit_plan.dart';
 import 'package:uwearis/data/temperature_fit.dart';
 
@@ -370,6 +371,189 @@ void main() {
         ),
         throwsA(isA<Exception>()),
       );
+    });
+  });
+
+  group('pins', () {
+    Map<String, dynamic> pinJson(String date, {int outfitId = 357}) => {
+      'date': date,
+      'outfit_id': outfitId,
+      'outfit_group_id': 204,
+      'name': 'Vest',
+      'image_url': null,
+      'image_cache_key': null,
+      'garment_ids': [3],
+      'temperature_bands': ['cool'],
+      'pin_status': 'applied',
+    };
+
+    test(
+      'pinOutfit PUTs the outfit to the day and returns the new plan',
+      () async {
+        late http.Request captured;
+        final client = MockClient((request) async {
+          captured = request;
+          return _jsonResponse(
+            _envelope({
+              'pin': pinJson('2026-12-12'),
+              'daily_outfit': {
+                'outfits': [
+                  {'outfit_id': 357, 'group_id': 204, 'is_pinned': true},
+                  {'outfit_id': 359, 'group_id': 205},
+                ],
+                'pin_status': 'applied',
+                'pinned_outfit_id': 357,
+              },
+            }),
+          );
+        });
+
+        final change = await http.runWithClient(
+          () => DailyOutfitService().pinOutfit(
+            date: DateTime(2026, 12, 12, 18, 30),
+            outfitId: 357,
+          ),
+          () => client,
+        );
+
+        expect(captured.method, 'PUT');
+        expect(captured.url.toString(), '$_base/2026-12-12/pin');
+        expect(jsonDecode(captured.body), {'outfit_id': 357});
+        expect(change.date, DateTime(2026, 12, 12));
+        expect(change.pin!.outfit.id, 357);
+        expect(change.dailyOutfit!.map((o) => o.id), [357, 359]);
+        expect(change.dailyOutfit!.first.isPinned, isTrue);
+        expect(change.dailyOutfit!.pinStatus, DailyPinStatus.applied);
+      },
+    );
+
+    test('a day without a plan returns only the pin', () async {
+      final client = MockClient(
+        (request) async => _jsonResponse(
+          _envelope({'pin': pinJson('2026-12-20'), 'daily_outfit': null}),
+        ),
+      );
+
+      final change = await http.runWithClient(
+        () => DailyOutfitService().pinOutfit(
+          date: DateTime(2026, 12, 20),
+          outfitId: 357,
+        ),
+        () => client,
+      );
+
+      expect(change.pin, isNotNull);
+      expect(change.dailyOutfit, isNull);
+    });
+
+    test('carries the 400 error code and params', () async {
+      final client = MockClient(
+        (request) async => _jsonResponse({
+          'success': false,
+          'message': 'nope',
+          'data': null,
+          'error_code': 'OUTFIT_NOT_PINNABLE',
+          'params': {'reason': 'garment_unavailable'},
+        }, status: 400),
+      );
+
+      await expectLater(
+        http.runWithClient(
+          () => DailyOutfitService().pinOutfit(
+            date: DateTime(2026, 12, 20),
+            outfitId: 357,
+          ),
+          () => client,
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having(
+                (e) => e.errorCode,
+                'errorCode',
+                DailyOutfitPinErrorCode.notPinnable,
+              )
+              .having(
+                (e) => e.params?['reason'],
+                'reason',
+                'garment_unavailable',
+              ),
+        ),
+      );
+    });
+
+    test('unpinOutfit DELETEs the day\'s pin', () async {
+      late http.Request captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return _jsonResponse(_envelope({'pin': null, 'daily_outfit': null}));
+      });
+
+      final change = await http.runWithClient(
+        () => DailyOutfitService().unpinOutfit(DateTime(2026, 12, 20)),
+        () => client,
+      );
+
+      expect(captured.method, 'DELETE');
+      expect(captured.url.toString(), '$_base/2026-12-20/pin');
+      expect(change.pin, isNull);
+      expect(change.dailyOutfit, isNull);
+    });
+
+    test('getPins queries the range and returns the pins by date', () async {
+      late http.Request captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return _jsonResponse(
+          _envelope({
+            'from': '2026-12-01',
+            'to': '2026-12-31',
+            'pins': [
+              pinJson('2026-12-20', outfitId: 2),
+              pinJson('2026-12-03', outfitId: 1),
+            ],
+          }),
+        );
+      });
+
+      final pins = await http.runWithClient(
+        () => DailyOutfitService().getPins(
+          from: DateTime(2026, 12, 1),
+          to: DateTime(2026, 12, 31),
+        ),
+        () => client,
+      );
+
+      expect(captured.method, 'GET');
+      expect(captured.url.path, endsWith('/daily_outfits/pins'));
+      expect(captured.url.queryParameters, {
+        'from': '2026-12-01',
+        'to': '2026-12-31',
+      });
+      expect(pins.map((p) => p.outfit.id), [1, 2]);
+    });
+
+    test('getPins drops a malformed pin and keeps the rest', () async {
+      final client = MockClient(
+        (_) async => _jsonResponse(
+          _envelope({
+            'pins': [
+              pinJson('2026-12-20', outfitId: 2),
+              {...pinJson('2026-12-21', outfitId: 3), 'outfit_id': null},
+              {...pinJson('2026-12-22', outfitId: 4), 'date': 'soon'},
+            ],
+          }),
+        ),
+      );
+
+      final pins = await http.runWithClient(
+        () => DailyOutfitService().getPins(
+          from: DateTime(2026, 12, 1),
+          to: DateTime(2026, 12, 31),
+        ),
+        () => client,
+      );
+
+      expect(pins.map((p) => p.outfit.id), [2]);
     });
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../data/daily_outfit_pin.dart';
 import '../../data/outfit.dart';
 import '../../data/outfit_group.dart';
 import '../../data/outfit_temperature_band.dart';
@@ -9,6 +10,7 @@ import '../services/outfit_service.dart';
 import '../services/profile_service.dart';
 import '../utils/signed_url.dart';
 import 'list_refetch_guard.dart';
+import 'outfit_pins_provider.dart';
 import 'retry_policy.dart';
 
 final outfitsProvider =
@@ -67,9 +69,23 @@ class OutfitsNotifier extends AsyncNotifier<List<OutfitGroup>> {
       OutfitService().clearGroupCache();
       refresh();
     });
+    // Outfit Details' "Planned" dates; the group cache holds them too.
+    final pins = OutfitPinsNotifier.pinChanges.listen((change) {
+      OutfitService().clearGroupCache();
+      if (!state.hasValue) return;
+      _edit(
+        (list) => [
+          for (final g in list)
+            g.copyWith(
+              versions: [for (final o in g.versions) o.withPinChange(change)],
+            ),
+        ],
+      );
+    });
     ref.onDispose(() {
       garments.cancel();
       offsets.cancel();
+      pins.cancel();
       _guard.reset();
       _favoriteWrites.clear();
     });

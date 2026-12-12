@@ -448,14 +448,24 @@ void main() {
     ];
     expect(shown(), [true, true]);
 
-    // Sliding a row keeps the hairlines on both sides of it.
+    // Sliding a row hides the hairlines on both sides of it.
     final middle = find.descendant(
       of: list,
       matching: find.byType(SwipeActionCard),
     );
     await tester.drag(middle.at(1), const Offset(-300, 0));
     await tester.pumpAndSettle();
+    expect(shown(), [false, false]);
+
+    // Closing it brings them back.
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     expect(shown(), [true, true]);
+
+    // A slid last row hides only the hairline above it.
+    await tester.drag(middle.at(2), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(shown(), [true, false]);
   });
 
   group('Manual mode', () {

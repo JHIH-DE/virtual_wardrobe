@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/core/providers/garment_outfits_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/features/pages/wardrobe/garment_outfits_page.dart';
-import 'package:uwearis/features/pages/wardrobe/trip_outfit_selection_page.dart';
+import 'package:uwearis/features/pages/wardrobe/outfit_picker_page.dart';
 
 import '../../helpers/widget_harness.dart';
 import 'package:uwearis/data/outfit_group.dart';
@@ -70,12 +70,12 @@ void main() {
       "callback doesn't use its ref or context", (tester) async {
     await pumpApp(
       tester,
-      const _UnmountBeforeChildPostFrame(child: TripOutfitSelectionPage()),
+      const _UnmountBeforeChildPostFrame(child: OutfitPickerPage()),
       overrides: [outfitsProvider.overrideWith(_Outfits.new)],
     );
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(TripOutfitSelectionPage), findsNothing);
+    expect(find.byType(OutfitPickerPage), findsNothing);
   });
 }

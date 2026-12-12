@@ -23,11 +23,15 @@ import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/outfit/outfit_title.dart';
 import 'garment_details_page.dart';
 
-/// Pops with the version on screen to add to the trip, or null. The outfit
-/// itself is read-only here (no favourite / regenerate / cover / delete); a
-/// garment still opens Garment Details, as everywhere else.
-class TripOutfitVersionPage extends ConsumerStatefulWidget {
+/// What a picked version is for: adding to a trip, or planning a day.
+enum OutfitPickPurpose { trip, dailyPlan }
+
+/// Pops with the version on screen, or null. The outfit itself is read-only
+/// here (no favourite / regenerate / cover / delete); a garment still opens
+/// Garment Details, as everywhere else.
+class OutfitVersionPickerPage extends ConsumerStatefulWidget {
   final Outfit outfit;
+  final OutfitPickPurpose purpose;
 
   /// [outfit]'s group when the caller already has it: every version shows
   /// at once instead of after a fetch.
@@ -37,20 +41,22 @@ class TripOutfitVersionPage extends ConsumerStatefulWidget {
   /// Versions already in the trip can't be added again.
   final Set<int> addedOutfitIds;
 
-  const TripOutfitVersionPage({
+  const OutfitVersionPickerPage({
     super.key,
     required this.outfit,
+    this.purpose = OutfitPickPurpose.trip,
     this.group,
     this.packedGarmentIds = const {},
     this.addedOutfitIds = const {},
   });
 
   @override
-  ConsumerState<TripOutfitVersionPage> createState() =>
-      _TripOutfitVersionPageState();
+  ConsumerState<OutfitVersionPickerPage> createState() =>
+      _OutfitVersionPickerPageState();
 }
 
-class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage> {
+class _OutfitVersionPickerPageState
+    extends ConsumerState<OutfitVersionPickerPage> {
   // Just the tapped outfit until [_loadVersions] resolves.
   late final List<Outfit> _versions = [widget.outfit];
   int _currentIndex = 0;
@@ -123,7 +129,7 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage> {
     }
   }
 
-  void _addToTrip() {
+  void _pickVersion() {
     if (_popped) return;
     _popped = true;
     Navigator.pop(context, _current);
@@ -132,8 +138,9 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage> {
   @override
   Widget build(BuildContext context) {
     // Only garments still in the closet can be packed.
+    final garmentsAsync = ref.watch(garmentsProvider);
     final closetById = {
-      for (final g in (ref.watch(garmentsProvider).value ?? const []).active)
+      for (final g in (garmentsAsync.value ?? const []).active)
         if (g.id != null) g.id!: g,
     };
     final garments = [
@@ -145,7 +152,15 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage> {
     );
     final alreadyAdded = widget.addedOutfitIds.contains(_current.id);
     final hasNotOwned = garments.any((g) => !g.isOwned);
-    final canAdd = !alreadyAdded && !hasNotOwned;
+    final isPlan = widget.purpose == OutfitPickPurpose.dailyPlan;
+    // The backend refuses to plan an outfit with a deleted garment too.
+    final hasDeleted =
+        isPlan &&
+        garmentsAsync.hasValue &&
+        garments.length < _current.garmentIds.toSet().length;
+    final isUnfinished = isPlan && _current.status != 'completed';
+    final cannotPlan = hasDeleted || isUnfinished;
+    final canAdd = !alreadyAdded && !hasNotOwned && !cannotPlan;
     final name = outfitDisplayTitle(
       _l10n,
       groupName: _groupName,
@@ -155,9 +170,13 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage> {
     );
     final notice = alreadyAdded
         ? _l10n.tripOutfitAlreadyAdded
+        : isPlan && (hasNotOwned || hasDeleted)
+        ? _l10n.pinErrorGarmentUnavailable
+        : isUnfinished
+        ? _l10n.pinErrorNotPinnable
         : hasNotOwned
         ? _l10n.tripOutfitHasNotOwned
-        : garments.isNotEmpty && !hasUnpacked
+        : !isPlan && garments.isNotEmpty && !hasUnpacked
         ? _l10n.allItemsAlreadyInSuitcase
         : null;
 
@@ -257,8 +276,11 @@ class _TripOutfitVersionPageState extends ConsumerState<TripOutfitVersionPage> {
 
   Widget _buildAddButton({required bool enabled}) {
     return BottomActionButton(
-      label: _l10n.addToTrip,
-      onPressed: enabled ? _addToTrip : null,
+      label: switch (widget.purpose) {
+        OutfitPickPurpose.trip => _l10n.addToTrip,
+        OutfitPickPurpose.dailyPlan => _l10n.planForThisDay,
+      },
+      onPressed: enabled ? _pickVersion : null,
     );
   }
 }

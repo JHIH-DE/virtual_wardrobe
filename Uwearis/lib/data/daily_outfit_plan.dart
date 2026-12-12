@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'api_enum.dart';
+import 'daily_outfit_pin.dart';
 import 'outfit.dart';
 import 'temperature_fit.dart';
 
@@ -43,6 +44,15 @@ class DailyOutfitPlan extends UnmodifiableListView<Outfit> {
   /// sent).
   final String? refreshContext;
 
+  /// The day's pin: [DailyPinStatus.applied] puts it first (its
+  /// `Outfit.isPinned` is true), [DailyPinStatus.unavailable] means it
+  /// couldn't be worn and the options were picked by the rules.
+  final DailyPinStatus pinStatus;
+
+  /// The pinned outfit's id, also when [pinStatus] is unavailable (it isn't
+  /// among the options then). Null without a pin.
+  final int? pinnedOutfitId;
+
   DailyOutfitPlan(
     super.outfits, {
     this.temperatureStatus,
@@ -53,13 +63,16 @@ class DailyOutfitPlan extends UnmodifiableListView<Outfit> {
     this.refreshRequired = false,
     this.refreshReason,
     this.refreshContext,
+    this.pinStatus = DailyPinStatus.none,
+    this.pinnedOutfitId,
   });
 
   static final empty = DailyOutfitPlan(const []);
 
   /// The options of `GET /daily_outfits/{date}` or `generate`'s `data`.
   /// `outside` options are dropped: they are never a recommendation (the
-  /// backend only returns them for a past day).
+  /// backend only returns them for a past day) — except the pinned one,
+  /// which the user chose and the backend never hides.
   factory DailyOutfitPlan.fromJson(Map<String, dynamic> json) {
     final raw = json['outfits'];
     if (raw is! List) {
@@ -68,7 +81,7 @@ class DailyOutfitPlan extends UnmodifiableListView<Outfit> {
     final outfits = raw
         .whereType<Map<String, dynamic>>()
         .map(Outfit.fromJson)
-        .where((o) => o.temperatureFit != TemperatureFit.outside)
+        .where((o) => o.isPinned || o.temperatureFit != TemperatureFit.outside)
         .toList();
     final context = json['refresh_context'];
     return DailyOutfitPlan(
@@ -96,6 +109,8 @@ class DailyOutfitPlan extends UnmodifiableListView<Outfit> {
         DailyRefreshReason.values,
       ),
       refreshContext: context is String && context.isNotEmpty ? context : null,
+      pinStatus: DailyPinStatus.fromApiValue(json['pin_status']),
+      pinnedOutfitId: (json['pinned_outfit_id'] as num?)?.toInt(),
     );
   }
 
@@ -115,6 +130,8 @@ class DailyOutfitPlan extends UnmodifiableListView<Outfit> {
     refreshRequired: refreshRequired,
     refreshReason: refreshReason,
     refreshContext: refreshContext,
+    pinStatus: pinStatus,
+    pinnedOutfitId: pinnedOutfitId,
   );
 
   /// The same day with [shortage] as the reason it has no options.
@@ -129,6 +146,8 @@ class DailyOutfitPlan extends UnmodifiableListView<Outfit> {
         refreshRequired: refreshRequired,
         refreshReason: refreshReason,
         refreshContext: refreshContext,
+        pinStatus: pinStatus,
+        pinnedOutfitId: pinnedOutfitId,
       );
 }
 
@@ -162,6 +181,10 @@ enum DailyRefreshReason {
 
   /// An option no longer suits today (it's been left out of the plan).
   outfitOutside,
+
+  /// The day's pin became usable again, or the pinned first option no
+  /// longer is.
+  pinChanged,
 }
 
 /// `params.reason` of a 422 `INSUFFICIENT_OUTFIT_DATA`.

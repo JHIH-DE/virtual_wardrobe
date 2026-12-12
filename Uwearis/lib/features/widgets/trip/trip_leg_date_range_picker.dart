@@ -5,7 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../../core/utils/date_locale.dart';
+import '../common/month_calendar.dart';
 
 /// Date-range picker that disables days covered by [occupiedRanges]
 /// (e.g. another trip leg).
@@ -117,12 +117,6 @@ class _TripLegDateRangePickerDialogState
     });
   }
 
-  void _changeMonth(int delta) {
-    setState(() {
-      _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -151,26 +145,11 @@ class _TripLegDateRangePickerDialogState
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: () => _changeMonth(-1),
-                ),
-                Text(
-                  DateFormat.yMMMM(dateLocaleOf(context)).format(_visibleMonth),
-                  style: AppTextStyle.bold16,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: () => _changeMonth(1),
-                ),
-              ],
+            MonthCalendar(
+              month: _visibleMonth,
+              onMonthChanged: (month) => setState(() => _visibleMonth = month),
+              dayBuilder: (_, day) => _buildDayCell(day),
             ),
-            _buildWeekdayHeader(context),
-            const SizedBox(height: 4),
-            _buildMonthGrid(),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -220,55 +199,6 @@ class _TripLegDateRangePickerDialogState
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildWeekdayHeader(BuildContext context) {
-    final labels = MaterialLocalizations.of(context).narrowWeekdays;
-    return Row(
-      children: labels
-          .map(
-            (l) => Expanded(
-              child: Center(
-                child: Text(
-                  l,
-                  style: AppTextStyle.regular12.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          )
-          .toList(),
-    );
-  }
-
-  Widget _buildMonthGrid() {
-    final daysInMonth = DateTime(
-      _visibleMonth.year,
-      _visibleMonth.month + 1,
-      0,
-    ).day;
-    final firstOfMonth = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
-    final leadingBlanks = firstOfMonth.weekday % 7;
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 7,
-      ),
-      itemCount: leadingBlanks + daysInMonth,
-      itemBuilder: (context, index) {
-        if (index < leadingBlanks) return const SizedBox.shrink();
-        final day = DateTime(
-          _visibleMonth.year,
-          _visibleMonth.month,
-          index - leadingBlanks + 1,
-        );
-        return _buildDayCell(day);
-      },
     );
   }
 

@@ -27,7 +27,7 @@ import '../../widgets/outfit/outfit_garment_section.dart';
 import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/outfit/outfit_tag_row.dart';
 import '../../widgets/outfit/outfit_tags_sheet.dart';
-import '../../widgets/outfit/outfit_temperature_fit_tag.dart';
+import '../../widgets/outfit/daily_option_tags.dart';
 import 'garment_details_page.dart';
 import 'outfit_details_page.dart';
 import 'trip_outfit_detail_page.dart';
@@ -158,7 +158,7 @@ class _TodayOutfitPageState extends ConsumerState<TodayOutfitPage> {
                       right: 12,
                       child: Align(
                         alignment: Alignment.topLeft,
-                        child: OutfitTemperatureFitTag(outfit: outfit),
+                        child: DailyOptionTags(outfit: outfit),
                       ),
                     ),
                   ],

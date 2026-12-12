@@ -27,6 +27,7 @@ Future<Map<String, int>?> showGarmentAdjustmentSheet(
   await showPickerSheet<void>(
     context,
     fitContent: true,
+    padding: SingleChoiceList.sheetPadding,
     builder: (sheetContext) => StatefulBuilder(
       builder: (ctx, setSheetState) => _GarmentAdjustmentSheetBody(
         definitions: definitions,
@@ -94,10 +95,15 @@ class _GarmentAdjustmentSheetBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PickerSheetHeader(
-          def.label,
-          description: notes[def.key],
-          dragHandle: false,
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SingleChoiceList.rowInset,
+          ),
+          child: PickerSheetHeader(
+            def.label,
+            description: notes[def.key],
+            dragHandle: false,
+          ),
         ),
         SingleChoiceList<_Choice>(
           options: [(code: null), for (final o in def.options) (code: o.code)],
