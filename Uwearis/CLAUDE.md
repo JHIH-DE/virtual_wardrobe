@@ -77,6 +77,59 @@ Every try-on renders onto the user's base model; the backend refuses one without
 
 Every AI call except a Manual outfit's text-only analysis is charged in points before it runs and refunded server-side on failure (`/api/v1/points`; costs come from `GET /points`' `costs` — never hard-code a price). Garment analysis (analyze-instant + re-analyze together) gets the daily free uses in `free_per_day` (3, Plus included) before its cost applies, so its calls go through `PointsService.charged` like the rest. Once today's free uses are spent (`GET /points`' `free_left_today`), `GarmentUploadHelper.confirmGarmentAnalysis` names the cost and balance before analyze-instant and in Re-analyze's confirm (not enough → says so, sends nothing); a 402 offers no Retry. A dialog that prices an action right after a charge (the flat-lay offer) reads the balance with `readFreshPoints`, not the cached `pointsProvider`. `pointsProvider` holds the balance shown on Settings and the Points page; it re-reads itself whenever `PointsService.balanceChanges` fires, on app resume (`WardrobeShell`) and just after the next daily grant. **A service method that calls a charged endpoint wraps its request in `PointsService.charged(() => withAuth(...))`** so the balance refreshes on success and failure alike. The daily grant needs no call — the backend applies it on the day's first request; `WardrobeShell` shows "today's N points" once per Taipei day (`DailyPointsNotice`). A 402 `INSUFFICIENT_POINTS` goes through `apiErrorMessage`. Trip outfit generation answers 200 instead (`ai_status: insufficient_points`: saved outfits were still added). **A flat-lay is never made without asking**: analyze-instant returns `flat_lay_token` for a worn photo (the backend keeps the photo), and `GarmentUploadHelper.analyzePhoto` asks with `costs.flat_lay` and the balance (not enough → only the original). Create → `GarmentService.generateFlatLay(token)`, which resends the *same* token on a lost reply or 409 `FLAT_LAY_IN_PROGRESS` (the backend charges a token at most once and replays a finished result); Use Original Photo, a failure, or any other path that won't use it → `discardFlatLay(token)`. **Trip packing analysis is paid and on request only** (2026-12-01): nothing runs it automatically, and a `PATCH` that sends `legs` / `days` clears the stored one (so Trip Details sends `legs` only when they changed — a rename keeps it). `TripService.getTripSuggestion` returns null for 404 `PACKING_ANALYSIS_NOT_FOUND`; the suitcase garment picker's tips card then offers it, and `_runAnalysis` asks (AI consent, then `costs.trip_packing` and the balance; not enough → only says so) before the charged `analyzeTrip` POST.
 
+### Outfit temperature (V2.2, frozen 2026-12-12) {#outfit-temperature-v2}
+
+Backend contract: `docs/requirements/outfit_temperature_v2.md` in the backend repo (§10; first on staging revision `vw-backend-staging-00127-5w9`). The feature is frozen: change it only for a bug or a new contract.
+
+**Deployment order: the Production backend with Advice Idempotency (and the rest of V2.2) goes out first, then this Flutter release.** An app sending `Idempotency-Key` to a backend that ignores it would have every resend charged as a new advice.
+
+- **Daily plan** (`dailyOutfitProvider`, state `DailyOutfitPlan` in `lib/data/daily_outfit_plan.dart`: 1–3 options, the evaluated and generated temperatures, `shortage`, `refreshRequired` / `refreshReason` / `refreshContext`).
+  - `GET /daily_outfits/{yyyy-MM-dd}`: `data: null` means no plan yet; options with `temperature_fit: outside` are dropped.
+  - `POST /daily_outfits/generate` sends `allow_partial: true`.
+    - A 422 `INSUFFICIENT_OUTFIT_DATA` with `params.reason` / `need` becomes `DailyOutfitShortage` (Home's empty state).
+    - One without `params.reason` comes from an older backend. It gets the old primary-only request instead.
+  - `refresh_required` re-picks once per `day|refresh_context` (`_refreshAttempts`). The context is opaque and only compared for equality; a missing one means once per day. The GET's options stay on screen, and are kept if the re-pick fails.
+  - An empty plan generates once per day and candidate set (`_refused`).
+  - Each attempt records a `_GenerateOutcome`:
+    - `pending`, `succeeded`;
+    - `rejected` (422);
+    - `transient` (no connection, `http.ClientException`, timeout, 5xx);
+    - `terminal` (anything else).
+    - A 401 / 403 is not recorded.
+  - What reopens an attempt:
+    - `_revalidate` (a garment change, an outfit temperature change, an offset change) clears both guards and re-picks an *improvable* plan (fewer than 3 options or any `near`) once.
+    - A weather reading from the network (`WeatherNotifier.freshReadings`) re-reads today at most every 15 min (`weatherRecheckInterval`). It never compares temperatures itself.
+- **Manual retry**: Home's pull to refresh (normal mode only; Getting Started has none) calls `refresh(userInitiated: true)`.
+  - It shows no `AsyncLoading`: today's options stay on screen, and a failed read keeps them.
+  - It clears only `transient` outcomes, then re-reads through the same coalescing loop. Pulls in a row share one pass and send at most one generate.
+  - It never clears `rejected` / `succeeded` / `terminal` / `pending` outcomes and never forces a re-pick.
+  - Every automatic path stays non-user: resume, day change, Home's timer, `refreshIfNeeded`, weather readings. So a transient failure is retried by a pull, a revalidation or the next day, never by these.
+- **Cross-day**: `DailyOutfitNotifier.now` (default `DateTime.now`, device-local date) is the provider's only clock.
+  - A pass that crosses midnight isn't written. It queues a pass for the new day, which generates at most once.
+  - Both guards are keyed by date, so yesterday's refusal or context never blocks today.
+- **Temperature bands**: `OutfitOut.temperature_bands` → `Outfit.temperatureBands`, read by `OutfitTemperatureBand.includes`:
+  - a list → those bands;
+  - `[]` → no band;
+  - `null` / missing → the legacy range-overlap rule;
+  - unknown keys → ignored.
+
+  Effects in the app:
+  - A manual temperature edit writes the returned bands back (Outfits, Outfit Details, Daily).
+  - A temperature offset change refreshes `outfitsProvider`, its group cache and `garmentOutfitsProvider`.
+- **Advice** (`GarmentRecommendationService.completeOutfit`, `POST /outfit/advice`, charged).
+  - **One key per operation**: Create Outfit keeps an `_AdviceOperation` (key + payload snapshot) per page.
+    - The same choices after an unknown outcome or Stop Waiting reuse its key and body.
+    - A final error ends the operation, and the next attempt gets a new key. Final errors: 409 `IDEMPOTENCY_KEY_REUSED`, 500 `OUTFIT_ADVICE_FAILED`, 504 `OUTFIT_ADVICE_EXPIRED` (refunded server-side), 402, other 4xx.
+    - Two pages are two operations, charged separately.
+  - **409 `OUTFIT_ADVICE_IN_PROGRESS`** resends the same key and body.
+    - Pauses before each resend: 2, 2, 4, 6, 8, then 10 s, each made up to 20% longer at random.
+    - The deadline is 200 s from the first request, counting the requests' own time. A pause or request timeout is cut to what's left, and nothing is sent at or after the deadline. That is at most 23 requests.
+    - A 200 returns at once.
+  - **Lost replies**: one (timeout, dropped connection, 502/503/504) is resent only after a 409 `IN_PROGRESS` has shown that the backend honours keys. Otherwise the outcome is `OutfitAdviceOutcomeUnknown`, never a resend, since an older backend would charge again.
+  - **Stop Waiting** (`showStopWaitingDialog`, which closes itself if the result lands) or leaving the page stops any further request.
+  - **Points**: the whole loop is one `PointsService.charged`.
+  - **Tests**: `now` / `sleep` / `random` are `@visibleForTesting`, so tests run on a fake clock.
+
 ### Garment image upload
 
 Three-step flow — `initUpload()` → PUT to signed GCS URL → `completeUpload()`, run as one session-bound call by `GarmentService.uploadNewGarment` (Garment Details' add mode calls it; see [Session-bound async flows](#session-bound-flows)). `analyzeGarment()` is a separate multipart POST called during the add-garment flow to pre-fill metadata (category, color, style, versatility score). Its `analysis_token` (null when the upload was already a cut-out) travels with the add flow (`ImageEditResult` → `GarmentDetailsPage.analysisToken`) and goes out with `complete`, so the backend keeps that original photo on the garment (backend-only, never in a response); a re-analysis in add mode never replaces it, and a missing or expired token only means the original isn't kept. Garment Details' View Original Photo (shown only when `Garment.hasOriginalPhoto`) reads it through `GarmentService.getOriginalPhoto` (signed URL cached in memory until `expires_at`, plus the backend's `cache_key`) into `OriginalPhotoCache` — its own disk cache, emptied by `clearSignedInSession` because originals are often photos of the user; never show an original through the shared image cache.
@@ -596,6 +649,20 @@ Known gaps between the current code and the rules above. Each is deliberately **
 ### 9. *(resolved — see Recently resolved above)*
 
 ### 10. *(resolved — see Recently resolved above)*
+
+### 11. Outfit temperature V2.2 — known limits
+
+- **Scope**: see [Outfit temperature](#outfit-temperature-v2).
+  - A transiently failed Daily generate is retried only by the user's pull, a revalidation or the next day; nothing automatic retries it.
+  - A first load (provider build) that crosses midnight shows yesterday's plan briefly before the new day's.
+  - The date is the device-local date; there is no timezone handling.
+  - AI Styling still charges when the result is `outside` (left as a product recommendation).
+  - The backend proposals on weather-driven refresh and band consistency are still awaiting approval.
+  - Settings doesn't re-read the points balance itself; resume and the Points page do.
+  - Real staging E2E has not been run with a dedicated test account. The 23 on-device acceptance checks passed.
+- **Risk**: Low–medium. A user offline at first load sees the fallback until they pull.
+- **Deferred reason**: V2.2 is frozen, and each item needs a product or backend decision.
+- **Trigger for revisiting**: a V2.3 contract, a bug report about one of these, or a dedicated staging test account.
 
 ## Pre-change / post-change checks (Flutter)
 

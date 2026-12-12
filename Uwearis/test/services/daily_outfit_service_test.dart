@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:uwearis/core/config/app_config.dart';
 import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/services/daily_outfit_service.dart';
+import 'package:uwearis/data/daily_outfit_plan.dart';
+import 'package:uwearis/data/temperature_fit.dart';
 
 import '../helpers/fake_auth.dart';
 
@@ -75,6 +77,56 @@ void main() {
         expect(outfits, isNull);
       },
     );
+
+    test(
+      'drops options that are outside the day (never recommended)',
+      () async {
+        final client = MockClient(
+          (request) async => _jsonResponse(
+            _envelope({
+              'temperature_status': 'comfortable',
+              'outfits': [
+                {'outfit_id': 1, 'temperature_fit': 'comfortable'},
+                {'outfit_id': 2, 'temperature_fit': 'outside'},
+                {'outfit_id': 3, 'temperature_fit': 'someday_new_value'},
+              ],
+            }),
+          ),
+        );
+
+        final plan = await http.runWithClient(
+          () => DailyOutfitService().getDailyOutfit('2026-12-11'),
+          () => client,
+        );
+
+        expect(plan!.map((o) => o.id), [1, 3]);
+        // An unknown fit reads as unknown, not as a crash or a label.
+        expect(plan[1].temperatureFit, isNull);
+      },
+    );
+
+    test('an empty plan has no day status', () async {
+      final client = MockClient(
+        (request) async => _jsonResponse(
+          _envelope({
+            'temperature_status': 'outside',
+            'felt_temperature_c': 30,
+            'outfits': [
+              {'outfit_id': 2, 'temperature_fit': 'outside'},
+            ],
+          }),
+        ),
+      );
+
+      final plan = await http.runWithClient(
+        () => DailyOutfitService().getDailyOutfit('2026-12-11'),
+        () => client,
+      );
+
+      expect(plan, isEmpty);
+      expect(plan!.temperatureStatus, isNull);
+      expect(plan.feltTemperatureC, 30.0);
+    });
 
     test('throws when data is present but has no outfits list', () async {
       final client = MockClient(
@@ -152,10 +204,57 @@ void main() {
         expect(jsonDecode(captured.body), {
           'date': '2026-10-17',
           'alternatives_per_day': 1,
+          'allow_partial': false,
         });
         expect(outfits.map((o) => o.id), [148, 62]);
+        // A v1 / pre-v2 reply: no day status or fits, no crash.
+        expect(outfits.temperatureStatus, isNull);
+        expect(outfits.feltTemperatureC, isNull);
+        expect(outfits.first.temperatureFit, isNull);
       },
     );
+
+    test('sends allow_partial and parses a partial v2 plan', () async {
+      late http.Request captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return _jsonResponse(
+          _envelope({
+            'felt_temperature_c': 7.5,
+            'temperature_status': 'near',
+            'outfits': [
+              {
+                'outfit_id': 148,
+                'group_id': 78,
+                'suitable_temp_min_c': 10,
+                'suitable_temp_max_c': 18,
+                'suitable_temp_optimal_c': 13.4,
+                'temperature_fit': 'near',
+                'temperature_hint': 'may_feel_cold',
+              },
+            ],
+          }),
+        );
+      });
+
+      final plan = await http.runWithClient(
+        () => DailyOutfitService().generate(
+          date: DateTime(2026, 12, 11),
+          alternativesPerDay: 2,
+          allowPartial: true,
+        ),
+        () => client,
+      );
+
+      expect(jsonDecode(captured.body)['allow_partial'], isTrue);
+      expect(plan, hasLength(1));
+      expect(plan.temperatureStatus, TemperatureFit.near);
+      expect(plan.isOnlyNear, isTrue);
+      expect(plan.feltTemperatureC, 7.5);
+      expect(plan.single.suitableTempOptimalC, 13.4);
+      expect(plan.single.temperatureFit, TemperatureFit.near);
+      expect(plan.single.temperatureHint, TemperatureHint.mayFeelCold);
+    });
 
     test('surfaces INSUFFICIENT_OUTFIT_DATA as an ApiException', () async {
       final client = MockClient(
@@ -173,13 +272,50 @@ void main() {
           () => client,
         ),
         throwsA(
-          isA<ApiException>().having(
-            (e) => e.errorCode,
-            'errorCode',
-            'INSUFFICIENT_OUTFIT_DATA',
-          ),
+          isA<ApiException>()
+              .having(
+                (e) => e.errorCode,
+                'errorCode',
+                'INSUFFICIENT_OUTFIT_DATA',
+              )
+              .having((e) => e.params, 'params', isNull),
         ),
       );
+    });
+
+    test('carries the 422 params for the empty state', () async {
+      final client = MockClient(
+        (request) async => _jsonResponse({
+          'success': false,
+          'message': 'Not enough outfits',
+          'data': null,
+          'error_code': 'INSUFFICIENT_OUTFIT_DATA',
+          'params': {
+            'required': 3,
+            'available': 0,
+            'reason': 'temperature',
+            'felt_temperature_c': 8.0,
+            'need': 'warmer',
+          },
+        }, status: 422),
+      );
+
+      ApiException? error;
+      try {
+        await http.runWithClient(
+          () => DailyOutfitService().generate(
+            date: DateTime(2026, 12, 11),
+            allowPartial: true,
+          ),
+          () => client,
+        );
+      } on ApiException catch (e) {
+        error = e;
+      }
+      final shortage = DailyOutfitShortage.fromParams(error!.params);
+      expect(shortage!.reason, DailyOutfitShortageReason.temperature);
+      expect(shortage.need, DailyOutfitNeed.warmer);
+      expect(shortage.feltTemperatureC, 8.0);
     });
   });
 

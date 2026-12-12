@@ -1,36 +1,51 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
+import '../../data/daily_outfit_plan.dart';
 import '../../data/outfit.dart';
 import '../../data/outfit_group.dart';
+import '../../data/temperature_fit.dart';
 import '../services/api_exception.dart';
 import '../services/auth_handler.dart';
 import '../services/daily_outfit_service.dart';
+import '../services/garment_service.dart';
 import '../services/outfit_service.dart';
+import '../services/profile_service.dart';
 import '../utils/debug_log.dart';
 import '../utils/signed_url.dart';
 import 'outfits_provider.dart';
 import 'retry_policy.dart';
 import 'trip_detail_provider.dart';
+import 'weather_provider.dart';
 
-/// Today's daily outfit options: a primary plus up to
-/// [DailyOutfitNotifier.alternativesPerDay] of the user's own outfits.
-/// A day with no plan gets one generated on first read; empty means too few
-/// suitable outfits.
+/// Today's daily outfit options: 1 to `1 +`
+/// [DailyOutfitNotifier.alternativesPerDay] of the user's own outfits, never
+/// padded. A day with no plan gets one generated on first read; empty means
+/// none suits the day ([DailyOutfitPlan.shortage] says why, when known).
 final dailyOutfitProvider =
-    AsyncNotifierProvider<DailyOutfitNotifier, List<Outfit>>(
+    AsyncNotifierProvider<DailyOutfitNotifier, DailyOutfitPlan>(
       DailyOutfitNotifier.new,
       retry: appRetryPolicy,
     );
 
-class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
+class DailyOutfitNotifier extends AsyncNotifier<DailyOutfitPlan> {
   static const alternativesPerDay = 2;
 
-  /// Day + candidate set the last generate got `INSUFFICIENT_OUTFIT_DATA`
-  /// for; retrying the same inputs can't succeed, so [_fetch] skips it.
-  String? _insufficientFor;
+  /// Today's clock; a test may set it.
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
+
+  /// Day + candidate set the last generate for a day without a plan failed
+  /// for, how, and the reason a refusal gave. [_fetch] answers from it
+  /// instead of generating again for the same inputs; only a pull to
+  /// refresh retries a [_GenerateOutcome.transient] one.
+  ({String attempt, _GenerateOutcome outcome, DailyOutfitShortage? shortage})?
+  _refused;
 
   // Riverpod keeps this notifier across invalidate (a sign-in) and `ref` is
   // always the newest build's: a reply to an earlier generation would land
@@ -48,10 +63,38 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
   int? _loopFor;
   Completer<void>? _loopDone;
 
-  // Bumped by garmentLinkChanges (in this generation), so a generate that
-  // was refused while an outfit or version landed doesn't record that stale
-  // refusal in [_insufficientFor].
-  int _linkEpoch = 0;
+  // Bumped by [_revalidate] (in this generation), so a generate that was
+  // refused while what it judged changed doesn't record that stale refusal
+  // in [_refused].
+  int _inputsEpoch = 0;
+
+  // Set by [_revalidate]: the next pass may re-pick (generate over) a plan
+  // read back short of options or with a near one, since what changed may
+  // now give it a better one. A plain re-read (refresh, image, trip) never
+  // re-picks: GET only re-judges the stored options, it doesn't re-rank.
+  bool _repickPending = false;
+
+  // Re-picks the backend asked for (`refresh_required`) this generation has
+  // already sent, by `day|refresh_context`, with how each ended. One
+  // automatic generate per context: one that was refused or failed isn't
+  // retried until the context changes or something it judged does
+  // ([_revalidate]); a pull to refresh retries a transient failure only. A
+  // missing context counts as one per day.
+  final Map<String, _Attempt> _refreshAttempts = {};
+
+  // A pull to refresh asked to retry transient failures; the next pass
+  // forgets them first (so a failure still landing from the pass running
+  // now is retried too).
+  bool _retryTransientPending = false;
+
+  // When this generation last sent today's GET; a weather reading soon
+  // after it has nothing newer to show.
+  DateTime? _lastReadAt;
+
+  /// How long after today's last GET a new weather reading re-reads it. The
+  /// backend re-judges the plan against its own forecast on every GET.
+  @visibleForTesting
+  static Duration weatherRecheckInterval = const Duration(minutes: 15);
 
   // outfitsProvider's candidates as last seen: completed outfits with an
   // image, id → image cache key. Only the group cards — versions change
@@ -67,7 +110,7 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
   final Set<int> _favoriteInFlight = {};
 
   @override
-  Future<List<Outfit>> build() {
+  Future<DailyOutfitPlan> build() {
     final generation = _generation;
     // Re-read today's plan only for a change that can alter it: the
     // candidates (an outfit added or gone, a card re-rendered), any version
@@ -80,23 +123,50 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
       final previous = _candidates;
       final candidates = _candidatesOf(next.value)!;
       _candidates = candidates;
-      if (previous != null && _planAffected(previous, candidates)) {
-        _requestSync(generation);
+      if (previous == null) return;
+      switch (_candidatesChange(previous, candidates)) {
+        case _CandidatesChange.none:
+          break;
+        case _CandidatesChange.reread:
+          _requestSync(generation);
+        case _CandidatesChange.mutation:
+          _revalidate(generation);
       }
     });
-    final links = OutfitService.garmentLinkChanges.listen((_) {
-      if (!_isCurrent(generation)) return;
-      // A new version needn't change the cards [_insufficientFor] is keyed
-      // by, yet the backend's candidates grew; let generate try again.
-      _linkEpoch++;
-      _insufficientFor = null;
-      _requestSync(generation);
+    // A new version needn't change the cards [_refused] is keyed by, yet
+    // the backend's candidates grew; let generate try again.
+    final links = OutfitService.garmentLinkChanges.listen(
+      (_) => _revalidate(generation),
+    );
+    // A new suitable temperature (an outfit's own, recalculated from an
+    // edited garment, or judged against another offset) can change which
+    // options suit today; the backend re-judges them on read.
+    final temperatures = OutfitService.outfitTemperatureChanges.listen((id) {
+      if (_affectsPlan((o) => o.id == id)) _revalidate(generation);
     });
+    final garments = GarmentService.garmentChanges.listen((id) {
+      if (_affectsPlan((o) => o.garmentIds.contains(id))) {
+        _revalidate(generation);
+      }
+    });
+    final offsets = ProfileService.temperatureOffsetChanges.listen(
+      (_) => _revalidate(generation),
+    );
     final images = OutfitService.outfitImageChanges.listen((outfitId) {
       if (!_isCurrent(generation)) return;
       if (state.value?.any((o) => o.id == outfitId) ?? false) {
         _requestSync(generation);
       }
+    });
+    // Only a sign that time has passed: the backend judges today against its
+    // own forecast for the plan's place, which may not be this reading's.
+    final weather = WeatherNotifier.freshReadings.listen((_) {
+      if (!_isCurrent(generation)) return;
+      final last = _lastReadAt;
+      if (last != null && now().difference(last) < weatherRecheckInterval) {
+        return;
+      }
+      _requestSync(generation);
     });
     final trips = TripDetailNotifier.collectionChanges.listen((tripId) {
       if (!_isCurrent(generation)) return;
@@ -109,10 +179,18 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
       _loopFor = null;
       _loopDone = null;
       _resyncPending = false;
-      _linkEpoch = 0;
-      _insufficientFor = null;
+      _inputsEpoch = 0;
+      _repickPending = false;
+      _refused = null;
+      _refreshAttempts.clear();
+      _retryTransientPending = false;
+      _lastReadAt = null;
       _candidates = null;
       links.cancel();
+      weather.cancel();
+      temperatures.cancel();
+      garments.cancel();
+      offsets.cancel();
       images.cancel();
       trips.cancel();
     });
@@ -122,7 +200,10 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
     return _buildPass(generation, done);
   }
 
-  Future<List<Outfit>> _buildPass(int generation, Completer<void> done) async {
+  Future<DailyOutfitPlan> _buildPass(
+    int generation,
+    Completer<void> done,
+  ) async {
     try {
       return await _fetch(generation);
     } finally {
@@ -140,48 +221,111 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
     }
   }
 
-  /// Today's plan, generating one if there's none. Stops (empty) as soon as
-  /// [generation] is gone, so it never reads the next account's outfits or
-  /// generates for it; callers drop the result then too.
-  Future<List<Outfit>> _fetch(int generation) async {
-    final date = DateTime.now();
+  /// Today's plan, generating one if there's none (or none of its options
+  /// suits the day any more). Stops (empty) as soon as [generation] is gone,
+  /// so it never reads the next account's outfits or generates for it;
+  /// callers drop the result then too. At most one generate per day and
+  /// candidate set: a refusal is answered from [_refused] until something it
+  /// judged changes ([_revalidate]). After such a change an improvable plan
+  /// is re-picked once ([_repick]).
+  Future<DailyOutfitPlan> _fetch(int generation) async {
+    if (_retryTransientPending) {
+      _retryTransientPending = false;
+      _refreshAttempts.removeWhere(
+        (_, a) => a.outcome == _GenerateOutcome.transient,
+      );
+      if (_refused?.outcome == _GenerateOutcome.transient) _refused = null;
+    }
+    final date = now();
+    final plan = await _fetchDay(generation, date);
+    // Midnight passed while it ran, so this is the previous day's plan: one
+    // more pass reads the new day, and [_drain] won't write this one.
+    if (_isCurrent(generation) && !_isSameDay(now(), date)) {
+      _resyncPending = true;
+    }
+    return plan;
+  }
+
+  static bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Future<DailyOutfitPlan> _fetchDay(int generation, DateTime date) async {
+    final repick = _repickPending;
+    _repickPending = false;
     final today = DateFormat('yyyy-MM-dd').format(date);
     final service = DailyOutfitService();
-    final picked = await service.getDailyOutfit(today) ?? const [];
-    if (!_isCurrent(generation)) return const [];
-    if (picked.isNotEmpty) return picked;
+    _lastReadAt = now();
+    final picked = await service.getDailyOutfit(today);
+    if (!_isCurrent(generation)) return DailyOutfitPlan.empty;
+    // Before the empty-plan path: a plan emptied by the weather is still
+    // bound by its context, not by [_refused].
+    if (picked != null && picked.refreshRequired) {
+      return _refreshPlan(service, date, today, generation, picked);
+    }
+    if (picked != null && picked.isNotEmpty) {
+      return repick && _isImprovable(picked)
+          ? _repick(service, date, generation, picked)
+          : picked;
+    }
 
     // Same candidates the backend picks from: completed outfits, a Manual
     // one without a try-on included.
     final outfits = outfitGroupCovers(await ref.read(outfitsProvider.future));
-    if (!_isCurrent(generation)) return const [];
+    if (!_isCurrent(generation)) return DailyOutfitPlan.empty;
     final candidateIds =
         outfits.where((o) => o.status == 'completed').map((o) => o.id).toList()
           ..sort();
-    if (candidateIds.isEmpty) return const [];
+    if (candidateIds.isEmpty) return DailyOutfitPlan.empty;
     final attempt = '$today|${candidateIds.join(',')}';
-    if (attempt == _insufficientFor) return const [];
+    final refused = _refused;
+    if (refused != null && refused.attempt == attempt) {
+      return DailyOutfitPlan(const [], shortage: refused.shortage);
+    }
 
-    final linkEpoch = _linkEpoch;
+    final inputsEpoch = _inputsEpoch;
     try {
       return await _generate(service, date, generation);
     } on AuthExpiredException {
       rethrow;
     } catch (e) {
-      // Not if an outfit or version landed meanwhile: the refusal predates
-      // it, and the pass that landing queued must be free to try again.
-      if (_isInsufficientOutfitData(e) &&
-          _isCurrent(generation) &&
-          linkEpoch == _linkEpoch) {
-        _insufficientFor = attempt;
-      }
       debugLog('DailyOutfitNotifier: generate failed: $e');
-      return const [];
+      final outcome = _outcomeOf(e);
+      final shortage = outcome == _GenerateOutcome.rejected
+          ? DailyOutfitShortage.fromParams((e as ApiException).params)
+          : null;
+      // Not if what it judged changed meanwhile: the failure predates it,
+      // and the pass that change queued must be free to try again.
+      if (outcome != null &&
+          _isCurrent(generation) &&
+          inputsEpoch == _inputsEpoch) {
+        _refused = (attempt: attempt, outcome: outcome, shortage: shortage);
+      }
+      return DailyOutfitPlan(const [], shortage: shortage);
     }
   }
 
-  /// Falls back to a primary alone when too few outfits suit today.
-  Future<List<Outfit>> _generate(
+  /// How a failed generate ended; see [_GenerateOutcome]. Null for an
+  /// authorization error (401 / 403), handled as before: not guarded.
+  static _GenerateOutcome? _outcomeOf(Object e) {
+    if (e is ApiException && (e.statusCode == 401 || e.statusCode == 403)) {
+      return null;
+    }
+    if (_isInsufficientOutfitData(e)) return _GenerateOutcome.rejected;
+    if (e is TimeoutException ||
+        e is SocketException ||
+        e is http.ClientException) {
+      return _GenerateOutcome.transient;
+    }
+    if (e is ApiException && e.statusCode >= 500) {
+      return _GenerateOutcome.transient;
+    }
+    return _GenerateOutcome.terminal;
+  }
+
+  /// Takes as many options as suit the day. A backend that predates
+  /// `allow_partial` refuses anything short of all of them without saying
+  /// why (no `params.reason`); it gets a primary-only request instead.
+  Future<DailyOutfitPlan> _generate(
     DailyOutfitService service,
     DateTime date,
     int generation,
@@ -190,13 +334,121 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
       return await service.generate(
         date: date,
         alternativesPerDay: alternativesPerDay,
+        allowPartial: true,
       );
     } catch (e) {
-      if (!_isInsufficientOutfitData(e)) rethrow;
+      if (!_isInsufficientOutfitData(e) ||
+          DailyOutfitShortage.fromParams((e as ApiException).params) != null) {
+        rethrow;
+      }
       // The fallback is a second request; not for a generation that's gone.
-      if (!_isCurrent(generation)) return const [];
+      if (!_isCurrent(generation)) return DailyOutfitPlan.empty;
       return await service.generate(date: date);
     }
+  }
+
+  /// The re-pick the backend asked for: once per context, showing [picked]'s
+  /// still-valid options meanwhile and keeping them if it fails.
+  Future<DailyOutfitPlan> _refreshPlan(
+    DailyOutfitService service,
+    DateTime date,
+    String today,
+    int generation,
+    DailyOutfitPlan picked,
+  ) async {
+    final key = '$today|${picked.refreshContext ?? ''}';
+    final attempted = _refreshAttempts[key];
+    if (attempted != null) {
+      return picked.isEmpty ? picked.withShortage(attempted.shortage) : picked;
+    }
+    // Recorded before sending, so a pass meanwhile can't send it again.
+    final pending = _refreshAttempts[key] = (
+      outcome: _GenerateOutcome.pending,
+      shortage: null,
+    );
+    if (picked.isNotEmpty && !_resyncPending && _isSameDay(now(), date)) {
+      state = AsyncData(picked);
+    }
+    final inputsEpoch = _inputsEpoch;
+    void record(_GenerateOutcome? outcome, DailyOutfitShortage? shortage) {
+      // Only its own entry: a revalidation or retry may have replaced it.
+      if (!_isCurrent(generation) ||
+          inputsEpoch != _inputsEpoch ||
+          !identical(_refreshAttempts[key], pending)) {
+        return;
+      }
+      if (outcome == null) {
+        _refreshAttempts.remove(key);
+      } else {
+        _refreshAttempts[key] = (outcome: outcome, shortage: shortage);
+      }
+    }
+
+    try {
+      final fresh = await _generate(service, date, generation);
+      record(_GenerateOutcome.succeeded, null);
+      return fresh.isEmpty ? picked : fresh;
+    } on AuthExpiredException {
+      rethrow;
+    } catch (e) {
+      debugLog('DailyOutfitNotifier: refresh generate failed: $e');
+      final outcome = _outcomeOf(e);
+      final shortage = outcome == _GenerateOutcome.rejected
+          ? DailyOutfitShortage.fromParams((e as ApiException).params)
+          : null;
+      record(outcome, shortage);
+      return picked.isEmpty ? picked.withShortage(shortage) : picked;
+    }
+  }
+
+  /// Generates over [current], keeping it when that fails (the backend
+  /// keeps the stored plan on a refusal) or finds nothing.
+  Future<DailyOutfitPlan> _repick(
+    DailyOutfitService service,
+    DateTime date,
+    int generation,
+    DailyOutfitPlan current,
+  ) async {
+    try {
+      final fresh = await _generate(service, date, generation);
+      return fresh.isEmpty ? current : fresh;
+    } on AuthExpiredException {
+      rethrow;
+    } catch (e) {
+      debugLog('DailyOutfitNotifier: re-pick failed, keeping the plan: $e');
+      return current;
+    }
+  }
+
+  /// Short of the options asked for, or one of them only near the day: a
+  /// changed wardrobe may give a better plan. Three comfortable options (or
+  /// options of unknown fit, when the day's temperature is unknown) stay.
+  static bool _isImprovable(DailyOutfitPlan plan) =>
+      plan.length < 1 + alternativesPerDay ||
+      plan.any((o) => o.temperatureFit == TemperatureFit.near);
+
+  /// Whether an outfit matching [test] can change today's plan: one in the
+  /// plan, or — with no options yet, or an improvable plan — any candidate.
+  /// Unknown outfits count as affected.
+  bool _affectsPlan(bool Function(Outfit) test) {
+    final plan = state.value;
+    if (plan != null && plan.isNotEmpty) {
+      if (plan.any(test)) return true;
+      if (!_isImprovable(plan)) return false;
+    }
+    final groups = ref.read(outfitsProvider).value;
+    return groups == null || outfitGroupCovers(groups).any(test);
+  }
+
+  /// Re-reads today's plan after something it was judged by changed, lets a
+  /// refused day generate once more, and an improvable plan re-pick once.
+  void _revalidate(int generation) {
+    if (!_isCurrent(generation)) return;
+    _inputsEpoch++;
+    _refused = null;
+    _refreshAttempts.clear();
+    _repickPending = true;
+    _requestSync(generation);
   }
 
   static Map<int, String?>? _candidatesOf(List<OutfitGroup>? groups) =>
@@ -207,19 +459,29 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
             if (o.status == 'completed') o.id: o.resultImageCacheKey,
         };
 
-  /// Whether a candidates change can alter today's plan as read back: with
-  /// a plan, only an outfit in it gone or re-rendered (new outfits don't
-  /// change a day already picked); without one (or not known yet), any
-  /// change, as it may now be enough to generate.
-  bool _planAffected(Map<int, String?> before, Map<int, String?> after) {
-    if (_sameCandidates(before, after)) return false;
+  /// What a candidates change means for today's plan: a mutation when it
+  /// can change the plan — any change with no options, an option of it gone,
+  /// or a new outfit for an improvable plan. A re-rendered option only needs
+  /// re-reading. Neither a new outfit beside three comfortable options nor a
+  /// deleted outfit outside the plan disturbs it.
+  _CandidatesChange _candidatesChange(
+    Map<int, String?> before,
+    Map<int, String?> after,
+  ) {
+    if (_sameCandidates(before, after)) return _CandidatesChange.none;
     final plan = state.value;
-    if (plan == null || plan.isEmpty) return true;
-    return plan.any(
-      (o) =>
-          before.containsKey(o.id) &&
-          (!after.containsKey(o.id) || after[o.id] != before[o.id]),
+    if (plan == null || plan.isEmpty) return _CandidatesChange.mutation;
+    final optionGone = plan.any(
+      (o) => before.containsKey(o.id) && !after.containsKey(o.id),
     );
+    final added = after.keys.any((id) => !before.containsKey(id));
+    if (optionGone || (added && _isImprovable(plan))) {
+      return _CandidatesChange.mutation;
+    }
+    final optionRerendered = plan.any(
+      (o) => before.containsKey(o.id) && after[o.id] != before[o.id],
+    );
+    return optionRerendered ? _CandidatesChange.reread : _CandidatesChange.none;
   }
 
   static bool _sameCandidates(Map<int, String?> a, Map<int, String?> b) =>
@@ -268,7 +530,7 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
       (state.value?.isNotEmpty ?? false) &&
       anySignedUrlExpired(state.value!.map((o) => o.imageUrl));
 
-  /// Re-fetches only if the list is empty or its image URLs have expired.
+  /// Re-fetches only if the plan is empty or its image URLs have expired.
   Future<void> refreshIfNeeded() async {
     if (state.isLoading) return;
     if (!state.hasValue || state.value!.isEmpty || _isStale) {
@@ -279,15 +541,38 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
   /// Shows loading, then re-reads through the same loop as events (joining
   /// it if one is running). Completes when that loop ends, so with any
   /// change notified before then already applied.
-  Future<void> refresh() {
-    state = const AsyncLoading();
+  ///
+  /// [userInitiated] is the user's own pull to refresh, never an automatic
+  /// read (resume, timers, a new day, [refreshIfNeeded]): it re-reads in
+  /// place, keeping today's options on screen, and lets a generate that
+  /// failed transiently (no reply, timeout, 5xx) run again. A refusal, a
+  /// re-pick that succeeded and fitting options stay as they are; the
+  /// backend's `refresh_required` and the empty-plan path decide whether
+  /// to generate.
+  Future<void> refresh({bool userInitiated = false}) {
+    if (userInitiated) {
+      _retryTransientPending = true;
+    } else {
+      state = const AsyncLoading();
+    }
     return _requestSync(_generation);
   }
 
+  /// Replaces the option with [outfit]'s id; its fit to the day stays
+  /// (copies from other endpoints don't carry one).
   void updateOutfit(Outfit outfit) {
-    final current = state.value ?? [];
+    final current = state.value;
+    if (current == null || !current.any((o) => o.id == outfit.id)) return;
     state = AsyncData(
-      current.map((o) => o.id == outfit.id ? outfit : o).toList(),
+      current.withOutfits([
+        for (final o in current)
+          o.id == outfit.id
+              ? outfit.copyWith(
+                  temperatureFit: o.temperatureFit,
+                  temperatureHint: o.temperatureHint,
+                )
+              : o,
+      ]),
     );
   }
 
@@ -339,12 +624,14 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
       // Going back to automatic is only known from the reply.
       final settled = updated.copyWith(
         suitableTemperature: saved.suitableTemperature,
+        temperatureBands: saved.temperatureBands,
       );
       if (_isCurrent(generation)) updateOutfit(settled);
       outfits.updateOutfitTags(
         target.id,
         style: style,
         suitableTemperature: settled.suitableTemperature,
+        temperatureBands: settled.temperatureBands,
       );
     } catch (_) {
       if (_isCurrent(generation)) updateOutfit(target);
@@ -352,3 +639,24 @@ class DailyOutfitNotifier extends AsyncNotifier<List<Outfit>> {
     }
   }
 }
+
+enum _CandidatesChange { none, reread, mutation }
+
+/// How a daily generate ended, for the guards that keep it from repeating.
+enum _GenerateOutcome {
+  /// Sent; no answer yet.
+  pending,
+  succeeded,
+
+  /// 422 `INSUFFICIENT_OUTFIT_DATA`: the same inputs are refused again.
+  rejected,
+
+  /// No reply, a timeout or a 5xx: the user's pull to refresh may retry.
+  transient,
+
+  /// Any other failure (a 4xx, a malformed reply): only a change to what it
+  /// judged retries it.
+  terminal,
+}
+
+typedef _Attempt = ({_GenerateOutcome outcome, DailyOutfitShortage? shortage});

@@ -18,6 +18,7 @@ import '../utils/debug_log.dart';
 import '../utils/signed_url.dart';
 import 'api_exception.dart';
 import 'base_service.dart';
+import 'outfit_service.dart';
 import 'points_service.dart';
 
 /// A garment's original photo: [url] is signed and short-lived; [cacheKey]
@@ -76,6 +77,19 @@ class GarmentService with BaseService {
   GarmentService._internal();
 
   final Map<int, Garment> _cache = {};
+
+  static final StreamController<int> _garmentChanges =
+      StreamController<int>.broadcast();
+
+  /// The id of a saved garment just edited, deleted or restored. The
+  /// backend recalculates the suitable temperature (and daily eligibility)
+  /// of every outfit wearing it, so outfit data holding it is stale.
+  static Stream<int> get garmentChanges => _garmentChanges.stream;
+
+  void _announceGarmentChange(int garmentId) {
+    OutfitService().clearGroupCache();
+    _garmentChanges.add(garmentId);
+  }
 
   static const String _closetAnalysisKeyPrefix = 'closet_analysis_';
   static String _closetAnalysisKey(int garmentId) =>
@@ -315,6 +329,7 @@ class GarmentService with BaseService {
       op: 'deleteGarment',
     );
     _cache.remove(garmentId);
+    _announceGarmentChange(garmentId);
     await _removeClosetAnalysisCache(garmentId);
   }
 
@@ -338,6 +353,7 @@ class GarmentService with BaseService {
 
     final updated = Garment.fromJson(data);
     if (updated.id != null) _cache[updated.id!] = updated;
+    _announceGarmentChange(garment.id!);
     return updated;
   }
 
@@ -425,6 +441,7 @@ class GarmentService with BaseService {
 
     final restored = Garment.fromJson(data);
     _cache[garmentId] = restored;
+    _announceGarmentChange(garmentId);
     return restored;
   }
 

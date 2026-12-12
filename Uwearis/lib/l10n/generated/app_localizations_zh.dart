@@ -92,7 +92,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stopWaiting => '停止等待';
 
   @override
-  String get keepWaiting => '繼續等待';
+  String get keepWaiting => '继续等待';
 
   @override
   String get stopWaitingTitle => '要停止等待嗎？';
@@ -2472,6 +2472,68 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tripNoLongerExists => '这趟旅行已被删除。';
+
+  @override
+  String get dailyOutfitMayFeelCold => '可能稍冷';
+
+  @override
+  String get dailyOutfitMayFeelWarm => '可能稍暖';
+
+  @override
+  String get dailyOutfitOnlyNearNote => '今天没有完全适合气温的穿搭。';
+
+  @override
+  String get dailyOutfitNeedWarmerTitle => '缺少保暖穿搭';
+
+  @override
+  String get dailyOutfitNeedLighterTitle => '缺少清凉穿搭';
+
+  @override
+  String get dailyOutfitNoneForTemperatureTitle => '没有合适的穿搭';
+
+  @override
+  String get dailyOutfitNotEnoughTitle => '可用的穿搭不足';
+
+  @override
+  String get dailyOutfitNoneForTemperatureMessage => '创建适合今日气温的穿搭。';
+
+  @override
+  String get dailyOutfitNotEnoughMessage => '创建一套完整穿搭（上衣＋下装，或连身）。';
+
+  @override
+  String dailyOutfitNoneAtTemperature(String temperature) {
+    return '目前没有适合 $temperature°C 的穿搭。';
+  }
+
+  @override
+  String get aiStylingMayFeelCold => '这套在你选的温度下可能稍冷。';
+
+  @override
+  String get aiStylingMayFeelWarm => '这套在你选的温度下可能稍暖。';
+
+  @override
+  String get aiStylingStopWaitingTitle => '停止等待？';
+
+  @override
+  String get aiStylingStopWaitingBody => 'AI 分析仍可能继续进行，并根据结果扣除或退还点数。';
+
+  @override
+  String get aiStylingOutcomeUnknown => '无法确认 AI 分析是否完成，点数可能根据结果扣除或退还。请稍后再试。';
+
+  @override
+  String get aiStylingOutsideTitle => '不适合这个温度';
+
+  @override
+  String get aiStylingOutsideTooCold =>
+      '衣柜里没有完全适合这个温度的组合，这套穿起来可能太冷。创建前可以自行调整单品。';
+
+  @override
+  String get aiStylingOutsideTooWarm =>
+      '衣柜里没有完全适合这个温度的组合，这套穿起来可能太热。创建前可以自行调整单品。';
+
+  @override
+  String get aiStylingOutsideUnknown =>
+      '衣柜里没有完全适合这个温度的组合，这套穿起来可能不舒适。创建前可以自行调整单品。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -4942,4 +5004,66 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get tripNoLongerExists => '這趟旅行已被刪除。';
+
+  @override
+  String get dailyOutfitMayFeelCold => '可能稍冷';
+
+  @override
+  String get dailyOutfitMayFeelWarm => '可能稍暖';
+
+  @override
+  String get dailyOutfitOnlyNearNote => '今天沒有完全適合氣溫的穿搭。';
+
+  @override
+  String get dailyOutfitNeedWarmerTitle => '缺少保暖穿搭';
+
+  @override
+  String get dailyOutfitNeedLighterTitle => '缺少清涼穿搭';
+
+  @override
+  String get dailyOutfitNoneForTemperatureTitle => '沒有適合的穿搭';
+
+  @override
+  String get dailyOutfitNotEnoughTitle => '可用的穿搭不足';
+
+  @override
+  String get dailyOutfitNoneForTemperatureMessage => '建立適合今日氣溫的穿搭。';
+
+  @override
+  String get dailyOutfitNotEnoughMessage => '建立一套完整穿搭（上衣＋下身，或連身）。';
+
+  @override
+  String dailyOutfitNoneAtTemperature(String temperature) {
+    return '目前沒有適合 $temperature°C 的穿搭。';
+  }
+
+  @override
+  String get aiStylingMayFeelCold => '這套在你選的溫度下可能稍冷。';
+
+  @override
+  String get aiStylingMayFeelWarm => '這套在你選的溫度下可能稍暖。';
+
+  @override
+  String get aiStylingStopWaitingTitle => '停止等待？';
+
+  @override
+  String get aiStylingStopWaitingBody => 'AI 分析仍可能繼續進行，並依結果扣除或退還點數。';
+
+  @override
+  String get aiStylingOutcomeUnknown => '無法確認 AI 分析是否完成，點數可能依結果扣除或退還。請稍後再試。';
+
+  @override
+  String get aiStylingOutsideTitle => '不適合這個溫度';
+
+  @override
+  String get aiStylingOutsideTooCold =>
+      '衣櫃裡沒有完全適合這個溫度的組合，這套穿起來可能太冷。建立前可以自行調整單品。';
+
+  @override
+  String get aiStylingOutsideTooWarm =>
+      '衣櫃裡沒有完全適合這個溫度的組合，這套穿起來可能太熱。建立前可以自行調整單品。';
+
+  @override
+  String get aiStylingOutsideUnknown =>
+      '衣櫃裡沒有完全適合這個溫度的組合，這套穿起來可能不舒適。建立前可以自行調整單品。';
 }

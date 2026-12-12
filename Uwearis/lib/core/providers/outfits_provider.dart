@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../../data/outfit.dart';
 import '../../data/outfit_group.dart';
+import '../../data/outfit_temperature_band.dart';
+import '../services/garment_service.dart';
 import '../services/outfit_service.dart';
+import '../services/profile_service.dart';
 import '../utils/signed_url.dart';
 import 'list_refetch_guard.dart';
 import 'retry_policy.dart';
@@ -51,7 +54,22 @@ class OutfitsNotifier extends AsyncNotifier<List<OutfitGroup>> {
 
   @override
   Future<List<OutfitGroup>> build() async {
+    // The backend recalculates the suitable temperature of every outfit
+    // wearing an edited garment.
+    final garments = GarmentService.garmentChanges.listen((garmentId) {
+      final wears = state.value?.any(
+        (g) => g.versions.any((o) => o.garmentIds.contains(garmentId)),
+      );
+      if (wears ?? false) refresh();
+    });
+    // Every outfit's temperature_bands follow the offset.
+    final offsets = ProfileService.temperatureOffsetChanges.listen((_) {
+      OutfitService().clearGroupCache();
+      refresh();
+    });
     ref.onDispose(() {
+      garments.cancel();
+      offsets.cancel();
       _guard.reset();
       _favoriteWrites.clear();
     });
@@ -132,9 +150,14 @@ class OutfitsNotifier extends AsyncNotifier<List<OutfitGroup>> {
     int outfitId, {
     required List<String> style,
     required OutfitTemperature suitableTemperature,
+    Set<OutfitTemperatureBand>? temperatureBands,
   }) => _editOutfit(
     outfitId,
-    (o) => o.copyWith(style: style, suitableTemperature: suitableTemperature),
+    (o) => o.copyWith(
+      style: style,
+      suitableTemperature: suitableTemperature,
+      temperatureBands: temperatureBands,
+    ),
   );
 
   void _editOutfit(int outfitId, Outfit Function(Outfit) update) => _edit(

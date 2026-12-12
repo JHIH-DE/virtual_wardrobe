@@ -4760,6 +4760,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This trip has been deleted.'**
   String get tripNoLongerExists;
+
+  /// No description provided for @dailyOutfitMayFeelCold.
+  ///
+  /// In en, this message translates to:
+  /// **'May feel cold'**
+  String get dailyOutfitMayFeelCold;
+
+  /// No description provided for @dailyOutfitMayFeelWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'May feel warm'**
+  String get dailyOutfitMayFeelWarm;
+
+  /// No description provided for @dailyOutfitOnlyNearNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing fully suits today\'s temperature.'**
+  String get dailyOutfitOnlyNearNote;
+
+  /// No description provided for @dailyOutfitNeedWarmerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing a warm outfit'**
+  String get dailyOutfitNeedWarmerTitle;
+
+  /// No description provided for @dailyOutfitNeedLighterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing a light outfit'**
+  String get dailyOutfitNeedLighterTitle;
+
+  /// No description provided for @dailyOutfitNoneForTemperatureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No suitable outfit'**
+  String get dailyOutfitNoneForTemperatureTitle;
+
+  /// No description provided for @dailyOutfitNotEnoughTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough outfits to choose from'**
+  String get dailyOutfitNotEnoughTitle;
+
+  /// No description provided for @dailyOutfitNoneForTemperatureMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an outfit for today\'s temperature.'**
+  String get dailyOutfitNoneForTemperatureMessage;
+
+  /// No description provided for @dailyOutfitNotEnoughMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a complete outfit: a top and bottoms, or a one-piece.'**
+  String get dailyOutfitNotEnoughMessage;
+
+  /// No description provided for @dailyOutfitNoneAtTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'No outfit suits {temperature}°C right now.'**
+  String dailyOutfitNoneAtTemperature(String temperature);
+
+  /// No description provided for @aiStylingMayFeelCold.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit may feel a little cold at the temperature you picked.'**
+  String get aiStylingMayFeelCold;
+
+  /// No description provided for @aiStylingMayFeelWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit may feel a little warm at the temperature you picked.'**
+  String get aiStylingMayFeelWarm;
+
+  /// No description provided for @aiStylingStopWaitingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop waiting?'**
+  String get aiStylingStopWaitingTitle;
+
+  /// No description provided for @aiStylingStopWaitingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'AI analysis may continue, and points may still be charged or refunded depending on the result.'**
+  String get aiStylingStopWaitingBody;
+
+  /// No description provided for @aiStylingOutcomeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm whether the AI analysis finished. Points may be charged or refunded depending on the result. Please try again later.'**
+  String get aiStylingOutcomeUnknown;
+
+  /// No description provided for @aiStylingOutsideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not suited to this temperature'**
+  String get aiStylingOutsideTitle;
+
+  /// No description provided for @aiStylingOutsideTooCold.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in your closet fully suits this temperature, so this outfit is likely to feel too cold. Adjust the pieces before you create it.'**
+  String get aiStylingOutsideTooCold;
+
+  /// No description provided for @aiStylingOutsideTooWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in your closet fully suits this temperature, so this outfit is likely to feel too warm. Adjust the pieces before you create it.'**
+  String get aiStylingOutsideTooWarm;
+
+  /// No description provided for @aiStylingOutsideUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in your closet fully suits this temperature, so this outfit may not be comfortable. Adjust the pieces before you create it.'**
+  String get aiStylingOutsideUnknown;
 }
 
 class _AppLocalizationsDelegate

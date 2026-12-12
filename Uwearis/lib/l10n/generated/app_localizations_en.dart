@@ -2631,4 +2631,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripNoLongerExists => 'This trip has been deleted.';
+
+  @override
+  String get dailyOutfitMayFeelCold => 'May feel cold';
+
+  @override
+  String get dailyOutfitMayFeelWarm => 'May feel warm';
+
+  @override
+  String get dailyOutfitOnlyNearNote =>
+      'Nothing fully suits today\'s temperature.';
+
+  @override
+  String get dailyOutfitNeedWarmerTitle => 'Missing a warm outfit';
+
+  @override
+  String get dailyOutfitNeedLighterTitle => 'Missing a light outfit';
+
+  @override
+  String get dailyOutfitNoneForTemperatureTitle => 'No suitable outfit';
+
+  @override
+  String get dailyOutfitNotEnoughTitle => 'Not enough outfits to choose from';
+
+  @override
+  String get dailyOutfitNoneForTemperatureMessage =>
+      'Create an outfit for today\'s temperature.';
+
+  @override
+  String get dailyOutfitNotEnoughMessage =>
+      'Create a complete outfit: a top and bottoms, or a one-piece.';
+
+  @override
+  String dailyOutfitNoneAtTemperature(String temperature) {
+    return 'No outfit suits $temperature°C right now.';
+  }
+
+  @override
+  String get aiStylingMayFeelCold =>
+      'This outfit may feel a little cold at the temperature you picked.';
+
+  @override
+  String get aiStylingMayFeelWarm =>
+      'This outfit may feel a little warm at the temperature you picked.';
+
+  @override
+  String get aiStylingStopWaitingTitle => 'Stop waiting?';
+
+  @override
+  String get aiStylingStopWaitingBody =>
+      'AI analysis may continue, and points may still be charged or refunded depending on the result.';
+
+  @override
+  String get aiStylingOutcomeUnknown =>
+      'We couldn\'t confirm whether the AI analysis finished. Points may be charged or refunded depending on the result. Please try again later.';
+
+  @override
+  String get aiStylingOutsideTitle => 'Not suited to this temperature';
+
+  @override
+  String get aiStylingOutsideTooCold =>
+      'Nothing in your closet fully suits this temperature, so this outfit is likely to feel too cold. Adjust the pieces before you create it.';
+
+  @override
+  String get aiStylingOutsideTooWarm =>
+      'Nothing in your closet fully suits this temperature, so this outfit is likely to feel too warm. Adjust the pieces before you create it.';
+
+  @override
+  String get aiStylingOutsideUnknown =>
+      'Nothing in your closet fully suits this temperature, so this outfit may not be comfortable. Adjust the pieces before you create it.';
 }

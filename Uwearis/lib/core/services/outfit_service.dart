@@ -42,6 +42,13 @@ class OutfitService with BaseService {
   /// image) — whichever screen asked for it, even one already closed.
   static Stream<int> get outfitImageChanges => _outfitImageChanges.stream;
 
+  static final StreamController<int> _outfitTemperatureChanges =
+      StreamController<int>.broadcast();
+
+  /// The id of an outfit whose suitable temperature was just saved.
+  static Stream<int> get outfitTemperatureChanges =>
+      _outfitTemperatureChanges.stream;
+
   Future<List<AdjustmentDefinition>> getAdjustmentOptions() async {
     debugLog('--- getAdjustmentOptions ---');
     final uri = Uri.parse('$_baseUrl/adjustment-options');
@@ -524,6 +531,7 @@ class OutfitService with BaseService {
       throw Exception('updateOutfit: response missing outfit data object');
     }
     _groupCache.remove(groupId);
+    if (suitableTemperature != null) _outfitTemperatureChanges.add(outfitId);
     return Outfit.fromJson(data);
   }
 

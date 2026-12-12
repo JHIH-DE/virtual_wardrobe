@@ -15,7 +15,7 @@ import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/core/services/auth_storage.dart';
 import 'package:uwearis/data/garment.dart';
-import 'package:uwearis/data/outfit.dart';
+import 'package:uwearis/data/daily_outfit_plan.dart';
 import 'package:uwearis/data/points.dart';
 import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/trip.dart';
@@ -75,7 +75,7 @@ class _Profile extends ProfileNotifier {
 
 class _DailyOutfit extends DailyOutfitNotifier {
   @override
-  Future<List<Outfit>> build() => _fetch(const <Outfit>[]);
+  Future<DailyOutfitPlan> build() => _fetch(DailyOutfitPlan.empty);
 
   @override
   Future<void> refreshIfNeeded() async {}

@@ -1,5 +1,8 @@
 import '../core/utils/image_cache_bust.dart';
+import 'api_enum.dart';
 import 'garment_adjustment.dart';
+import 'outfit_temperature_band.dart';
+import 'temperature_fit.dart';
 
 /// Base key for [ImageCacheBust]; widgets use [outfitImageVersionedCacheKey].
 String outfitImageCacheKey(int outfitId) => 'outfit-job-$outfitId';
@@ -94,6 +97,21 @@ class Outfit {
   /// A manual range is never recalculated from the garments.
   final OutfitTemperatureSource suitableTempSource;
 
+  /// The backend's best day-average °C for this outfit; null on its v1
+  /// model, for a one-sided manual range, or when unknown. Not shown.
+  final double? suitableTempOptimalC;
+
+  /// The backend's bands for this outfit (offset applied), the same
+  /// classification Outfit Insights counts. Null when not sent (an older
+  /// backend): callers fall back to the range. Empty means none — unknown
+  /// keys are dropped, so a list of only those is empty too, never null.
+  final Set<OutfitTemperatureBand>? temperatureBands;
+
+  /// Set only on a daily pick: how it fits that day's felt temperature.
+  /// Null when the day's temperature is unknown (or on any other endpoint).
+  final TemperatureFit? temperatureFit;
+  final TemperatureHint? temperatureHint;
+
   /// What this version was rendered with; empty for none.
   final GarmentAdjustments garmentAdjustments;
 
@@ -125,6 +143,10 @@ class Outfit {
     this.suitableTempMinC,
     this.suitableTempMaxC,
     this.suitableTempSource = OutfitTemperatureSource.auto,
+    this.suitableTempOptimalC,
+    this.temperatureBands,
+    this.temperatureFit,
+    this.temperatureHint,
     this.garmentAdjustments = const {},
     this.tripPlanId,
     this.tripOutfitId,
@@ -144,6 +166,9 @@ class Outfit {
     List<String>? seasons,
     List<String>? style,
     OutfitTemperature? suitableTemperature,
+    Set<OutfitTemperatureBand>? temperatureBands,
+    TemperatureFit? temperatureFit,
+    TemperatureHint? temperatureHint,
   }) {
     return Outfit(
       id: id,
@@ -166,6 +191,16 @@ class Outfit {
           ? suitableTemperature.maxC
           : suitableTempMaxC,
       suitableTempSource: suitableTemperature?.source ?? suitableTempSource,
+      // A new range has its own optimum, known only from the server.
+      suitableTempOptimalC: suitableTemperature != null
+          ? null
+          : suitableTempOptimalC,
+      // So are its bands: unknown (null) until a reply carries them.
+      temperatureBands:
+          temperatureBands ??
+          (suitableTemperature != null ? null : this.temperatureBands),
+      temperatureFit: temperatureFit ?? this.temperatureFit,
+      temperatureHint: temperatureHint ?? this.temperatureHint,
       garmentAdjustments: garmentAdjustments,
       tripPlanId: tripPlanId,
       tripOutfitId: tripOutfitId,
@@ -226,12 +261,25 @@ class Outfit {
             json['suitable_temp_source'] as String?,
           ) ??
           OutfitTemperatureSource.auto,
+      suitableTempOptimalC: (json['suitable_temp_optimal_c'] as num?)
+          ?.toDouble(),
+      temperatureBands: _parseBands(json['temperature_bands']),
+      temperatureFit: TemperatureFit.fromApiValue(json['temperature_fit']),
+      temperatureHint: TemperatureHint.fromApiValue(json['temperature_hint']),
       garmentAdjustments: garmentAdjustmentsFromJson(
         json['garment_adjustments'],
       ),
       tripPlanId: (json['trip_plan_id'] as num?)?.toInt(),
       tripOutfitId: (json['trip_outfit_id'] as num?)?.toInt(),
     );
+  }
+
+  static Set<OutfitTemperatureBand>? _parseBands(Object? raw) {
+    if (raw is! List) return null;
+    return {
+      for (final key in raw)
+        ?OutfitTemperatureBand.fromApiValue(key is String ? key : null),
+    };
   }
 
   Map<String, dynamic> toJson() {
@@ -251,6 +299,19 @@ class Outfit {
       'suitable_temp_min_c': suitableTempMinC,
       'suitable_temp_max_c': suitableTempMaxC,
       'suitable_temp_source': suitableTempSource.apiValue,
+      'suitable_temp_optimal_c': suitableTempOptimalC,
+      'temperature_bands': temperatureBands == null
+          ? null
+          : [
+              for (final b in OutfitTemperatureBand.values)
+                if (temperatureBands!.contains(b)) b.apiValue,
+            ],
+      'temperature_fit': temperatureFit == null
+          ? null
+          : snakeApiValue(temperatureFit!),
+      'temperature_hint': temperatureHint == null
+          ? null
+          : snakeApiValue(temperatureHint!),
       'garment_adjustments': garmentAdjustmentsToJson(garmentAdjustments),
       'trip_plan_id': tripPlanId,
       'trip_outfit_id': tripOutfitId,

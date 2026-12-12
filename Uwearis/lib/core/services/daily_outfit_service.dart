@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
-import '../../data/outfit.dart';
+import '../../data/daily_outfit_plan.dart';
 import '../../data/temperature_coverage.dart';
 import '../config/app_config.dart';
 import '../utils/debug_log.dart';
@@ -17,9 +17,10 @@ import 'base_service.dart';
 class DailyOutfitService with BaseService {
   static final String _baseUrl = '${AppConfig.fullApiUrl}/daily_outfits';
 
-  /// Fetches [targetDate]'s outfits (`yyyy-MM-dd`). Returns null if no plan
-  /// exists yet for that date.
-  Future<List<Outfit>?> getDailyOutfit(String targetDate) async {
+  /// Fetches [targetDate]'s plan (`yyyy-MM-dd`). Returns null if no plan
+  /// exists yet for that date; a plan whose options no longer suit the day
+  /// comes back empty.
+  Future<DailyOutfitPlan?> getDailyOutfit(String targetDate) async {
     debugLog('--- getDailyOutfit: $targetDate ---');
     final uri = Uri.parse('$_baseUrl/$targetDate');
     final res = await withAuth(
@@ -37,33 +38,34 @@ class DailyOutfitService with BaseService {
     if (data is! Map<String, dynamic>) {
       throw Exception('getDailyOutfit: invalid response');
     }
-    return _parseOutfits(data, op: 'getDailyOutfit');
+    return _parsePlan(data, op: 'getDailyOutfit');
   }
 
-  /// The day's outfits in option order.
-  List<Outfit> _parseOutfits(Map<String, dynamic> data, {required String op}) {
-    final outfits = data['outfits'];
-    if (outfits is! List) {
+  DailyOutfitPlan _parsePlan(Map<String, dynamic> data, {required String op}) {
+    if (data['outfits'] is! List) {
       throw Exception('$op: response missing outfits list');
     }
-    final result = outfits
-        .whereType<Map<String, dynamic>>()
-        .map(Outfit.fromJson)
-        .toList();
-    debugLog('$op: ${outfits.length} raw, ${result.length} parsed');
-    return result;
+    final plan = DailyOutfitPlan.fromJson(data);
+    debugLog(
+      '$op: ${plan.length} options, status=${plan.temperatureStatus?.name}',
+    );
+    return plan;
   }
 
   /// Picks (or overwrites) [date]'s plan; randomized, so a repeat call
   /// usually differs. Overwriting leaves the outfits themselves untouched.
   ///
   /// Null [occasion] reuses the stored one (server default `casual_daily`).
-  /// [alternativesPerDay] is 0-3; fewer than `1 + alternativesPerDay`
-  /// suitable outfits is a 422 `INSUFFICIENT_OUTFIT_DATA`.
-  Future<List<Outfit>> generate({
+  /// [alternativesPerDay] is 0-3. With [allowPartial] the backend returns
+  /// however many suit the day (1 to `1 + alternativesPerDay`) and answers
+  /// 422 `INSUFFICIENT_OUTFIT_DATA` only for none; without it, for fewer
+  /// than all of them. That 422 carries `params` (see
+  /// [DailyOutfitShortage.fromParams]) on a backend that knows it.
+  Future<DailyOutfitPlan> generate({
     required DateTime date,
     String? occasion,
     int alternativesPerDay = 0,
+    bool allowPartial = false,
   }) async {
     debugLog('--- generate: date=${DateFormat('yyyy-MM-dd').format(date)} ---');
     final uri = Uri.parse('$_baseUrl/generate');
@@ -72,6 +74,7 @@ class DailyOutfitService with BaseService {
       'date': DateFormat('yyyy-MM-dd').format(date),
       'occasion': ?occasion,
       'alternatives_per_day': alternativesPerDay,
+      'allow_partial': allowPartial,
     };
 
     final res = await withAuth(
@@ -84,7 +87,7 @@ class DailyOutfitService with BaseService {
     if (data is! Map<String, dynamic>) {
       throw Exception('generate: response missing data object');
     }
-    return _parseOutfits(data, op: 'generate');
+    return _parsePlan(data, op: 'generate');
   }
 
   /// Per temperature band, how many outfits [generate] could pick from.

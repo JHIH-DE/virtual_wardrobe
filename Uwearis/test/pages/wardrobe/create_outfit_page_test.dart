@@ -3748,7 +3748,7 @@ void main() {
       expect(popped?.groupId, 40);
     });
   });
-  group('Finish with AI Cancel', () {
+  group('Finish with AI Stop Waiting', () {
     final pool = [
       ...closet,
       _garment(id: 4, category: GarmentCategory.top, name: 'Polo'),
@@ -3766,14 +3766,23 @@ void main() {
       'reasoning': null,
     };
 
+    // Each advice request's Idempotency-Key, in order.
+    final keys = <String?>[];
+    setUp(keys.clear);
+
     /// Each advice call waits on its own gate (completed with the top's
-    /// id), so a test decides the order replies land in.
-    MockClient gatedClient(List<Completer<int>> gates) {
+    /// id, or an error to throw), so a test decides the order replies land
+    /// in.
+    MockClient gatedClient(List<Completer<Object>> gates) {
       return MockClient((request) async {
         if (request.url.path.endsWith('/outfit/advice')) {
-          final gate = Completer<int>();
+          keys.add(request.headers['Idempotency-Key']);
+          final gate = Completer<Object>();
           gates.add(gate);
-          return jsonResponse(envelope(advice(await gate.future)));
+          final answer = await gate.future;
+          if (answer is int) return jsonResponse(envelope(advice(answer)));
+          if (answer is http.Response) return answer;
+          throw answer;
         }
         return jsonResponse(envelope(null), status: 500);
       });
@@ -3792,20 +3801,63 @@ void main() {
 
     Future<void> land(
       WidgetTester tester,
-      Completer<int> gate,
-      int topId,
+      Completer<Object> gate,
+      Object answer,
     ) async {
-      gate.complete(topId);
+      gate.complete(answer);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
     }
 
     Finder overlay() => find.byType(LoadingOverlay);
+    Finder inDialog(String text) =>
+        find.descendant(of: find.byType(AppDialog), matching: find.text(text));
 
-    testWidgets('Cancel closes the overlay; a reply landing afterwards '
-        'fills nothing in', (tester) async {
+    /// The overlay's Stop Waiting, then the dialog's [choice].
+    Future<void> stopWaiting(
+      WidgetTester tester, {
+      String choice = 'Stop Waiting',
+    }) async {
+      await tester.tap(find.text('Stop Waiting'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(inDialog('Stop waiting?'), findsOneWidget);
+      expect(
+        inDialog(
+          'AI analysis may continue, and points may still be charged or '
+          'refunded depending on the result.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(inDialog(choice));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('Keep Waiting keeps the overlay and the request; its reply '
+        'still fills in', (tester) async {
       useTallSurface(tester);
-      final gates = <Completer<int>>[];
+      final gates = <Completer<Object>>[];
+      await http.runWithClient(() async {
+        await pumpApp(tester, const CreateOutfitPage(), overrides: overrides());
+        await tester.pump();
+        await startFinishWithAi(tester);
+
+        await stopWaiting(tester, choice: 'Keep Waiting');
+        expect(find.byType(AppDialog), findsNothing);
+        expect(overlay(), findsOneWidget);
+        expect(gates, hasLength(1));
+
+        await land(tester, gates.single, 4);
+        expect(overlay(), findsNothing);
+        expect(find.text('Polo'), findsOneWidget);
+      }, () => gatedClient(gates));
+    });
+
+    testWidgets('Stop Waiting closes the overlay; a reply landing afterwards '
+        'fills nothing in and sends nothing more', (tester) async {
+      useTallSurface(tester);
+      final gates = <Completer<Object>>[];
       await http.runWithClient(() async {
         await pumpApp(tester, const CreateOutfitPage(), overrides: overrides());
         await tester.pump();
@@ -3814,38 +3866,54 @@ void main() {
         expect(overlay(), findsOneWidget);
         expect(gates, hasLength(1));
 
-        await tester.tap(find.text('Cancel'));
-        await tester.pump();
+        await stopWaiting(tester);
         expect(overlay(), findsNothing);
 
         await land(tester, gates.single, 1);
         expect(find.text('Tee'), findsNothing);
         expect(find.byType(SwipeActionCard), findsNothing);
-        expect(
-          find.text(
-            "Couldn't complete your outfit with AI — please try "
-            'again.',
-          ),
-          findsNothing,
-        );
+        expect(find.byType(AppDialog), findsNothing);
+        expect(gates, hasLength(1));
       }, () => gatedClient(gates));
     });
 
-    testWidgets('a cancelled run that lands after a newer one can\'t '
-        'overwrite it', (tester) async {
+    testWidgets('a result landing while Stop Waiting is open closes the '
+        'dialog and fills in', (tester) async {
       useTallSurface(tester);
-      final gates = <Completer<int>>[];
+      final gates = <Completer<Object>>[];
+      await http.runWithClient(() async {
+        await pumpApp(tester, const CreateOutfitPage(), overrides: overrides());
+        await tester.pump();
+        await startFinishWithAi(tester);
+
+        await tester.tap(find.text('Stop Waiting'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(inDialog('Stop waiting?'), findsOneWidget);
+
+        await land(tester, gates.single, 4);
+        expect(find.byType(AppDialog), findsNothing);
+        expect(overlay(), findsNothing);
+        expect(find.text('Polo'), findsOneWidget);
+      }, () => gatedClient(gates));
+    });
+
+    testWidgets('asking again with the same choices after Stop Waiting '
+        'reuses its key; the stopped reply landing late overwrites '
+        'nothing', (tester) async {
+      useTallSurface(tester);
+      final gates = <Completer<Object>>[];
       await http.runWithClient(() async {
         await pumpApp(tester, const CreateOutfitPage(), overrides: overrides());
         await tester.pump();
 
         await startFinishWithAi(tester);
-        await tester.tap(find.text('Cancel'));
-        await tester.pump();
+        await stopWaiting(tester);
 
-        // Restartable at once, without waiting for the cancelled request.
+        // Restartable at once, without waiting for the stopped request.
         await startFinishWithAi(tester);
         expect(gates, hasLength(2));
+        expect(keys[1], keys[0]);
 
         await land(tester, gates[1], 4);
         expect(overlay(), findsNothing);
@@ -3854,6 +3922,89 @@ void main() {
         await land(tester, gates[0], 1);
         expect(find.text('Polo'), findsOneWidget);
         expect(find.text('Tee'), findsNothing);
+      }, () => gatedClient(gates));
+    });
+
+    testWidgets('a new run after a shown result is a new operation with a '
+        'new key', (tester) async {
+      useTallSurface(tester);
+      final gates = <Completer<Object>>[];
+      await http.runWithClient(() async {
+        await pumpApp(tester, const CreateOutfitPage(), overrides: overrides());
+        await tester.pump();
+
+        await startFinishWithAi(tester);
+        await land(tester, gates[0], 1);
+        await startFinishWithAi(tester);
+        expect(gates, hasLength(2));
+        expect(keys[0], isNotNull);
+        expect(keys[1], isNot(keys[0]));
+        await land(tester, gates[1], 4);
+      }, () => gatedClient(gates));
+    });
+
+    testWidgets("a lost reply says the outcome is unknown (no failure, no "
+        "refund claim); asking again reuses the key", (tester) async {
+      useTallSurface(tester);
+      final gates = <Completer<Object>>[];
+      await http.runWithClient(() async {
+        await pumpApp(tester, const CreateOutfitPage(), overrides: overrides());
+        await tester.pump();
+
+        await startFinishWithAi(tester);
+        await land(tester, gates[0], TimeoutException('lost'));
+        expect(
+          find.textContaining("couldn't confirm whether the AI analysis"),
+          findsOneWidget,
+        );
+        expect(find.textContaining("Couldn't complete"), findsNothing);
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await startFinishWithAi(tester);
+        expect(gates, hasLength(2));
+        expect(keys[1], keys[0]);
+        await land(tester, gates[1], 4);
+        expect(find.text('Polo'), findsOneWidget);
+      }, () => gatedClient(gates));
+    });
+
+    testWidgets('a definitive failure ends the operation: asking again uses '
+        'a new key', (tester) async {
+      useTallSurface(tester);
+      final gates = <Completer<Object>>[];
+      await http.runWithClient(() async {
+        await pumpApp(tester, const CreateOutfitPage(), overrides: overrides());
+        await tester.pump();
+
+        await startFinishWithAi(tester);
+        await land(
+          tester,
+          gates[0],
+          jsonResponse({
+            'success': false,
+            'message': 'expired',
+            'data': null,
+            'error_code': 'OUTFIT_ADVICE_EXPIRED',
+          }, status: 504),
+        );
+        expect(
+          find.text(
+            "Couldn't complete your outfit with AI — please try again.",
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        // Nothing was resent on its own.
+        expect(gates, hasLength(1));
+
+        await startFinishWithAi(tester);
+        expect(gates, hasLength(2));
+        expect(keys[1], isNot(keys[0]));
+        await land(tester, gates[1], 4);
       }, () => gatedClient(gates));
     });
   });

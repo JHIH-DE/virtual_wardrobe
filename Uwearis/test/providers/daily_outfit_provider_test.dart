@@ -235,17 +235,48 @@ void main() {
     });
   });
 
-  // Since D1/D2: with a plan already picked, a new outfit can't change it,
-  // so it costs no re-read (it used to cost one per outfitsProvider change).
-  test('a new outfit while today already has a plan re-reads nothing', () {
-    final backend = _Backend(plan: [1, 2]);
+  // A full plan (three options of unknown or comfortable fit) can't be
+  // improved by a new outfit, so it costs no re-read and no re-pick.
+  test('a new outfit while today already has a full plan re-reads nothing', () {
+    final backend = _Backend(plan: [1, 2, 3], onGenerate: (_) => [4]);
+    final seed = [_outfit(1), _outfit(2), _outfit(3)];
+    return _withDaily(backend, seed, (c, outfits) async {
+      final before = backend.getCount;
+      outfits.set([...seed, _outfit(4)]);
+      await pumpEventQueue();
+
+      expect(backend.getCount - before, 0);
+      expect(backend.generateAlternatives, isEmpty);
+      expect(_ids(c), [1, 2, 3]);
+    });
+  });
+
+  test('a new outfit while today has fewer than three options re-picks '
+      'once', () {
+    final backend = _Backend(plan: [1, 2], onGenerate: (_) => [1, 2, 3]);
     return _withDaily(backend, [_outfit(1), _outfit(2)], (c, outfits) async {
       final before = backend.getCount;
       outfits.set([_outfit(1), _outfit(2), _outfit(3)]);
       await pumpEventQueue();
 
+      expect(backend.getCount - before, 1);
+      expect(backend.generateAlternatives, hasLength(1));
+      expect(_ids(c), [1, 2, 3]);
+    });
+  });
+
+  test('deleting an outfit outside a short plan neither re-reads nor '
+      're-picks', () {
+    final backend = _Backend(plan: [1], onGenerate: (_) => [2]);
+    final seed = [_outfit(1), _outfit(2), _outfit(3)];
+    return _withDaily(backend, seed, (c, outfits) async {
+      final before = backend.getCount;
+      outfits.set([_outfit(1), _outfit(2)]);
+      await pumpEventQueue();
+
       expect(backend.getCount - before, 0);
-      expect(_ids(c), [1, 2]);
+      expect(backend.generateAlternatives, isEmpty);
+      expect(_ids(c), [1]);
     });
   });
 

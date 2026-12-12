@@ -5,6 +5,7 @@ import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/core/providers/trips_provider.dart';
 import 'package:uwearis/data/garment.dart';
+import 'package:uwearis/data/daily_outfit_plan.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/outfit_group.dart';
 import 'package:uwearis/data/profile_data.dart';
@@ -67,8 +68,12 @@ class SeededDailyOutfitNotifier extends DailyOutfitNotifier {
   final List<Outfit> seed;
 
   @override
-  Future<List<Outfit>> build() async => seed;
+  Future<DailyOutfitPlan> build() async => dailyPlanOf(seed);
 }
+
+/// [outfits] as a plan; one already a plan is kept as is.
+DailyOutfitPlan dailyPlanOf(List<Outfit> outfits) =>
+    outfits is DailyOutfitPlan ? outfits : DailyOutfitPlan(outfits);
 
 class SeededTripsNotifier extends TripsNotifier {
   SeededTripsNotifier(this.seed);

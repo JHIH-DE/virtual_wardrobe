@@ -15,7 +15,7 @@ import 'package:uwearis/core/providers/weather_provider.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/location_result.dart';
-import 'package:uwearis/data/outfit.dart';
+import 'package:uwearis/data/daily_outfit_plan.dart';
 import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/trip.dart';
 import 'package:uwearis/data/user_profile.dart';
@@ -50,10 +50,10 @@ class _FakeOutfits extends OutfitsNotifier {
 
 class _FakeDailyOutfits extends DailyOutfitNotifier {
   @override
-  Future<List<Outfit>> build() async => const [];
+  Future<DailyOutfitPlan> build() async => DailyOutfitPlan.empty;
 
   @override
-  Future<void> refresh() async {}
+  Future<void> refresh({bool userInitiated = false}) async {}
 }
 
 class _FakeWeather extends WeatherNotifier {

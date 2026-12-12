@@ -23,6 +23,7 @@ import '../../../core/services/garment_recommendation_service.dart';
 import '../../../core/services/match_look_service.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/generate_try_on_preference.dart';
+import '../../../core/utils/idempotency_key.dart';
 import '../../../core/utils/remaining_points.dart';
 import '../../../core/utils/try_on_mixin.dart';
 import '../../../data/background_option.dart';
@@ -32,6 +33,7 @@ import '../../../data/match_a_look.dart';
 import '../../../data/outfit.dart';
 import '../../../data/outfit_temperature_band.dart';
 import '../../../data/style_type.dart';
+import '../../../data/temperature_fit.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/style_type_localization.dart';
@@ -161,8 +163,16 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   // one (this outfit only, not persisted).
   OutfitTemperatureBand? _temperatureBandOverride;
   bool _isCompletingWithAi = false;
-  // Bumped by a start or a Cancel, so a stale reply can't land.
+  // Bumped by a start or Stop Waiting, so a stale reply can't land.
   int _completeWithAiRun = 0;
+  // Completes when the running AI Styling request ends, closing a Stop
+  // Waiting dialog that asks about it.
+  Completer<void>? _completeWithAiEnded;
+  // The last AI Styling operation whose result this page hasn't shown: its
+  // reply was lost or came after Stop Waiting. Asking again with the same
+  // choices resends it under the same Idempotency-Key, so the backend
+  // replays it instead of charging again.
+  _AdviceOperation? _unshownAdvice;
   // Create Outfit's re-entrancy guard; Finish Outfit's is
   // [_isCompletingWithAi].
   bool _tryOnRequested = false;
@@ -947,8 +957,8 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
           Positioned.fill(
             child: LoadingOverlay(
               label: _l10n.completingOutfitEllipsis,
-              actionLabel: _l10n.cancel,
-              onAction: _cancelCompleteWithAi,
+              actionLabel: _l10n.stopWaiting,
+              onAction: _confirmStopCompleteWithAi,
             ),
           ),
       ],
@@ -1662,36 +1672,45 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     if (!mounted || _isCompletingWithAi) return;
     final run = ++_completeWithAiRun;
     final session = AuthStorage.sessionEpoch;
+    final ended = _completeWithAiEnded = Completer<void>();
     setState(() => _isCompletingWithAi = true);
+    _AdviceOperation? operation;
     try {
-      // Both null (no pick, no weather) lets the backend decide.
-      final picked = _temperatureBandOverride;
-      final temperatureC =
-          picked?.representativeC ??
-          (await _fetchWeatherBestEffort())?.todayMeanTemp;
-      final temperatureBand =
-          picked ??
-          (temperatureC == null
-              ? null
-              : OutfitTemperatureBand.forTemperature(temperatureC));
+      operation = await _adviceOperation(session);
       // The advice is charged: never send it under the next account.
       if (AuthStorage.sessionEpoch != session) throw SessionChangedException();
-      final keep = {..._lockedGarmentIds};
-      final ids = await GarmentRecommendationService().completeOutfit(
-        garmentIds: keep.toList(),
-        excludeGarmentIds: _excludedGarmentIds.toList(),
-        style: _completeWithAiStyle,
-        temperatureBand: temperatureBand,
-        temperatureC: temperatureC,
+      _unshownAdvice = operation;
+      final advice = await GarmentRecommendationService().completeOutfit(
+        idempotencyKey: operation.key,
+        garmentIds: operation.garmentIds,
+        excludeGarmentIds: operation.excludeGarmentIds,
+        style: operation.style,
+        temperatureBand: operation.temperatureBand,
+        temperatureC: operation.temperatureC,
+        isStopped: () => !mounted || run != _completeWithAiRun,
       );
+      // Landed after Stop Waiting: kept, so the same choices replay it.
       if (!mounted || run != _completeWithAiRun) return;
-      _applyCompletedOutfit(ids, keepGarmentIds: keep);
+      _unshownAdvice = null;
+      _applyCompletedOutfit(
+        advice.garmentIds,
+        keepGarmentIds: operation.garmentIds.toSet(),
+      );
+      _showAdviceTemperatureFit(advice);
+    } on OutfitAdviceOutcomeUnknown {
+      if (!mounted || run != _completeWithAiRun) return;
+      showErrorDialog(context, message: _l10n.aiStylingOutcomeUnknown);
     } on AuthExpiredException {
+      _forgetAdvice(operation);
       if (!mounted || run != _completeWithAiRun) return;
       await AuthExpiredHandler.handle(context);
     } on SessionChangedException {
       // Its session ended meanwhile; whatever ended it owns the UI now.
+      _forgetAdvice(operation);
     } catch (e) {
+      // A definitive answer (failed and refunded, expired, refused): asking
+      // again is a new operation with a new key.
+      _forgetAdvice(operation);
       debugLog('Complete with AI failed: $e');
       if (!mounted || run != _completeWithAiRun) return;
       showErrorDialog(
@@ -1703,14 +1722,98 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         ),
       );
     } finally {
+      ended.complete();
       if (mounted && run == _completeWithAiRun) {
         setState(() => _isCompletingWithAi = false);
       }
     }
   }
 
-  /// The request can't be aborted; its reply is ignored when it lands.
-  void _cancelCompleteWithAi() {
+  /// The operation to send: [_unshownAdvice] when the user asks again with
+  /// the same choices in the same session (its exact request, key
+  /// included), else a new one with a new key.
+  Future<_AdviceOperation> _adviceOperation(int session) async {
+    final garmentIds = _lockedGarmentIds.toList()..sort();
+    final excludeGarmentIds = _excludedGarmentIds.toList()..sort();
+    final unshown = _unshownAdvice;
+    if (unshown != null &&
+        unshown.session == session &&
+        unshown.style == _completeWithAiStyle &&
+        unshown.bandOverride == _temperatureBandOverride &&
+        listEquals(unshown.garmentIds, garmentIds) &&
+        listEquals(unshown.excludeGarmentIds, excludeGarmentIds)) {
+      return unshown;
+    }
+    // Both null (no pick, no weather) lets the backend decide.
+    final picked = _temperatureBandOverride;
+    final temperatureC =
+        picked?.representativeC ??
+        (await _fetchWeatherBestEffort())?.todayMeanTemp;
+    return _AdviceOperation(
+      key: newIdempotencyKey(),
+      session: session,
+      garmentIds: garmentIds,
+      excludeGarmentIds: excludeGarmentIds,
+      style: _completeWithAiStyle,
+      bandOverride: picked,
+      temperatureBand:
+          picked ??
+          (temperatureC == null
+              ? null
+              : OutfitTemperatureBand.forTemperature(temperatureC)),
+      temperatureC: temperatureC,
+    );
+  }
+
+  void _forgetAdvice(_AdviceOperation? operation) {
+    if (operation != null && identical(_unshownAdvice, operation)) {
+      _unshownAdvice = null;
+    }
+  }
+
+  /// A pick that isn't comfortable at the requested temperature says so:
+  /// near as a brief note, outside as a warning to read before creating.
+  void _showAdviceTemperatureFit(OutfitAdvice advice) {
+    final hint = advice.temperatureHint;
+    switch (advice.temperatureFit) {
+      case TemperatureFit.near:
+        if (hint == null) return;
+        showAppSnackBar(
+          context,
+          hint == TemperatureHint.mayFeelCold
+              ? _l10n.aiStylingMayFeelCold
+              : _l10n.aiStylingMayFeelWarm,
+        );
+      case TemperatureFit.outside:
+        showDialog<void>(
+          context: context,
+          builder: (_) => AppDialog(
+            title: _l10n.aiStylingOutsideTitle,
+            body: switch (hint) {
+              TemperatureHint.mayFeelCold => _l10n.aiStylingOutsideTooCold,
+              TemperatureHint.mayFeelWarm => _l10n.aiStylingOutsideTooWarm,
+              null => _l10n.aiStylingOutsideUnknown,
+            },
+          ),
+        );
+      case TemperatureFit.comfortable || null:
+        return;
+    }
+  }
+
+  /// Stops waiting, never the request: it may still finish and be charged
+  /// (or refunded), so its operation is kept for a free replay. The dialog
+  /// closes by itself if the result lands while it's open.
+  Future<void> _confirmStopCompleteWithAi() async {
+    final run = _completeWithAiRun;
+    final stop = await showStopWaitingDialog(
+      context,
+      title: _l10n.aiStylingStopWaitingTitle,
+      body: _l10n.aiStylingStopWaitingBody,
+      closeWhen: _completeWithAiEnded?.future,
+    );
+    if (!stop || !mounted) return;
+    if (run != _completeWithAiRun || !_isCompletingWithAi) return;
     _completeWithAiRun++;
     setState(() => _isCompletingWithAi = false);
   }
@@ -1894,3 +1997,28 @@ typedef _BackgroundChoice = ({
 });
 
 enum _OutfitTool { aiStyling, matchALook }
+
+/// One AI Styling request as sent: its Idempotency-Key and exact body, and
+/// the choices that made it ([bandOverride] is the user's own band, null
+/// when it came from the weather).
+class _AdviceOperation {
+  final String key;
+  final int session;
+  final List<int> garmentIds;
+  final List<int> excludeGarmentIds;
+  final StyleType? style;
+  final OutfitTemperatureBand? bandOverride;
+  final OutfitTemperatureBand? temperatureBand;
+  final double? temperatureC;
+
+  const _AdviceOperation({
+    required this.key,
+    required this.session,
+    required this.garmentIds,
+    required this.excludeGarmentIds,
+    required this.style,
+    required this.bandOverride,
+    required this.temperatureBand,
+    required this.temperatureC,
+  });
+}

@@ -32,6 +32,14 @@ class ProfileService with BaseService {
   // Synchronous AI generation; the API doc asks for at least 120s.
   static const _generateTimeout = Duration(seconds: 120);
 
+  static final StreamController<void> _temperatureOffsetChanges =
+      StreamController<void>.broadcast();
+
+  /// Fires after the account's temperature offset was saved: the backend
+  /// now judges every outfit against a different felt temperature.
+  static Stream<void> get temperatureOffsetChanges =>
+      _temperatureOffsetChanges.stream;
+
   /// `data`, or the whole body for an un-enveloped response.
   Map<String, dynamic> _data(Map<String, dynamic> envelope) =>
       (envelope['data'] as Map<String, dynamic>?) ?? envelope;
@@ -280,7 +288,11 @@ class ProfileService with BaseService {
           .timeout(_quick),
     );
 
-    return UserProfile.fromJson(_data(decodeMap(res, op: 'updateMyProfile')));
+    final saved = UserProfile.fromJson(
+      _data(decodeMap(res, op: 'updateMyProfile')),
+    );
+    if (temperatureOffsetC != null) _temperatureOffsetChanges.add(null);
+    return saved;
   }
 
   /// Permanent, including all stored files. 404 counts as success.

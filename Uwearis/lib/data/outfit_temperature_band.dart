@@ -52,9 +52,13 @@ enum OutfitTemperatureBand {
   String labelWithRange(AppLocalizations l10n) =>
       '${label(l10n)} · ${rangeLabel(l10n)}';
 
-  /// Whether [outfit] suits some temperature in this band. An outfit with
-  /// no range, or an empty one, suits none.
+  /// Whether [outfit] counts in this band: the backend's
+  /// [Outfit.temperatureBands] when sent (the classification Insights
+  /// counts), else — an older backend — whether its range reaches into the
+  /// band at all. An outfit with no range, or an empty one, suits none.
   bool includes(Outfit outfit) {
+    final bands = outfit.temperatureBands;
+    if (bands != null) return bands.contains(this);
     final min = outfit.suitableTempMinC;
     final max = outfit.suitableTempMaxC;
     if (min == null && max == null) return false;

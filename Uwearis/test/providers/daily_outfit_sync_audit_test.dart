@@ -119,11 +119,16 @@ class _Backend {
           'error_code': 'INSUFFICIENT_OUTFIT_DATA',
         }, status: 422);
       }
-      plan = candidates.take(1).toList();
+      // A re-pick (a day that already has a plan) lands on the same
+      // options here, so these sync tests see only their own re-reads.
+      if (plan.isEmpty) plan = candidates.take(1).toList();
       return jsonResponse(
         envelope({
           'id': 1,
-          'outfits': [for (final id in plan) _outfit(id)],
+          'outfits': [
+            for (final id in plan)
+              if (_outfit(id) case final o?) {...o, 'name': '$token-plan'},
+          ],
         }),
       );
     }

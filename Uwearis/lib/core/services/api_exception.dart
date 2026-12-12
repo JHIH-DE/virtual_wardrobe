@@ -14,11 +14,16 @@ class ApiException implements Exception {
   /// signed-in /api/v1 responses carry it.
   final String? requestId;
 
+  /// The backend's top-level `params`, for the few errors whose details
+  /// are part of the contract (`INSUFFICIENT_OUTFIT_DATA`); null otherwise.
+  final Map<String, dynamic>? params;
+
   const ApiException({
     required this.statusCode,
     this.errorCode,
     required this.message,
     this.requestId,
+    this.params,
   });
 
   /// Never throws: a malformed body falls back to a status-only exception.
@@ -27,11 +32,13 @@ class ApiException implements Exception {
     try {
       final decoded = jsonDecode(res.body);
       if (decoded is Map<String, dynamic>) {
+        final params = decoded['params'];
         return ApiException(
           statusCode: res.statusCode,
           errorCode: decoded['error_code'] as String?,
           message: (decoded['message'] as String?) ?? 'Request failed',
           requestId: requestId,
+          params: params is Map<String, dynamic> ? params : null,
         );
       }
     } catch (_) {}

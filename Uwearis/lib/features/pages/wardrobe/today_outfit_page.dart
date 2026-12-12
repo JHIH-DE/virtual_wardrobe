@@ -27,6 +27,7 @@ import '../../widgets/outfit/outfit_garment_section.dart';
 import '../../widgets/outfit/outfit_image.dart';
 import '../../widgets/outfit/outfit_tag_row.dart';
 import '../../widgets/outfit/outfit_tags_sheet.dart';
+import '../../widgets/outfit/outfit_temperature_fit_tag.dart';
 import 'garment_details_page.dart';
 import 'outfit_details_page.dart';
 import 'trip_outfit_detail_page.dart';
@@ -147,25 +148,20 @@ class _TodayOutfitPageState extends ConsumerState<TodayOutfitPage> {
               itemCount: options.length,
               itemBuilder: (_, index) {
                 final outfit = options[index];
-                if (outfit.imageUrl.isEmpty) {
-                  return OutfitGarmentCollage(garmentIds: outfit.garmentIds);
-                }
-                final cacheKey = outfit.displayImageCacheKey;
-                return GestureDetector(
-                  onTap: () => showFullscreenImage(
-                    context,
-                    imageUrl: outfit.imageUrl,
-                    cacheKey: cacheKey,
-                    onRefreshUrl: () => _refreshImageUrl(outfit),
-                  ),
-                  child: RefreshableNetworkImage(
-                    key: ValueKey(cacheKey),
-                    imageUrl: outfit.imageUrl,
-                    cacheKey: cacheKey,
-                    fit: BoxFit.cover,
-                    errorLabel: _l10n.failedToLoadImage,
-                    onRefreshUrl: () => _refreshImageUrl(outfit),
-                  ),
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _buildOptionImage(outfit),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      right: 12,
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: OutfitTemperatureFitTag(outfit: outfit),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -190,6 +186,29 @@ class _TodayOutfitPageState extends ConsumerState<TodayOutfitPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildOptionImage(Outfit outfit) {
+    if (outfit.imageUrl.isEmpty) {
+      return OutfitGarmentCollage(garmentIds: outfit.garmentIds);
+    }
+    final cacheKey = outfit.displayImageCacheKey;
+    return GestureDetector(
+      onTap: () => showFullscreenImage(
+        context,
+        imageUrl: outfit.imageUrl,
+        cacheKey: cacheKey,
+        onRefreshUrl: () => _refreshImageUrl(outfit),
+      ),
+      child: RefreshableNetworkImage(
+        key: ValueKey(cacheKey),
+        imageUrl: outfit.imageUrl,
+        cacheKey: cacheKey,
+        fit: BoxFit.cover,
+        errorLabel: _l10n.failedToLoadImage,
+        onRefreshUrl: () => _refreshImageUrl(outfit),
       ),
     );
   }

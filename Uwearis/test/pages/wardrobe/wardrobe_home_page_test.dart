@@ -18,6 +18,7 @@ import 'package:uwearis/core/providers/weather_provider.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/location_result.dart';
+import 'package:uwearis/data/daily_outfit_plan.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/trip.dart';
@@ -41,15 +42,24 @@ class _FakeDailyOutfitNotifier extends DailyOutfitNotifier {
   _FakeDailyOutfitNotifier(this._outfits);
   final List<Outfit> _outfits;
   int refreshCount = 0;
+  final userInitiated = <bool>[];
+
+  /// When set, a pull's refresh waits for it.
+  Completer<void>? holdPull;
 
   @override
-  Future<List<Outfit>> build() async => _outfits;
+  Future<DailyOutfitPlan> build() async => dailyPlanOf(_outfits);
 
   @override
-  Future<void> refresh() async {
+  Future<void> refresh({bool userInitiated = false}) async {
     refreshCount++;
-    state = const AsyncLoading();
-    state = AsyncData(_outfits);
+    this.userInitiated.add(userInitiated);
+    if (userInitiated) {
+      await holdPull?.future;
+    } else {
+      state = const AsyncLoading();
+    }
+    state = AsyncData(dailyPlanOf(_outfits));
   }
 }
 
@@ -60,9 +70,9 @@ class _DelayedDailyOutfitNotifier extends _FakeDailyOutfitNotifier {
   final Duration delay;
 
   @override
-  Future<List<Outfit>> build() async {
+  Future<DailyOutfitPlan> build() async {
     await Future<void>.delayed(delay);
-    return _outfits;
+    return dailyPlanOf(_outfits);
   }
 }
 
@@ -73,11 +83,11 @@ class _SlowRefreshDailyOutfitNotifier extends _FakeDailyOutfitNotifier {
   static const delay = Duration(milliseconds: 100);
 
   @override
-  Future<void> refresh() async {
+  Future<void> refresh({bool userInitiated = false}) async {
     refreshCount++;
     state = const AsyncLoading();
     await Future<void>.delayed(delay);
-    state = AsyncData(next);
+    state = AsyncData(dailyPlanOf(next));
   }
 }
 
@@ -340,8 +350,92 @@ void main() {
 
       expect(find.text('Friday, Sep 18'), findsOneWidget);
       expect(dailyOutfit.refreshCount, 1);
+      expect(dailyOutfit.userInitiated, [false]);
     },
   );
+
+  group('pull to refresh', () {
+    Future<void> pull(WidgetTester tester) async {
+      await tester.fling(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('re-reads today as the user\'s own refresh, keeps today\'s '
+        'outfit on screen, and the indicator goes away', (tester) async {
+      final dailyOutfit = _FakeDailyOutfitNotifier([
+        Outfit(id: 1, imageUrl: 'https://example.com/outfit.jpg'),
+      ])..holdPull = Completer<void>();
+      await pumpApp(
+        tester,
+        WardrobeHomePage(now: () => DateTime(2026, 9, 17, 10)),
+        overrides: overridesWith(dailyOutfit),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text("Today's Outfit"), findsOneWidget);
+
+      await pull(tester);
+      expect(dailyOutfit.userInitiated, [true]);
+      expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+      expect(find.text("Today's Outfit"), findsOneWidget);
+      expect(find.text('Thursday, Sep 17'), findsOneWidget);
+
+      dailyOutfit.holdPull!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+      expect(find.text("Today's Outfit"), findsOneWidget);
+
+      // Another pull works the same way.
+      await pull(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(dailyOutfit.userInitiated, [true, true]);
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+    });
+
+    testWidgets('pulls with nothing in today\'s plan (a short page)', (
+      tester,
+    ) async {
+      final dailyOutfit = _FakeDailyOutfitNotifier(const []);
+      await pumpApp(
+        tester,
+        WardrobeHomePage(now: () => DateTime(2026, 9, 17, 10)),
+        overrides: overridesWith(dailyOutfit),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      await pull(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(dailyOutfit.userInitiated, [true]);
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+    });
+
+    testWidgets('Getting Started has none', (tester) async {
+      final dailyOutfit = _FakeDailyOutfitNotifier(const []);
+      await pumpApp(
+        tester,
+        WardrobeHomePage(now: () => DateTime(2026, 9, 17, 10)),
+        overrides: overridesWith(
+          dailyOutfit,
+          garments: _FakeGarmentsNotifier(garments: const []),
+          outfits: _FakeOutfitsNotifier(outfits: const []),
+          profile: _FakeProfileNotifier(
+            data: const ProfileData(profile: UserProfile()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Get Started'), findsOneWidget);
+      expect(find.byType(RefreshIndicator), findsNothing);
+    });
+  });
 
   testWidgets(
     'the daily outfit refreshes automatically once the periodic date-check '

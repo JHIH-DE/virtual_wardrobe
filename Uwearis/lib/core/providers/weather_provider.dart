@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -206,6 +208,18 @@ class WeatherNotifier extends AsyncNotifier<WeatherData> {
     } catch (_) {}
   }
 
+  static final StreamController<void> _freshReadings =
+      StreamController<void>.broadcast();
+
+  /// Fires when a reading arrives from the network — never for one served
+  /// from the cache, so a rebuild or a still-fresh reading fires nothing.
+  /// Only a hint that time has passed: the place may not be the one other
+  /// features use, so never compare its temperatures with theirs.
+  static Stream<void> get freshReadings => _freshReadings.stream;
+
+  @visibleForTesting
+  static void debugAnnounceFreshReading() => _freshReadings.add(null);
+
   // Bumped by [clearCache]. Sign-out doesn't rebuild this provider (that
   // happens at the next sign-in), so [_generation] alone can't stop a
   // reading the previous account requested from being cached.
@@ -327,6 +341,7 @@ class WeatherNotifier extends AsyncNotifier<WeatherData> {
     // synchronously, so a clearCache can't slip in between.
     if (_isCurrent(generation) && cacheEpoch == _cacheEpoch) {
       await prefs.setString(_cacheKey, json.encode(data.toJson()));
+      _freshReadings.add(null);
     }
     return data;
   }

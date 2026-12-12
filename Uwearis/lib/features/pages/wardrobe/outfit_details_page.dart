@@ -504,6 +504,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       // Going back to automatic is only known from the reply.
       final settled = updated.copyWith(
         suitableTemperature: saved.suitableTemperature,
+        temperatureBands: saved.temperatureBands,
       );
       if (mounted &&
           index < _versions.length &&
@@ -514,6 +515,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
         target.id,
         style: edits.style,
         suitableTemperature: settled.suitableTemperature,
+        temperatureBands: settled.temperatureBands,
       );
       dailyOutfits.updateOutfit(settled);
     } on AuthExpiredException {

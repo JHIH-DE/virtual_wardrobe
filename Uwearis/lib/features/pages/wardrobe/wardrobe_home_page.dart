@@ -23,6 +23,7 @@ import '../../../core/services/base_service.dart';
 import '../../../core/services/outfit_service.dart';
 import '../../../core/utils/date_locale.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../../data/daily_outfit_plan.dart';
 import '../../../data/garment.dart';
 import '../../../data/outfit.dart';
 import '../../../data/profile_data.dart';
@@ -38,6 +39,7 @@ import '../../widgets/common/home_getting_started_view.dart';
 import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/images/refreshable_network_image.dart';
 import '../../widgets/common/labeled_divider.dart';
+import '../../widgets/common/overlays/empty_state_placeholder.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
 import '../../widgets/common/overlays/error_state_widget.dart';
 import '../../widgets/common/overlays/feedback_overlay.dart';
@@ -46,6 +48,7 @@ import '../../widgets/garment/garment_card.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
 import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_image.dart';
+import '../../widgets/outfit/outfit_temperature_fit_tag.dart';
 import '../../widgets/trip/trip_card.dart';
 import '../settings/reference_photos_page.dart';
 import '../settings/personal_details_page.dart';
@@ -109,8 +112,9 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
       !_settledProviders.contains(provider) &&
       ref.watch(provider).hasError;
 
-  List<Outfit> get _todayOutfits =>
-      _trustedValue(dailyOutfitProvider) ?? const [];
+  DailyOutfitPlan? get _todayPlan => _trustedValue(dailyOutfitProvider);
+
+  List<Outfit> get _todayOutfits => _todayPlan ?? const [];
 
   Outfit? get _todayOutfit => _todayOutfitIndex < _todayOutfits.length
       ? _todayOutfits[_todayOutfitIndex]
@@ -323,7 +327,10 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
         ),
       );
     }
-    return SingleChildScrollView(
+    final pullToRefresh = mode != _HomeMode.gettingStarted;
+    final scrollView = SingleChildScrollView(
+      // A short page still pulls.
+      physics: pullToRefresh ? const AlwaysScrollableScrollPhysics() : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -334,6 +341,15 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
           SizedBox(height: bottomClearance),
         ],
       ),
+    );
+    if (!pullToRefresh) return scrollView;
+    // Today's plan only, read in place: the user's own retry of a re-pick
+    // that failed for lack of a connection.
+    return RefreshIndicator(
+      onRefresh: () =>
+          ref.read(dailyOutfitProvider.notifier).refresh(userInitiated: true),
+      color: AppColors.primary,
+      child: scrollView,
     );
   }
 
@@ -569,7 +585,12 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
       );
     }
     final dailyOutfit = _todayOutfit;
-    // No plan today: show the newest outfit rather than a blank section.
+    final shortage = _todayPlan?.shortage;
+    if (dailyOutfit == null && shortage != null) {
+      return _buildDailyShortage(shortage);
+    }
+    // No plan today, for no reason the backend named: show the newest
+    // outfit rather than a blank section.
     final fallbackOutfit = dailyOutfit == null ? _latestOwnOutfit : null;
     final outfit = dailyOutfit ?? fallbackOutfit;
     if (outfit == null) return const SizedBox.shrink();
@@ -577,6 +598,9 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
     final options = isFallbackOutfit ? [outfit] : _todayOutfits;
     return _buildOutfitCardFrame(
       label: isFallbackOutfit ? _l10n.latestOutfitTitle : _l10n.todaysOutfit,
+      note: !isFallbackOutfit && (_todayPlan?.isOnlyNear ?? false)
+          ? _l10n.dailyOutfitOnlyNearNote
+          : null,
       image: Stack(
         fit: StackFit.expand,
         children: [
@@ -593,22 +617,37 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
                     : _openTodayOutfit(index),
                 child: Container(
                   color: AppColors.surface,
-                  child: option.imageUrl.isEmpty
-                      ? OutfitGarmentCollage(garmentIds: option.garmentIds)
-                      : RefreshableNetworkImage(
-                          key: ValueKey(cacheKey),
-                          imageUrl: option.imageUrl,
-                          cacheKey: cacheKey,
-                          fit: BoxFit.cover,
-                          errorIconSize: 48,
-                          placeholderBuilder: (_) =>
-                              Container(color: AppColors.surface),
-                          fadeInDuration: AppDurations.standard,
-                          onRefreshUrl: () => fetchFreshOutfitImageUrl(
-                            option.groupId,
-                            option.id,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      option.imageUrl.isEmpty
+                          ? OutfitGarmentCollage(garmentIds: option.garmentIds)
+                          : RefreshableNetworkImage(
+                              key: ValueKey(cacheKey),
+                              imageUrl: option.imageUrl,
+                              cacheKey: cacheKey,
+                              fit: BoxFit.cover,
+                              errorIconSize: 48,
+                              placeholderBuilder: (_) =>
+                                  Container(color: AppColors.surface),
+                              fadeInDuration: AppDurations.standard,
+                              onRefreshUrl: () => fetchFreshOutfitImageUrl(
+                                option.groupId,
+                                option.id,
+                              ),
+                            ),
+                      if (!isFallbackOutfit)
+                        Positioned(
+                          top: 12,
+                          left: 12,
+                          right: 12,
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: OutfitTemperatureFitTag(outfit: option),
                           ),
                         ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -649,6 +688,7 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
   /// the taller of the two titles it can become.
   Widget _buildOutfitCardFrame({
     required String? label,
+    String? note,
     required Widget image,
     List<Widget> below = const [],
   }) {
@@ -672,11 +712,71 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
             ],
           ),
         const SizedBox(height: AppDimens.cardHeaderGap),
+        if (note != null) ...[
+          Text(
+            note,
+            style: AppTextStyle.regular14.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppDimens.cardHeaderGap),
+        ],
         ClipRRect(
           borderRadius: BorderRadius.circular(AppDimens.cardRadius),
           child: AspectRatio(aspectRatio: 1 / 1.15, child: image),
         ),
         ...below,
+      ],
+    );
+  }
+
+  /// Today has no options, and the backend said why. Its height follows
+  /// the text, unlike the photo card it stands in for.
+  Widget _buildDailyShortage(DailyOutfitShortage shortage) {
+    final isTemperature =
+        shortage.reason == DailyOutfitShortageReason.temperature;
+    final felt = shortage.feltTemperatureC;
+    final forTemperature = felt == null
+        ? _l10n.dailyOutfitNoneForTemperatureMessage
+        : _l10n.dailyOutfitNoneAtTemperature('${felt.round()}');
+    final (title, message) = switch ((shortage.reason, shortage.need)) {
+      (DailyOutfitShortageReason.wardrobe, _) => (
+        _l10n.dailyOutfitNotEnoughTitle,
+        _l10n.dailyOutfitNotEnoughMessage,
+      ),
+      (_, DailyOutfitNeed.warmer) => (
+        _l10n.dailyOutfitNeedWarmerTitle,
+        forTemperature,
+      ),
+      (_, DailyOutfitNeed.lighter) => (
+        _l10n.dailyOutfitNeedLighterTitle,
+        forTemperature,
+      ),
+      (_, null) => (
+        _l10n.dailyOutfitNoneForTemperatureTitle,
+        _l10n.dailyOutfitNoneForTemperatureMessage,
+      ),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppDimens.sectionSpacing),
+        LabeledDivider(label: _l10n.todaysOutfit),
+        const SizedBox(height: AppDimens.cardHeaderGap),
+        EmptyStatePlaceholder(
+          icon: isTemperature
+              ? Icons.thermostat_rounded
+              : Icons.checkroom_outlined,
+          title: title,
+          message: message,
+          actionLabel: _l10n.createOutfit,
+          onAction: _openAddOutfit,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+          ),
+        ),
       ],
     );
   }

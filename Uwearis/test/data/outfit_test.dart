@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/data/garment_adjustment.dart';
 import 'package:uwearis/data/outfit.dart';
+import 'package:uwearis/data/temperature_fit.dart';
 
 void main() {
   group('Outfit.fromJson', () {
@@ -168,6 +169,98 @@ void main() {
       });
       expect(outfit.suitableTempMinC, 15);
       expect(outfit.suitableTempMaxC, isNull);
+    });
+
+    group('temperature v2 fields', () {
+      test('reads the optimum and a daily fit / hint', () {
+        final outfit = Outfit.fromJson({
+          'outfit_id': 1,
+          'suitable_temp_min_c': 12,
+          'suitable_temp_max_c': 20,
+          'suitable_temp_optimal_c': 15.5,
+          'temperature_fit': 'near',
+          'temperature_hint': 'may_feel_warm',
+        });
+        expect(outfit.suitableTempOptimalC, 15.5);
+        expect(outfit.temperatureFit, TemperatureFit.near);
+        expect(outfit.temperatureHint, TemperatureHint.mayFeelWarm);
+      });
+
+      test('an int optimum is read as a double', () {
+        final outfit = Outfit.fromJson({
+          'outfit_id': 1,
+          'suitable_temp_optimal_c': 16,
+        });
+        expect(outfit.suitableTempOptimalC, 16.0);
+      });
+
+      test('an old payload (no v2 fields) and explicit nulls read as '
+          'unknown', () {
+        for (final json in [
+          {'outfit_id': 1},
+          {
+            'outfit_id': 1,
+            'suitable_temp_optimal_c': null,
+            'temperature_fit': null,
+            'temperature_hint': null,
+          },
+        ]) {
+          final outfit = Outfit.fromJson(json);
+          expect(outfit.suitableTempOptimalC, isNull);
+          expect(outfit.temperatureFit, isNull);
+          expect(outfit.temperatureHint, isNull);
+        }
+      });
+
+      test('an unknown or mistyped fit / hint reads as null', () {
+        final outfit = Outfit.fromJson({
+          'outfit_id': 1,
+          'temperature_fit': 'freezing_soon',
+          'temperature_hint': 3,
+        });
+        expect(outfit.temperatureFit, isNull);
+        expect(outfit.temperatureHint, isNull);
+      });
+
+      test('copyWith keeps them; a new range drops only the stale '
+          'optimum', () {
+        final outfit = Outfit.fromJson({
+          'outfit_id': 1,
+          'suitable_temp_min_c': 12,
+          'suitable_temp_max_c': 20,
+          'suitable_temp_optimal_c': 15.5,
+          'temperature_fit': 'near',
+          'temperature_hint': 'may_feel_cold',
+        });
+        final favorite = outfit.copyWith(isFavorite: true);
+        expect(favorite.suitableTempOptimalC, 15.5);
+        expect(favorite.temperatureHint, TemperatureHint.mayFeelCold);
+
+        final manual = outfit.copyWith(
+          suitableTemperature: (
+            minC: 5,
+            maxC: null,
+            source: OutfitTemperatureSource.manual,
+          ),
+        );
+        expect(manual.suitableTempOptimalC, isNull);
+        expect(manual.suitableTempMaxC, isNull);
+        expect(manual.temperatureFit, TemperatureFit.near);
+      });
+
+      test('toJson round-trips them', () {
+        final json = Outfit.fromJson({
+          'outfit_id': 1,
+          'suitable_temp_optimal_c': 15.5,
+          'temperature_fit': 'comfortable',
+          'temperature_hint': 'may_feel_cold',
+        }).toJson();
+        final back = Outfit.fromJson(json);
+        expect(json['temperature_fit'], 'comfortable');
+        expect(json['temperature_hint'], 'may_feel_cold');
+        expect(back.suitableTempOptimalC, 15.5);
+        expect(back.temperatureFit, TemperatureFit.comfortable);
+      });
     });
   });
 

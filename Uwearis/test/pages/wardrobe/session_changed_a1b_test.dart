@@ -13,6 +13,7 @@ import 'package:uwearis/core/providers/trips_provider.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/location_result.dart';
+import 'package:uwearis/data/daily_outfit_plan.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/trip.dart';
 import 'package:uwearis/features/pages/common/login_page.dart';
@@ -42,10 +43,10 @@ class _FakeDailyOutfits extends DailyOutfitNotifier {
   final List<Outfit> _seed;
 
   @override
-  Future<List<Outfit>> build() async => _seed;
+  Future<DailyOutfitPlan> build() async => DailyOutfitPlan(_seed);
 
   @override
-  Future<void> refresh() async {}
+  Future<void> refresh({bool userInitiated = false}) async {}
 }
 
 class _FakeOutfits extends OutfitsNotifier {
