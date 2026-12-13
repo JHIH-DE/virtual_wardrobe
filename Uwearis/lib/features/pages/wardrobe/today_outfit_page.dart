@@ -17,7 +17,6 @@ import '../../../data/outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
-import '../../widgets/common/cards/card_corner_badge.dart';
 import '../../widgets/common/carousel_dots_indicator.dart';
 import '../../widgets/common/images/fullscreen_image_viewer.dart';
 import '../../widgets/common/images/refreshable_network_image.dart';
@@ -33,7 +32,7 @@ import 'outfit_details_page.dart';
 import 'trip_outfit_detail_page.dart';
 
 /// Swipes between today's daily outfit options (not one group's versions
-/// like [OutfitDetailsPage]). Read-only apart from the favorite heart.
+/// like [OutfitDetailsPage]). Read-only apart from the tag sheet.
 class TodayOutfitPage extends ConsumerStatefulWidget {
   final int initialIndex;
 
@@ -165,25 +164,6 @@ class _TodayOutfitPageState extends ConsumerState<TodayOutfitPage> {
                 );
               },
             ),
-            Positioned(
-              bottom: 12,
-              right: 12,
-              child: CardCornerBadge(
-                icon: current.isFavorite
-                    ? Icons.favorite
-                    : Icons.favorite_border,
-                backgroundColor: AppColors.surfaceTranslucent,
-                iconColor: current.isFavorite
-                    ? AppColors.favorite
-                    : AppColors.hintText,
-                border: Border.all(color: AppColors.borderSubtle),
-                boxShadow: const [],
-                size: 36,
-                iconSize: 20,
-                discAlignment: Alignment.bottomRight,
-                onTap: () => _toggleFavorite(current),
-              ),
-            ),
           ],
         ),
       ),
@@ -292,22 +272,6 @@ class _TodayOutfitPageState extends ConsumerState<TodayOutfitPage> {
     }
     // After the finally, or it would clear _isSavingTags under the retry.
     if (retry && mounted) await _saveTags(target, edits);
-  }
-
-  Future<void> _toggleFavorite(Outfit target) async {
-    try {
-      await ref.read(dailyOutfitProvider.notifier).toggleOutfitFavorite(target);
-    } on AuthExpiredException {
-      if (!mounted) return;
-      await AuthExpiredHandler.handle(context);
-    } on SessionChangedException {
-      // Its session ended meanwhile; whatever ended it owns the UI now. The
-      // notifier already rolled the heart back.
-    } catch (e) {
-      if (!mounted) return;
-      debugLog('TodayOutfitPage._toggleFavorite: $e');
-      showErrorDialog(context, message: _l10n.failedToUpdateFavorite);
-    }
   }
 
   /// "Add Back to Closet" on a soft-deleted garment swaps the restored one

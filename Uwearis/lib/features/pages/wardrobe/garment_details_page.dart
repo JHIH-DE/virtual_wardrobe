@@ -32,7 +32,6 @@ import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/accent_pill_button.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/cards/app_list_card.dart';
-import '../../widgets/common/cards/card_corner_badge.dart';
 import '../../widgets/common/fields/app_text_field.dart';
 import '../../widgets/common/fields/code_point_limit_formatter.dart';
 import '../../widgets/common/fields/labeled_field.dart';
@@ -53,6 +52,7 @@ import '../../widgets/common/overlays/picker_sheet.dart';
 import '../../widgets/common/overlays/save_changes_dialog.dart';
 import '../../widgets/common/overlays/text_input_dialog.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
+import '../../widgets/common/cards/card_corner_badge.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
 import '../../widgets/garment/closet_match_sheet.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
@@ -211,13 +211,13 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   bool _isImageChanged = false;
   bool _isAnalyzing = false;
   bool _uploading = false;
-  bool _isFavorite = false;
   bool _isOwned = true;
+  bool _isHidden = false;
+  bool _isTogglingHidden = false;
 
   /// Edit mode asks only for a garment that was "Not yet" when opened, and
   /// keeps asking until the page closes so a mis-tap can be undone.
   late final bool _asksOwnership;
-  bool _isTogglingFavorite = false;
   bool _openingAddOutfit = false;
   // Covers the confirm dialog and consent prompt, before the overlay shows.
   bool _reanalyzeInFlight = false;
@@ -322,8 +322,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     super.initState();
     _editingGarment = widget.initialGarment;
     _id = _editingGarment?.id;
-    _isFavorite = _editingGarment?.isFavorite ?? false;
     _isOwned = _editingGarment?.isOwned ?? true;
+    _isHidden = _editingGarment?.isHidden ?? false;
     _asksOwnership = _id == null || !_isOwned;
     _imagePathOrUrl = _editingGarment?.imageUrl;
     _name = _editingGarment?.name;
@@ -2085,30 +2085,16 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
             ),
           ),
         ),
+        if (_id != null)
+          Positioned(top: 12, right: 12, child: _buildHideBadge()),
         Positioned(
-          left: 12,
+          right: 12,
           bottom: 8,
           child: AccentPillButton(
             label: _l10n.viewMatch,
             onPressed: _openClosetAnalysisSheet,
           ),
         ),
-        if (!_isAddMode)
-          Positioned(
-            bottom: 12,
-            right: 12,
-            child: CardCornerBadge(
-              icon: _isFavorite ? Icons.favorite : Icons.favorite_border,
-              backgroundColor: AppColors.surfaceTranslucent,
-              iconColor: _isFavorite ? AppColors.favorite : AppColors.hintText,
-              border: Border.all(color: AppColors.borderSubtle),
-              boxShadow: const [],
-              size: 36,
-              iconSize: 20,
-              discAlignment: Alignment.bottomRight,
-              onTap: _toggleFavorite,
-            ),
-          ),
         if (_isAnalyzing)
           Positioned.fill(
             child: ClipRRect(
@@ -2118,6 +2104,73 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
           ),
       ],
     );
+  }
+
+  Widget _buildHideBadge() {
+    final label = _isHidden ? _l10n.unhideGarment : _l10n.hideGarment;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        toggled: _isHidden,
+        child: CardCornerBadge(
+          icon: _isHidden ? Icons.visibility_off : Icons.visibility,
+          backgroundColor: AppColors.surfaceTranslucent,
+          iconColor: _isHidden ? AppColors.primary : AppColors.hintText,
+          border: Border.all(color: AppColors.borderSubtle),
+          boxShadow: const [],
+          size: 36,
+          iconSize: 20,
+          onTap: _isTogglingHidden ? null : _toggleHidden,
+        ),
+      ),
+    );
+  }
+
+  /// Optimistic; a failure rolls back and offers a retry.
+  Future<void> _toggleHidden() async {
+    final garment = _editingGarment;
+    final id = _id;
+    if (_isTogglingHidden || garment == null || id == null) return;
+    final garments = ref.read(garmentsProvider.notifier);
+    final next = !_isHidden;
+    void apply(bool isHidden) {
+      final updated = (_editingGarment ?? garment).copyWith(isHidden: isHidden);
+      if (mounted) {
+        setState(() {
+          _isHidden = isHidden;
+          _editingGarment = updated;
+        });
+      }
+      garments.updateGarment(updated);
+    }
+
+    setState(() => _isTogglingHidden = true);
+    apply(next);
+    var retry = false;
+    try {
+      await GarmentService().setHidden(id, isHidden: next);
+    } on AuthExpiredException {
+      apply(!next);
+      if (!mounted) return;
+      await AuthExpiredHandler.handle(context);
+      return;
+    } on SessionChangedException {
+      apply(!next);
+    } catch (e) {
+      debugLog('GarmentDetailsPage._toggleHidden: $e');
+      apply(!next);
+      if (mounted) {
+        await showErrorDialog(
+          context,
+          message: apiErrorMessage(_l10n, e, fallback: _l10n.garmentSaveFailed),
+          onRetry: () => retry = true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isTogglingHidden = false);
+    }
+    if (retry && mounted) await _toggleHidden();
   }
 
   /// Add mode's Add to Closet — edit mode auto-saves via [_persistEdits].
@@ -2166,10 +2219,12 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   Future<void> _persistEdits() async {
     final garments = ref.read(garmentsProvider.notifier);
     final swaps = _imageSwaps;
-    // The PATCH doesn't carry is_favorite, so a toggle made while it was in
-    // flight must survive the response.
+    // The PATCH doesn't carry is_favorite; is_hidden has its own request,
+    // which may have landed after this one went out.
+    final isFavorite = _editingGarment?.isFavorite ?? false;
     var updated = (await _updateGarmentFields()).copyWith(
-      isFavorite: _isFavorite,
+      isFavorite: isFavorite,
+      isHidden: _isHidden,
     );
     // A flat-lay replaced the image meanwhile; this reply may predate it.
     final current = _editingGarment;
@@ -2181,46 +2236,6 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     }
     _editingGarment = updated;
     garments.updateGarment(updated);
-  }
-
-  /// One request at a time: overlapping ones could land out of order, and
-  /// a failed one's rollback would undo the other.
-  Future<void> _toggleFavorite() async {
-    final id = _id;
-    if (id == null || _isTogglingFavorite) return;
-    _isTogglingFavorite = true;
-    final next = !_isFavorite;
-    // Read before the await so the sync still lands if the page is popped.
-    final garments = ref.read(garmentsProvider.notifier);
-    void apply(bool value) {
-      _editingGarment = _editingGarment?.copyWith(isFavorite: value);
-      if (mounted) setState(() => _isFavorite = value);
-    }
-
-    apply(next);
-    final token = garments.updateFavoriteOptimistically(id, isFavorite: next);
-    void rollBack() {
-      apply(!next);
-      garments.settleFavorite(id, token, isFavorite: !next);
-    }
-
-    try {
-      await GarmentService().setFavorite(id, isFavorite: next);
-      garments.settleFavorite(id, token, isFavorite: next);
-    } on AuthExpiredException {
-      rollBack();
-      if (mounted) await AuthExpiredHandler.handle(context);
-    } on SessionChangedException {
-      // Its session ended meanwhile; whatever ended it owns the UI now.
-      rollBack();
-    } catch (_) {
-      rollBack();
-      if (mounted) {
-        showErrorDialog(context, message: _l10n.failedToUpdateFavorite);
-      }
-    } finally {
-      _isTogglingFavorite = false;
-    }
   }
 
   /// Add mode only — there's no endpoint to replace an existing photo.

@@ -342,6 +342,30 @@ void main() {
     expect(requests, isEmpty, reason: 'no render without the core items');
   });
 
+  testWidgets("Add Garment's picker leaves hidden garments out", (
+    tester,
+  ) async {
+    useTallSurface(tester);
+    final hidden = _garment(
+      id: 4,
+      category: GarmentCategory.shoes,
+      name: 'Hidden Boots',
+    ).copyWith(isHidden: true);
+    await pumpApp(
+      tester,
+      CreateOutfitPage(initialGarments: [closet[0], closet[1]]),
+      overrides: closetOverride([...closet, hidden]),
+    );
+    await tester.pump();
+
+    await tester.tap(_addGarment());
+    await tester.pumpAndSettle();
+    final picker = tester.widget<SelectGarmentPage>(
+      find.byType(SelectGarmentPage),
+    );
+    expect(picker.garments.map((g) => g.id), [3]);
+  });
+
   testWidgets('Create Outfit appears once Top, Bottom and Shoes are all set', (
     tester,
   ) async {

@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:uwearis/core/config/app_config.dart';
 import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
+import 'package:uwearis/core/services/auth_storage.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/core/services/outfit_service.dart';
 import 'package:uwearis/data/outfit.dart';
@@ -686,7 +687,7 @@ void main() {
 
       await http.runWithClient(() async {
         await _groupVersions(604);
-        await OutfitService().updateOutfit(604, 1, isFavorite: true);
+        await OutfitService().updateOutfit(604, 1, name: 'Renamed');
         await _groupVersions(604);
       }, () => client);
 
@@ -989,12 +990,12 @@ void main() {
       });
 
       await http.runWithClient(
-        () => OutfitService().updateOutfit(1, 1, isFavorite: true),
+        () => OutfitService().updateOutfit(1, 1, name: 'Renamed'),
         () => client,
       );
 
       expect(captured.method, 'PATCH');
-      expect(jsonDecode(captured.body), {'is_favorite': true});
+      expect(jsonDecode(captured.body), {'name': 'Renamed'});
     });
 
     test('sends multiple fields together when multiple are passed', () async {
@@ -1245,6 +1246,211 @@ void main() {
       expect(first.name, 'Office');
       expect(first.versions.map((o) => o.id), [931, 932]);
       expect(first.cover!.id, 931);
+    });
+  });
+
+  group('moveOutfits', () {
+    Map<String, dynamic> groupJson(int groupId, List<int> outfitIds) => {
+      'group_id': groupId,
+      'type': 'general',
+      'name': 'G$groupId',
+      'cover_outfit_id': null,
+      'outfits': [
+        for (final id in outfitIds) _outfitJson(outfitId: id, groupId: groupId),
+      ],
+    };
+
+    test(
+      'POSTs outfit_ids to the target and refreshes both groups\' cache',
+      () async {
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.endsWith('/move')) {
+            return _jsonResponse(_envelope(groupJson(702, [9, 1])));
+          }
+          return _jsonResponse(_envelope(groupJson(701, [1, 2])));
+        });
+        final linkChanges = <void>[];
+        final sub = OutfitService.garmentLinkChanges.listen(linkChanges.add);
+        addTearDown(sub.cancel);
+
+        late OutfitGroup moved;
+        await http.runWithClient(() async {
+          await _groupVersions(701);
+          moved = await OutfitService().moveOutfits(702, outfitIds: [1]);
+          // Served from the reply, not fetched.
+          await _groupVersions(702);
+          // The source's cached copy still listed the moved version.
+          await _groupVersions(701);
+        }, () => client);
+        await Future<void>.delayed(Duration.zero);
+
+        final move = requests.singleWhere((r) => r.url.path.endsWith('/move'));
+        expect(move.method, 'POST');
+        expect(move.url.toString(), '$_base/702/move');
+        expect(jsonDecode(move.body), {
+          'outfit_ids': [1],
+          'delete_empty_sources': true,
+        });
+        expect(moved.groupId, 702);
+        expect(moved.versions.map((o) => o.id), [9, 1]);
+        expect(requests.where((r) => r.method == 'GET').length, 2);
+        expect(linkChanges, hasLength(1));
+      },
+    );
+
+    test('a new group is named, then the move is sent; a refused move '
+        'deletes the group', () async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'PATCH') return _jsonResponse(_envelope({}));
+        if (request.method == 'POST' && request.url.path.endsWith('/move')) {
+          return _jsonResponse({
+            'success': false,
+            'message': 'nope',
+            'data': null,
+            'error_code': 'SOURCE_GROUP_NOT_GENERAL',
+          }, status: 400);
+        }
+        if (request.method == 'POST') {
+          return _jsonResponse(_envelope({'group_id': 703}));
+        }
+        return _jsonResponse(_envelope(null));
+      });
+
+      await http.runWithClient(() async {
+        await expectLater(
+          OutfitService().moveOutfitsToNewGroup([1], name: 'Weekend'),
+          throwsA(isA<ApiException>()),
+        );
+        await Future<void>.delayed(Duration.zero);
+      }, () => client);
+
+      expect(
+        requests.map((r) => '${r.method} ${r.url.path.split('/outfit').last}'),
+        ['POST ', 'PATCH /703', 'POST /703/move', 'DELETE /703'],
+      );
+      expect(jsonDecode(requests[1].body), {'name': 'Weekend'});
+    });
+
+    test(
+      'a failed rename deletes the still-empty group and moves nothing',
+      () async {
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          if (request.method == 'PATCH') {
+            throw http.ClientException('connection closed');
+          }
+          if (request.method == 'POST') {
+            return _jsonResponse(_envelope({'group_id': 705}));
+          }
+          return _jsonResponse(_envelope(null));
+        });
+
+        await http.runWithClient(() async {
+          await expectLater(
+            OutfitService().moveOutfitsToNewGroup([1], name: 'Weekend'),
+            throwsA(isA<http.ClientException>()),
+          );
+          await Future<void>.delayed(Duration.zero);
+        }, () => client);
+
+        expect(
+          requests.map(
+            (r) => '${r.method} ${r.url.path.split('/outfit').last}',
+          ),
+          ['POST ', 'PATCH /705', 'DELETE /705'],
+        );
+      },
+    );
+
+    Future<List<String>> newGroupRequests(
+      Future<http.Response> Function() onMove, {
+      Future<void> Function()? onPatch,
+    }) async {
+      final requests = <String>[];
+      final client = MockClient((request) async {
+        requests.add(
+          '${request.method} ${request.url.path.split('/outfit').last}',
+        );
+        if (request.url.path.endsWith('/move')) return onMove();
+        if (request.method == 'PATCH') {
+          await onPatch?.call();
+          return _jsonResponse(_envelope({}));
+        }
+        if (request.method == 'POST') {
+          return _jsonResponse(_envelope({'group_id': 706}));
+        }
+        return _jsonResponse(_envelope(null));
+      });
+      await http.runWithClient(() async {
+        try {
+          await OutfitService().moveOutfitsToNewGroup([1], name: 'Weekend');
+        } catch (_) {}
+        await Future<void>.delayed(Duration.zero);
+      }, () => client);
+      return requests;
+    }
+
+    test(
+      'a gateway 5xx keeps the new group: the move may have landed',
+      () async {
+        final requests = await newGroupRequests(
+          () async => http.Response('<html>Bad Gateway</html>', 504),
+        );
+        expect(requests, isNot(contains('DELETE /706')));
+      },
+    );
+
+    test(
+      "the backend's own 5xx (with an error_code) deletes the new group",
+      () async {
+        final requests = await newGroupRequests(
+          () async => _jsonResponse({
+            'success': false,
+            'message': 'x',
+            'data': null,
+            'error_code': 'INTERNAL_ERROR',
+          }, status: 500),
+        );
+        expect(requests.last, 'DELETE /706');
+      },
+    );
+
+    test(
+      'a session ending before the move sends nothing more for it',
+      () async {
+        final requests = await newGroupRequests(
+          () async => _jsonResponse(_envelope(null)),
+          onPatch: AuthStorage.clear,
+        );
+        expect(requests, ['POST ', 'PATCH /706']);
+      },
+    );
+
+    test('a lost reply keeps the new group: the outfit may be in it', () async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/move')) {
+          throw http.ClientException('connection closed');
+        }
+        if (request.method == 'PATCH') return _jsonResponse(_envelope({}));
+        return _jsonResponse(_envelope({'group_id': 704}));
+      });
+
+      await http.runWithClient(() async {
+        await expectLater(
+          OutfitService().moveOutfitsToNewGroup([1], name: 'Weekend'),
+          throwsA(isA<http.ClientException>()),
+        );
+        await Future<void>.delayed(Duration.zero);
+      }, () => client);
+
+      expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
     });
   });
 }

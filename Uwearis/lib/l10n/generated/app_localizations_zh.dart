@@ -219,37 +219,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generateTryOn => '產生試穿照';
 
   @override
+  String get regenerateTryOn => '重新產生試穿照';
+
+  @override
   String get generateTryOnConfirmTitle => '要產生試穿照嗎？';
 
   @override
   String get generateTryOnConfirmBody => '系統會用 AI 把這套穿搭穿到你的虛擬模特兒身上。';
-
-  @override
-  String get addPhoto => '新增照片';
-
-  @override
-  String get addOutfitPhotoSubtitle => '用你自己拍的這套穿搭照片。';
-
-  @override
-  String get uploadingPhotoEllipsis => '上傳照片中…';
-
-  @override
-  String get addPhotoFailed => '無法新增這張照片，請再試一次。';
-
-  @override
-  String get changeImage => '更換圖片';
-
-  @override
-  String get useOutfitBoard => '使用穿搭拼貼';
-
-  @override
-  String get useOutfitBoardConfirmTitle => '改用穿搭拼貼？';
-
-  @override
-  String get useOutfitBoardConfirmBody => '目前的圖片會被刪除，這套穿搭改以單品拼貼顯示。';
-
-  @override
-  String get removeImageFailed => '無法移除圖片，請再試一次。';
 
   @override
   String get moreInfo => '更多資訊';
@@ -816,6 +792,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setAsCover => '設為代表圖';
 
   @override
+  String get moveVersion => '移到其他穿搭';
+
+  @override
+  String get moveVersionTitle => '移到穿搭';
+
+  @override
+  String get moveToNewOutfit => '移到新穿搭';
+
+  @override
+  String get noOtherOutfits => '还没有其他穿搭';
+
+  @override
+  String get moveVersionConfirmTitle => '搬移这个版本？';
+
+  @override
+  String moveVersionConfirmBody(String name) {
+    return '这个版本会移到「$name」，图片和已指定的日期都不变。';
+  }
+
+  @override
+  String get moveVersionConfirm => '搬移';
+
+  @override
+  String get movingVersionEllipsis => '搬移中…';
+
+  @override
+  String versionMovedTo(String name) {
+    return '已移到「$name」';
+  }
+
+  @override
+  String get versionMoveFailed => '无法搬移这个版本，请再试一次。';
+
+  @override
+  String get versionMoveOutcomeUnknown => '无法确认这个版本是否已搬移，请先到穿搭列表确认再试一次。';
+
+  @override
+  String outfitVersionLimitReached(int max) {
+    return '这套穿搭已有 $max 个版本，无法再移入。';
+  }
+
+  @override
   String get letUwearisPlanOutfits => '讓 Uwearis 規劃你的行程穿搭';
 
   @override
@@ -1070,6 +1088,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get viewMatch => '查看匹配度';
 
   @override
+  String get hideGarment => '隐藏';
+
+  @override
+  String get unhideGarment => '取消隐藏';
+
+  @override
+  String get showHiddenGarments => '显示已隐藏的单品';
+
+  @override
+  String get hideHiddenGarments => '不显示已隐藏的单品';
+
+  @override
   String get closetAnalysisFailed => '分析失敗，請再試一次。';
 
   @override
@@ -1124,6 +1154,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notOwnedTag => '未擁有';
+
+  @override
+  String get hiddenTag => '已隐藏';
 
   @override
   String get pleaseEnterNameError => '請輸入名稱';
@@ -1525,9 +1558,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get itemNotUsedInOutfitsYet => '這件單品尚未用於任何穿搭。';
 
   @override
-  String get failedToUpdateFavorite => '更新收藏失敗';
-
-  @override
   String get garmentRemovedFromClosetNotice => '這件衣物已從衣櫥中移除。';
 
   @override
@@ -1624,6 +1654,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noGarmentsInCloset => '衣櫃中沒有衣物';
+
+  @override
+  String get allGarmentsHidden => '所有衣物都已隐藏';
+
+  @override
+  String get allGarmentsHiddenHint => '显示已隐藏的单品就能再看到它们。';
 
   @override
   String get closetEmptyCategoryHint => '從這個分類新增衣物，充實你的衣櫃。';
@@ -2539,21 +2575,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wearOnADay => '指定穿搭日期';
 
   @override
-  String get wearOnADayDescription => '选一天穿这套，当天会排在第一套。';
+  String get schedule => '指定穿搭日期';
 
   @override
   String outfitPinCalendarDayPlanned(String day, String name) {
     return '$day，已安排：$name';
-  }
-
-  @override
-  String plannedOn(String day) {
-    return '已安排 · $day';
-  }
-
-  @override
-  String plannedOnWithMore(String day, String count) {
-    return '已安排 · $day +$count';
   }
 
   @override
@@ -2611,10 +2637,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String replacePlannedVersionBody(String day) {
     return '$day 已安排这套的另一个版本，要改穿这个版本吗？';
   }
-
-  @override
-  String get wearOnADayVersionDescription =>
-      '选一天穿这个版本，当天会排在第一套。浅色标记的日子已安排这套的其他版本。';
 
   @override
   String get dailyOutfitPlanned => '已安排';
@@ -2864,37 +2886,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get generateTryOn => '產生試穿照';
 
   @override
+  String get regenerateTryOn => '重新產生試穿照';
+
+  @override
   String get generateTryOnConfirmTitle => '要產生試穿照嗎？';
 
   @override
   String get generateTryOnConfirmBody => '系統會用 AI 把這套穿搭穿到你的虛擬模特兒身上。';
-
-  @override
-  String get addPhoto => '新增照片';
-
-  @override
-  String get addOutfitPhotoSubtitle => '用你自己拍的這套穿搭照片。';
-
-  @override
-  String get uploadingPhotoEllipsis => '上傳照片中…';
-
-  @override
-  String get addPhotoFailed => '無法新增這張照片，請再試一次。';
-
-  @override
-  String get changeImage => '更換圖片';
-
-  @override
-  String get useOutfitBoard => '使用穿搭拼貼';
-
-  @override
-  String get useOutfitBoardConfirmTitle => '改用穿搭拼貼？';
-
-  @override
-  String get useOutfitBoardConfirmBody => '目前的圖片會被刪除，這套穿搭改以單品拼貼顯示。';
-
-  @override
-  String get removeImageFailed => '無法移除圖片，請再試一次。';
 
   @override
   String get moreInfo => '更多資訊';
@@ -3461,6 +3459,48 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get setAsCover => '設為代表圖';
 
   @override
+  String get moveVersion => '移到其他穿搭';
+
+  @override
+  String get moveVersionTitle => '移到穿搭';
+
+  @override
+  String get moveToNewOutfit => '移到新穿搭';
+
+  @override
+  String get noOtherOutfits => '還沒有其他穿搭';
+
+  @override
+  String get moveVersionConfirmTitle => '搬移這個版本？';
+
+  @override
+  String moveVersionConfirmBody(String name) {
+    return '這個版本會移到「$name」，圖片和已指定的日期都不變。';
+  }
+
+  @override
+  String get moveVersionConfirm => '搬移';
+
+  @override
+  String get movingVersionEllipsis => '搬移中…';
+
+  @override
+  String versionMovedTo(String name) {
+    return '已移到「$name」';
+  }
+
+  @override
+  String get versionMoveFailed => '無法搬移這個版本，請再試一次。';
+
+  @override
+  String get versionMoveOutcomeUnknown => '無法確認這個版本是否已搬移，請先到穿搭清單確認再試一次。';
+
+  @override
+  String outfitVersionLimitReached(int max) {
+    return '這套穿搭已有 $max 個版本，無法再移入。';
+  }
+
+  @override
   String get letUwearisPlanOutfits => '讓 Uwearis 規劃你的行程穿搭';
 
   @override
@@ -3715,6 +3755,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get viewMatch => '查看匹配度';
 
   @override
+  String get hideGarment => '隱藏';
+
+  @override
+  String get unhideGarment => '取消隱藏';
+
+  @override
+  String get showHiddenGarments => '顯示已隱藏的單品';
+
+  @override
+  String get hideHiddenGarments => '不顯示已隱藏的單品';
+
+  @override
   String get closetAnalysisFailed => '分析失敗，請再試一次。';
 
   @override
@@ -3769,6 +3821,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get notOwnedTag => '未擁有';
+
+  @override
+  String get hiddenTag => '已隱藏';
 
   @override
   String get pleaseEnterNameError => '請輸入名稱';
@@ -4170,9 +4225,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get itemNotUsedInOutfitsYet => '這件單品尚未用於任何穿搭。';
 
   @override
-  String get failedToUpdateFavorite => '更新收藏失敗';
-
-  @override
   String get garmentRemovedFromClosetNotice => '這件衣物已從衣櫥中移除。';
 
   @override
@@ -4269,6 +4321,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get noGarmentsInCloset => '衣櫃中沒有衣物';
+
+  @override
+  String get allGarmentsHidden => '所有衣物都已隱藏';
+
+  @override
+  String get allGarmentsHiddenHint => '顯示已隱藏的單品就能再看到它們。';
 
   @override
   String get closetEmptyCategoryHint => '從這個分類新增衣物，充實你的衣櫃。';
@@ -5184,21 +5242,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get wearOnADay => '指定穿搭日期';
 
   @override
-  String get wearOnADayDescription => '選一天穿這套，當天會排在第一套。';
+  String get schedule => '指定穿搭日期';
 
   @override
   String outfitPinCalendarDayPlanned(String day, String name) {
     return '$day，已安排：$name';
-  }
-
-  @override
-  String plannedOn(String day) {
-    return '已安排 · $day';
-  }
-
-  @override
-  String plannedOnWithMore(String day, String count) {
-    return '已安排 · $day +$count';
   }
 
   @override
@@ -5256,10 +5304,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String replacePlannedVersionBody(String day) {
     return '$day 已安排這套的另一個版本，要改穿這個版本嗎？';
   }
-
-  @override
-  String get wearOnADayVersionDescription =>
-      '選一天穿這個版本，當天會排在第一套。淺色標記的日子已安排這套的其他版本。';
 
   @override
   String get dailyOutfitPlanned => '已安排';

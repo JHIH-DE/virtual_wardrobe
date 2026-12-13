@@ -13,6 +13,7 @@ import 'package:uwearis/data/daily_outfit_pin.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/outfit_group.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
+import 'package:uwearis/features/widgets/common/images/dashed_add_box.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/outfit/outfit_pin_calendar.dart';
 
@@ -102,22 +103,23 @@ void main() {
   Future<void> openWearOnADay(WidgetTester tester) async {
     await tester.tap(find.byIcon(Icons.more_horiz));
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Wear on a Day'));
+    await tester.tap(find.text('Schedule'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 500));
   }
 
+  /// Taps the day's "+" box or thumbnail, under its number (the number
+  /// itself isn't tappable).
   Future<void> tapDay(WidgetTester tester, DateTime day) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(OutfitPinCalendar),
-        matching: find.text('${day.day}'),
-      ),
+    final number = find.descendant(
+      of: find.byType(OutfitPinCalendar),
+      matching: find.text('${day.day}'),
     );
+    await tester.tapAt(tester.getCenter(number) + const Offset(0, 60));
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  testWidgets('the header shows the next planned day, past ones left out', (
+  testWidgets('the header says Planned, without a date, for upcoming days', (
     tester,
   ) async {
     final client = _backend().client;
@@ -127,7 +129,8 @@ void main() {
         _outfit(pinnedDates: [_inDays(-1), _inDays(2), _inDays(5)]),
       );
 
-      expect(find.text('Planned · ${_label(_inDays(2))} +1'), findsOneWidget);
+      expect(find.text('Planned'), findsOneWidget);
+      expect(find.textContaining('Planned ·'), findsNothing);
     }, () => client);
   });
 
@@ -172,7 +175,7 @@ void main() {
           .read(outfitPinsProvider(pinMonthOf(day)).notifier)
           .pinOutfit(day, 1);
       await tester.pump();
-      expect(find.text('Planned · ${_label(day)}'), findsOneWidget);
+      expect(find.text('Planned'), findsOneWidget);
 
       patch.complete(http.Response('{}', 500));
       for (var i = 0; i < 3; i++) {
@@ -182,7 +185,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Classic'), findsNothing, reason: 'rolled back');
-      expect(find.text('Planned · ${_label(day)}'), findsOneWidget);
+      expect(find.text('Planned'), findsOneWidget);
     }, () => client);
   });
 
@@ -193,6 +196,27 @@ void main() {
 
       expect(find.textContaining('Planned ·'), findsNothing);
     }, () => client);
+  });
+
+  testWidgets('Wear on a Day opens like the Outfit Calendar: a page sheet '
+      'with a close button and a "+" on each empty day, no description', (
+    tester,
+  ) async {
+    final backend = _backend();
+    await http.runWithClient(() async {
+      await pumpPage(tester, _outfit());
+      await openWearOnADay(tester);
+
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.byType(DashedAddBox), findsWidgets);
+      expect(find.textContaining('first outfit shown that day'), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(OutfitPinCalendar), findsNothing);
+      expect(backend.log, isEmpty);
+    }, () => backend.client);
   });
 
   testWidgets('picking an empty day pins it and shows it in the header', (
@@ -207,7 +231,7 @@ void main() {
 
       expect(backend.log, ['PUT /${dailyOutfitDateKey(_today)}/pin']);
       expect(find.text('Planned for ${_label(_today)}'), findsOneWidget);
-      expect(find.text('Planned · ${_label(_today)}'), findsOneWidget);
+      expect(find.text('Planned'), findsOneWidget);
     }, () => backend.client);
   });
 
@@ -269,10 +293,10 @@ void main() {
     final backend = _backend(pins: [_pinJson(_today, 1, 'Office')]);
     await http.runWithClient(() async {
       await pumpPage(tester, _outfit(pinnedDates: [_today]));
-      expect(find.text('Planned · ${_label(_today)}'), findsOneWidget);
+      expect(find.text('Planned'), findsOneWidget);
 
       // The header opens the same sheet.
-      await tester.tap(find.text('Planned · ${_label(_today)}'));
+      await tester.tap(find.text('Planned'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
       await tapDay(tester, _today);
@@ -315,7 +339,7 @@ void main() {
     }, () => backend.client);
   });
 
-  testWidgets('Wear on a Day sits in the photo menu, not the app bar', (
+  testWidgets('Schedule sits in the photo menu, not the app bar', (
     tester,
   ) async {
     final client = _backend().client;
@@ -324,15 +348,15 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Wear on a Day'), findsNothing);
+      expect(find.text('Schedule'), findsNothing);
       expect(find.text('Rename'), findsOneWidget);
       await tester.tapAt(const Offset(5, 5));
       await tester.pump(const Duration(milliseconds: 500));
 
       await tester.tap(find.byIcon(Icons.more_horiz));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Wear on a Day'), findsOneWidget);
-      expect(find.text('Change Image'), findsOneWidget);
+      expect(find.text('Schedule'), findsOneWidget);
+      expect(find.text('Regenerate Try-On'), findsOneWidget);
     }, () => client);
   });
 
@@ -371,11 +395,32 @@ void main() {
       final client = _backend().client;
       await http.runWithClient(() async {
         await pumpVersions(tester, 1);
-        expect(find.text('Planned · ${_label(_inDays(2))}'), findsOneWidget);
+        expect(find.text('Planned'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox());
         await pumpVersions(tester, 2);
-        expect(find.textContaining('Planned ·'), findsNothing);
+        expect(find.text('Planned'), findsNothing);
+      }, () => client);
+    });
+
+    testWidgets('Set as Cover is offered only on a version that is not '
+        'already the cover', (tester) async {
+      final client = _backend().client;
+      Future<void> openMenu() async {
+        await tester.tap(find.byIcon(Icons.more_horiz));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      await http.runWithClient(() async {
+        // No cover set: the lowest id (version 1) represents the group.
+        await pumpVersions(tester, 1);
+        await openMenu();
+        expect(find.text('Set as Cover'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+        await pumpVersions(tester, 2);
+        await openMenu();
+        expect(find.text('Set as Cover'), findsOneWidget);
       }, () => client);
     });
 
@@ -386,10 +431,6 @@ void main() {
       await http.runWithClient(() async {
         await pumpVersions(tester, 2);
         await openWearOnADay(tester);
-        expect(
-          find.textContaining('Days marked lightly already have another'),
-          findsOneWidget,
-        );
         await tapDay(tester, _today);
 
         expect(

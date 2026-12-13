@@ -23,14 +23,13 @@ class TextActionBar extends StatelessWidget {
 
   const TextActionBar({super.key, required this.actions});
 
-  static const double _iconSize = 20;
-  static const double _iconGap = 8;
-  static const double _padding = 12;
   static const double _dividerSpace = 17;
 
   @override
   Widget build(BuildContext context) {
-    if (actions.length == 1) return Center(child: _buildAction(actions.first));
+    if (actions.length == 1) {
+      return Center(child: TextActionButton(actions.first));
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final scaler = MediaQuery.textScalerOf(context);
@@ -40,15 +39,17 @@ class TextActionBar extends StatelessWidget {
         final fits = actions.every(
           (a) =>
               longestLatinWordWidth(a.label, AppTextStyle.medium14, scaler) +
-                  _iconSize +
-                  _iconGap +
-                  _padding * 2 <=
+                  TextActionButton._iconSize +
+                  TextActionButton._iconGap +
+                  TextActionButton.labelPadding * 2 <=
               share,
         );
         if (!fits) {
           return Column(
             mainAxisSize: MainAxisSize.min,
-            children: [for (final a in actions) Center(child: _buildAction(a))],
+            children: [
+              for (final a in actions) Center(child: TextActionButton(a)),
+            ],
           );
         }
         return Row(
@@ -61,15 +62,30 @@ class TextActionBar extends StatelessWidget {
                   margin: const EdgeInsets.symmetric(horizontal: 8),
                   color: AppColors.borderSubtle,
                 ),
-              Expanded(child: Center(child: _buildAction(actions[i]))),
+              Expanded(child: Center(child: TextActionButton(actions[i]))),
             ],
           ],
         );
       },
     );
   }
+}
 
-  Widget _buildAction(TextAction action) {
+/// One text-only action (accent icon + label, no fill), sized to its label;
+/// [TextActionBar] lays several out in a row.
+class TextActionButton extends StatelessWidget {
+  final TextAction action;
+
+  const TextActionButton(this.action, {super.key});
+
+  static const double _iconSize = 20;
+  static const double _iconGap = 8;
+
+  /// Horizontal padding between the button's edge and its icon / label.
+  static const double labelPadding = 12;
+
+  @override
+  Widget build(BuildContext context) {
     final color = action.onPressed == null
         ? AppColors.hintText
         : AppColors.accent;
@@ -83,7 +99,7 @@ class TextActionBar extends StatelessWidget {
       ),
       style: TextButton.styleFrom(
         minimumSize: const Size(0, AppDimens.minTouchTarget),
-        padding: const EdgeInsets.symmetric(horizontal: _padding),
+        padding: const EdgeInsets.symmetric(horizontal: labelPadding),
         foregroundColor: AppColors.accent,
       ),
     );

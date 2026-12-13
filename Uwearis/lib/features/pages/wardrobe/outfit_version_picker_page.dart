@@ -27,7 +27,7 @@ import 'garment_details_page.dart';
 enum OutfitPickPurpose { trip, dailyPlan }
 
 /// Pops with the version on screen, or null. The outfit itself is read-only
-/// here (no favourite / regenerate / cover / delete); a garment still opens
+/// here (no regenerate / cover / delete); a garment still opens
 /// Garment Details, as everywhere else.
 class OutfitVersionPickerPage extends ConsumerStatefulWidget {
   final Outfit outfit;

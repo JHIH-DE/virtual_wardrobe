@@ -33,6 +33,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
   GarmentCategory _selectedCategory = GarmentCategory.top;
   Set<String> _selectedColors = {'All'};
   Set<String> _selectedProductTypes = {'All'};
+  bool _showHidden = false;
 
   bool get _isFiltered =>
       !_selectedColors.contains('All') ||
@@ -74,7 +75,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
   }
 
   List<Garment> _filtered(List<Garment> all, GarmentCategory category) {
-    return all.where((g) {
+    final matching = all.where((g) {
       if (g.category != category) return false;
       final okColor =
           _selectedColors.contains('All') ||
@@ -87,6 +88,11 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
           _selectedProductTypes.contains(g.subCategory);
       return okColor && okType;
     }).toList();
+    if (!_showHidden) return matching;
+    return [
+      ...matching.where((g) => g.isHidden),
+      ...matching.where((g) => !g.isHidden),
+    ];
   }
 
   Widget _buildFilterButton(List<Garment> allGarments) {
@@ -165,6 +171,17 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
           ),
           onPressed: () {},
         ),
+        ActionDiscButton(
+          tooltip: _showHidden
+              ? _l10n.hideHiddenGarments
+              : _l10n.showHiddenGarments,
+          icon: Icon(
+            _showHidden ? Icons.visibility : Icons.visibility_off,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
+          ),
+          onPressed: () => setState(() => _showHidden = !_showHidden),
+        ),
         _buildFilterButton(all),
       ],
       bottom: available.isEmpty
@@ -185,19 +202,30 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
   Widget build(BuildContext context) {
     // getGarments() includes soft-deleted garments (outfits may reference
     // them); My Closet must exclude them itself.
-    final garmentsAsync = ref.watch(garmentsProvider).whenData((g) => g.active);
+    final garments = ref.watch(garmentsProvider);
+    final active = garments.value?.active ?? const <Garment>[];
+    final allHidden =
+        !_showHidden && active.isNotEmpty && active.every((g) => g.isHidden);
+    final garmentsAsync = garments.whenData(
+      (g) => [
+        for (final garment in g.active)
+          if (_showHidden || !garment.isHidden) garment,
+      ],
+    );
 
     return Scaffold(
       backgroundColor: AppColors.pageBackground,
       appBar: _buildAppBar(garmentsAsync),
       body: garmentsAsync.wardrobeTabBody(
-        data: _buildBody,
+        data: (all) => _buildBody(all, allHidden: allHidden),
         onRetry: () => ref.read(garmentsProvider.notifier).refresh(),
       ),
     );
   }
 
-  Widget _buildBody(List<Garment> all) {
+  /// [allHidden]: the closet has garments, but Show Hidden Items is off and
+  /// every one of them is hidden.
+  Widget _buildBody(List<Garment> all, {required bool allHidden}) {
     final available = _availableCategories(all);
     final effectiveCategory = _effectiveCategory(available);
     _scheduleCategoryFix(effectiveCategory);
@@ -205,6 +233,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
       all,
       effectiveCategory,
       closetIsEmpty: available.isEmpty,
+      allHidden: allHidden,
     );
   }
 
@@ -221,6 +250,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
     List<Garment> all,
     GarmentCategory effectiveCategory, {
     required bool closetIsEmpty,
+    required bool allHidden,
   }) {
     return RefreshIndicator(
       onRefresh: () => ref.read(garmentsProvider.notifier).refresh(),
@@ -229,6 +259,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
         _filtered(all, effectiveCategory),
         effectiveCategory,
         closetIsEmpty: closetIsEmpty,
+        allHidden: allHidden,
       ),
     );
   }
@@ -237,7 +268,20 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
     List<Garment> garments,
     GarmentCategory category, {
     required bool closetIsEmpty,
+    required bool allHidden,
   }) {
+    if (garments.isEmpty && allHidden) {
+      return EmptyStatePlaceholder(
+        icon: Icons.visibility_off_outlined,
+        title: _l10n.allGarmentsHidden,
+        message: _l10n.allGarmentsHiddenHint,
+        actionLabel: _l10n.showHiddenGarments,
+        onAction: () => setState(() => _showHidden = true),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        fillAvailableSpace: true,
+        bottomInset: AppDimens.navBarClearance,
+      );
+    }
     if (garments.isEmpty) {
       final l10n = _l10n;
       return EmptyStatePlaceholder(

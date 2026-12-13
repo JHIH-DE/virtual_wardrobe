@@ -7,7 +7,6 @@ import '../../../core/utils/signed_url.dart';
 import '../../../data/closet_analysis.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../common/app_divider.dart';
 import '../common/buttons/accent_pill_button.dart';
 import '../common/section_title.dart';
 import 'garment_image.dart';
@@ -127,7 +126,7 @@ class ClosetMatchSheetContent extends StatelessWidget {
           ],
         ],
         if (similar.isNotEmpty) ...[
-          const AppDivider(topSpacing: 20, bottomSpacing: 16),
+          const SizedBox(height: 24),
           SectionTitle(l10n.similarInClosetHeading, style: headingStyle),
           const SizedBox(height: 10),
           _buildGarmentThumbRow(

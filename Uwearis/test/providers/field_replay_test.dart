@@ -57,9 +57,6 @@ class _OutfitBackend {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final id = int.parse(request.url.pathSegments.last);
       final outfit = plan.firstWhere((o) => o['outfit_id'] == id);
-      if (body.containsKey('is_favorite')) {
-        outfit['is_favorite'] = body['is_favorite'];
-      }
       if (body.containsKey('style')) outfit['style'] = body['style'];
       if (body.containsKey('suitable_temp_min_c')) {
         outfit['suitable_temp_min_c'] = body['suitable_temp_min_c'];
@@ -84,7 +81,6 @@ Map<String, dynamic> _outfitJson(
   int id, {
   String url = 'https://old/1',
   String? cacheKey = 'key-old',
-  bool fav = false,
 }) => {
   'outfit_id': id,
   'group_id': id,
@@ -95,7 +91,6 @@ Map<String, dynamic> _outfitJson(
   'result_image_cache_key': cacheKey,
   'season': <String>[],
   'style': <String>[],
-  'is_favorite': fav,
 };
 
 /// A group with three versions; [id] is its cover.
@@ -149,29 +144,6 @@ void main() {
       return (done: refresh);
     }
 
-    test("a favorite from Home's daily card keeps the refresh's new URL, "
-        'cache key and the group-level fields', () {
-      return run(() async {
-        final refresh = (await resignedRefresh()).done;
-        await container
-            .read(dailyOutfitProvider.notifier)
-            .toggleOutfitFavorite(
-              container.read(dailyOutfitProvider).value!.single,
-            );
-
-        await backend.releaseList();
-        await refresh;
-
-        final o = shown();
-        expect(o.isFavorite, isTrue);
-        expect(o.imageUrl, 'https://new/1');
-        expect(o.resultImageCacheKey, 'key-new');
-        expect(shownGroup().versionCount, 3);
-        expect(shownGroup().name, 'Weekend');
-        expect(shownGroup().coverOutfitId, 1);
-      });
-    });
-
     test("a tag edit keeps the refresh's new cache key and URL", () {
       return run(() async {
         final refresh = (await resignedRefresh()).done;
@@ -196,6 +168,8 @@ void main() {
         expect(o.resultImageCacheKey, 'key-new');
         expect(o.imageUrl, 'https://new/1');
         expect(shownGroup().versionCount, 3);
+        expect(shownGroup().name, 'Weekend');
+        expect(shownGroup().coverOutfitId, 1);
       });
     });
 
@@ -204,13 +178,15 @@ void main() {
       return run(() async {
         await container
             .read(dailyOutfitProvider.notifier)
-            .toggleOutfitFavorite(
+            .updateOutfitTags(
               container.read(dailyOutfitProvider).value!.single,
+              style: ['Casual'],
+              temperature: (minC: 18, maxC: 27),
             );
         await _settle();
 
         final o = shown();
-        expect(o.isFavorite, isTrue);
+        expect(o.style, ['Casual']);
         expect(shownGroup().versionCount, 3);
         expect(shownGroup().name, 'Weekend');
         expect(shownGroup().coverOutfitId, 1);
@@ -224,7 +200,6 @@ void main() {
         final daily = container.read(dailyOutfitProvider.notifier);
         Outfit today() => container.read(dailyOutfitProvider).value!.single;
 
-        await daily.toggleOutfitFavorite(today()); // on
         await daily.updateOutfitTags(
           today(),
           style: ['Formal'],
@@ -233,13 +208,11 @@ void main() {
         container
             .read(outfitsProvider.notifier)
             .updateGroupName(1, name: 'Office');
-        await daily.toggleOutfitFavorite(today()); // off
 
         await backend.releaseList();
         await refresh;
 
         final o = shown();
-        expect(o.isFavorite, isFalse);
         expect(o.style, ['Formal']);
         expect(o.suitableTempMinC, 5);
         expect(o.suitableTempMaxC, 12);
@@ -261,7 +234,6 @@ void main() {
       String? cacheKey = 'g-old',
       String? brand = 'Uniqlo',
       String name = 'Tee',
-      bool fav = false,
     }) => {
       'id': 1,
       'name': name,
@@ -270,7 +242,6 @@ void main() {
       'image_url': url,
       'image_cache_key': cacheKey,
       'brand': brand,
-      'is_favorite': fav,
     };
 
     Future<void> run(Future<void> Function() body) {
@@ -316,21 +287,6 @@ void main() {
       await _settle();
     }
 
-    test("a favorite keeps the refresh's new URL and cache key", () {
-      return run(() async {
-        final refresh = (await resignedRefresh()).done;
-        notifier().updateFavoriteOptimistically(1, isFavorite: true);
-
-        await release();
-        await refresh;
-
-        final g = shown();
-        expect(g.isFavorite, isTrue);
-        expect(g.imageUrl, 'https://new/g');
-        expect(g.imageCacheKey, 'g-new');
-      });
-    });
-
     test('an edit that clears a nullable field (brand) stays cleared over '
         'a refresh that still has the old value', () {
       return run(() async {
@@ -354,15 +310,16 @@ void main() {
       });
     });
 
-    test('a favorite then a full edit replay in order', () {
+    test('two edits during one refresh replay in order', () {
       return run(() async {
         final refresh = (await resignedRefresh()).done;
-        notifier().updateFavoriteOptimistically(1, isFavorite: true);
+        notifier().updateGarment(
+          Garment.fromJson(garmentJson(name: 'First', url: 'https://patch/1')),
+        );
         notifier().updateGarment(
           Garment.fromJson(
             garmentJson(
               name: 'Renamed',
-              fav: true,
               url: 'https://patch/g',
               cacheKey: 'g-patch',
             ),
@@ -374,7 +331,6 @@ void main() {
 
         final g = shown();
         expect(g.name, 'Renamed');
-        expect(g.isFavorite, isTrue);
         expect(g.imageCacheKey, 'g-patch', reason: 'a server response');
       });
     });

@@ -20,7 +20,6 @@ import '../../../core/providers/trips_provider.dart';
 import '../../../core/providers/weather_provider.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
-import '../../../core/services/outfit_service.dart';
 import '../../../core/utils/date_locale.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../data/daily_outfit_pin.dart';
@@ -34,7 +33,6 @@ import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/settings_button.dart';
 import '../../widgets/common/buttons/space_switch_button.dart';
-import '../../widgets/common/cards/card_corner_badge.dart';
 import '../../widgets/common/carousel_dots_indicator.dart';
 import '../../widgets/common/home_getting_started_view.dart';
 import '../../widgets/common/images/app_spinner.dart';
@@ -76,7 +74,6 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
     with WidgetsBindingObserver {
   int _todayOutfitIndex = 0;
   final PageController _todayOutfitPageController = PageController();
-  final Set<int> _fallbackFavoriteInFlight = {};
 
   // Home stays mounted for the app's lifetime (IndexedStack tab), so a day
   // boundary has to be detected here rather than on the next cold start.
@@ -657,24 +654,6 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
               );
             },
           ),
-          Positioned(
-            bottom: 12,
-            right: 12,
-            child: CardCornerBadge(
-              icon: outfit.isFavorite ? Icons.favorite : Icons.favorite_border,
-              backgroundColor: AppColors.surfaceTranslucent,
-              iconColor: outfit.isFavorite
-                  ? AppColors.favorite
-                  : AppColors.hintText,
-              border: Border.all(color: AppColors.borderSubtle),
-              boxShadow: const [],
-              size: 36,
-              iconSize: 20,
-              discAlignment: Alignment.bottomRight,
-              onTap: () =>
-                  _toggleFavorite(outfit, isFallback: isFallbackOutfit),
-            ),
-          ),
         ],
       ),
       below: [
@@ -784,66 +763,6 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
         ),
       ],
     );
-  }
-
-  /// The [_latestOwnOutfit] fallback lives in [outfitsProvider], not
-  /// [dailyOutfitProvider], so it's toggled there.
-  Future<void> _toggleFavorite(
-    Outfit target, {
-    required bool isFallback,
-  }) async {
-    try {
-      if (isFallback) {
-        await _toggleFallbackFavorite(target);
-      } else {
-        await ref
-            .read(dailyOutfitProvider.notifier)
-            .toggleOutfitFavorite(target);
-      }
-    } on AuthExpiredException {
-      if (!mounted) return;
-      await AuthExpiredHandler.handle(context);
-    } on SessionChangedException {
-      // Its session ended meanwhile; whatever ended it owns the UI now. The
-      // heart was already rolled back where it was toggled.
-    } catch (e) {
-      if (!mounted) return;
-      debugLog('WardrobeHomePage._toggleFavorite: $e');
-      showErrorDialog(context, message: _l10n.failedToUpdateFavorite);
-    }
-  }
-
-  /// Same one-request-per-outfit rule as
-  /// [DailyOutfitNotifier.toggleOutfitFavorite].
-  Future<void> _toggleFallbackFavorite(Outfit target) async {
-    if (!_fallbackFavoriteInFlight.add(target.id)) return;
-    final outfits = ref.read(outfitsProvider.notifier);
-    final next = target.copyWith(isFavorite: !target.isFavorite);
-    final token = outfits.updateOutfitFavoriteOptimistically(
-      target.id,
-      isFavorite: next.isFavorite,
-    );
-    try {
-      await OutfitService().updateOutfit(
-        target.groupId,
-        target.id,
-        isFavorite: next.isFavorite,
-      );
-      outfits.settleOutfitFavorite(
-        target.id,
-        token,
-        isFavorite: next.isFavorite,
-      );
-    } catch (_) {
-      outfits.settleOutfitFavorite(
-        target.id,
-        token,
-        isFavorite: target.isFavorite,
-      );
-      rethrow;
-    } finally {
-      _fallbackFavoriteInFlight.remove(target.id);
-    }
   }
 
   void _openOutfitDetails(Outfit outfit) {

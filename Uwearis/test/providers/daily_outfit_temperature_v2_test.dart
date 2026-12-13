@@ -500,11 +500,11 @@ void main() {
       });
     });
 
-    test('a favorite (no temperature) re-reads nothing', () {
+    test('a rename (no temperature) re-reads nothing', () {
       final backend = _Backend(onGenerate: (_) => _planOf([_optionJson(1)]));
       return _withDaily(backend, _threeOutfits, (c) async {
         final gets = backend.getCount;
-        await OutfitService().updateOutfit(1, 1, isFavorite: true);
+        await OutfitService().updateOutfit(1, 1, name: 'Renamed');
         await pumpEventQueue();
         expect(backend.getCount, gets);
       });

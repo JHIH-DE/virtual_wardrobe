@@ -55,8 +55,38 @@ void main() {
     expect(tagRect.top - card.top, lessThan(card.height / 2));
   });
 
-  testWidgets('an owned garment has no tag', (tester) async {
+  testWidgets('an owned, visible garment has no tag', (tester) async {
     await _pump(tester, _garment);
     expect(find.text('Not Owned'), findsNothing);
+    expect(find.text('Hidden'), findsNothing);
   });
+
+  testWidgets('a hidden garment shows the Hidden tag top-left', (tester) async {
+    await _pump(tester, _garment.copyWith(isHidden: true));
+
+    final card = tester.getRect(find.byType(GarmentCard));
+    final tagRect = tester.getRect(find.text('Hidden'));
+    expect(tagRect.left - card.left, lessThan(card.width / 2));
+    expect(tagRect.top - card.top, lessThan(card.height / 2));
+    expect(find.text('Not Owned'), findsNothing);
+  });
+
+  for (final c in layoutCases) {
+    testWidgets('${describeCase(c)}: Not Owned and Hidden both show, '
+        'stacked, inside the card', (tester) async {
+      applyLayoutCase(tester, c);
+      await _pump(tester, _garment.copyWith(isOwned: false, isHidden: true));
+
+      final zh = c.locale.languageCode == 'zh';
+      final notOwned = find.text(zh ? '未擁有' : 'Not Owned');
+      final hidden = find.text(zh ? '已隱藏' : 'Hidden');
+      final card = find.byType(GarmentCard);
+      expectWithin(tester, notOwned, card);
+      expectWithin(tester, hidden, card);
+      expect(
+        tester.getRect(notOwned).bottom,
+        lessThanOrEqualTo(tester.getRect(hidden).top),
+      );
+    });
+  }
 }

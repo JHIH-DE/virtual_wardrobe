@@ -495,6 +495,12 @@ abstract class AppLocalizations {
   /// **'Generate Try-On'**
   String get generateTryOn;
 
+  /// No description provided for @regenerateTryOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate Try-On'**
+  String get regenerateTryOn;
+
   /// No description provided for @generateTryOnConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -506,60 +512,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Renders this outfit on your virtual model with AI.'**
   String get generateTryOnConfirmBody;
-
-  /// No description provided for @addPhoto.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Photo'**
-  String get addPhoto;
-
-  /// No description provided for @addOutfitPhotoSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Use your own photo of this outfit.'**
-  String get addOutfitPhotoSubtitle;
-
-  /// No description provided for @uploadingPhotoEllipsis.
-  ///
-  /// In en, this message translates to:
-  /// **'Uploading Photo…'**
-  String get uploadingPhotoEllipsis;
-
-  /// No description provided for @addPhotoFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t add this photo. Please try again.'**
-  String get addPhotoFailed;
-
-  /// No description provided for @changeImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Change Image'**
-  String get changeImage;
-
-  /// No description provided for @useOutfitBoard.
-  ///
-  /// In en, this message translates to:
-  /// **'Use Outfit Board'**
-  String get useOutfitBoard;
-
-  /// No description provided for @useOutfitBoardConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Use the outfit board?'**
-  String get useOutfitBoardConfirmTitle;
-
-  /// No description provided for @useOutfitBoardConfirmBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The current image will be deleted, and this outfit will show its garments instead.'**
-  String get useOutfitBoardConfirmBody;
-
-  /// No description provided for @removeImageFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t remove the image. Please try again.'**
-  String get removeImageFailed;
 
   /// No description provided for @moreInfo.
   ///
@@ -1641,6 +1593,78 @@ abstract class AppLocalizations {
   /// **'Set as Cover'**
   String get setAsCover;
 
+  /// No description provided for @moveVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Version'**
+  String get moveVersion;
+
+  /// No description provided for @moveVersionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Outfit'**
+  String get moveVersionTitle;
+
+  /// No description provided for @moveToNewOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to New Outfit'**
+  String get moveToNewOutfit;
+
+  /// No description provided for @noOtherOutfits.
+  ///
+  /// In en, this message translates to:
+  /// **'No other outfits yet'**
+  String get noOtherOutfits;
+
+  /// No description provided for @moveVersionConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move This Version?'**
+  String get moveVersionConfirmTitle;
+
+  /// Confirm before moving an outfit version; {name} is the target outfit's title
+  ///
+  /// In en, this message translates to:
+  /// **'This version will move to “{name}”. Its image and planned days stay the same.'**
+  String moveVersionConfirmBody(String name);
+
+  /// No description provided for @moveVersionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get moveVersionConfirm;
+
+  /// No description provided for @movingVersionEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving…'**
+  String get movingVersionEllipsis;
+
+  /// Snack bar after moving an outfit version; {name} is the target outfit's title
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to “{name}”'**
+  String versionMovedTo(String name);
+
+  /// No description provided for @versionMoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t move this version. Please try again.'**
+  String get versionMoveFailed;
+
+  /// No description provided for @versionMoveOutcomeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm whether this version moved. Check Outfits before trying again.'**
+  String get versionMoveOutcomeUnknown;
+
+  /// An outfit group is full and can't take a moved version
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit already has {max} versions, the most it can hold.'**
+  String outfitVersionLimitReached(int max);
+
   /// No description provided for @letUwearisPlanOutfits.
   ///
   /// In en, this message translates to:
@@ -2145,6 +2169,30 @@ abstract class AppLocalizations {
   /// **'View Match'**
   String get viewMatch;
 
+  /// No description provided for @hideGarment.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get hideGarment;
+
+  /// No description provided for @unhideGarment.
+  ///
+  /// In en, this message translates to:
+  /// **'Unhide'**
+  String get unhideGarment;
+
+  /// No description provided for @showHiddenGarments.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Hidden Items'**
+  String get showHiddenGarments;
+
+  /// No description provided for @hideHiddenGarments.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Hidden Items'**
+  String get hideHiddenGarments;
+
   /// No description provided for @closetAnalysisFailed.
   ///
   /// In en, this message translates to:
@@ -2252,6 +2300,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not Owned'**
   String get notOwnedTag;
+
+  /// No description provided for @hiddenTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get hiddenTag;
 
   /// No description provided for @pleaseEnterNameError.
   ///
@@ -3051,12 +3105,6 @@ abstract class AppLocalizations {
   /// **'This item has not been used in any outfits yet.'**
   String get itemNotUsedInOutfitsYet;
 
-  /// No description provided for @failedToUpdateFavorite.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to update favorite'**
-  String get failedToUpdateFavorite;
-
   /// No description provided for @garmentRemovedFromClosetNotice.
   ///
   /// In en, this message translates to:
@@ -3248,6 +3296,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No garments in Closet'**
   String get noGarmentsInCloset;
+
+  /// No description provided for @allGarmentsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'All your garments are hidden'**
+  String get allGarmentsHidden;
+
+  /// No description provided for @allGarmentsHiddenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show hidden items to see them again.'**
+  String get allGarmentsHiddenHint;
 
   /// No description provided for @closetEmptyCategoryHint.
   ///
@@ -4881,29 +4941,17 @@ abstract class AppLocalizations {
   /// **'Wear on a Day'**
   String get wearOnADay;
 
-  /// No description provided for @wearOnADayDescription.
+  /// No description provided for @schedule.
   ///
   /// In en, this message translates to:
-  /// **'Pick a day for this outfit. It will be the first outfit shown that day.'**
-  String get wearOnADayDescription;
+  /// **'Schedule'**
+  String get schedule;
 
   /// No description provided for @outfitPinCalendarDayPlanned.
   ///
   /// In en, this message translates to:
   /// **'{day}, planned: {name}'**
   String outfitPinCalendarDayPlanned(String day, String name);
-
-  /// No description provided for @plannedOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Planned · {day}'**
-  String plannedOn(String day);
-
-  /// No description provided for @plannedOnWithMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Planned · {day} +{count}'**
-  String plannedOnWithMore(String day, String count);
 
   /// No description provided for @removeFromPlanTitle.
   ///
@@ -4988,12 +5036,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{day} already has another version of this outfit planned. Wear this version instead?'**
   String replacePlannedVersionBody(String day);
-
-  /// No description provided for @wearOnADayVersionDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick a day to wear this version. It will be the first outfit shown that day. Days marked lightly already have another version of this outfit.'**
-  String get wearOnADayVersionDescription;
 
   /// No description provided for @dailyOutfitPlanned.
   ///

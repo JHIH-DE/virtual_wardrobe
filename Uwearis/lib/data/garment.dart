@@ -404,6 +404,10 @@ class Garment {
   /// containing it out of daily suggestions.
   final bool isOwned;
 
+  /// Hidden by the user: My Closet leaves it out unless "show hidden" is on,
+  /// and the backend no longer picks it on its own. Not [isDeleted].
+  final bool isHidden;
+
   /// Soft-deleted: the backend keeps the row because an outfit/trip item
   /// still references it. See [ActiveGarmentsX.active].
   final bool isDeleted;
@@ -435,6 +439,7 @@ class Garment {
     this.formality = 0,
     this.isFavorite = false,
     this.isOwned = true,
+    this.isHidden = false,
     this.isDeleted = false,
     this.hasOriginalPhoto = false,
     this.adjustmentOptions = const [],
@@ -481,6 +486,7 @@ class Garment {
     Map<String, dynamic>? metadata,
     bool? isFavorite,
     bool? isOwned,
+    bool? isHidden,
     bool? isDeleted,
     bool? hasOriginalPhoto,
     List<String>? adjustmentOptions,
@@ -531,6 +537,7 @@ class Garment {
       metadata: clearMetadata ? null : (metadata ?? this.metadata),
       isFavorite: isFavorite ?? this.isFavorite,
       isOwned: isOwned ?? this.isOwned,
+      isHidden: isHidden ?? this.isHidden,
       isDeleted: isDeleted ?? this.isDeleted,
       hasOriginalPhoto: hasOriginalPhoto ?? this.hasOriginalPhoto,
       adjustmentOptions: adjustmentOptions ?? this.adjustmentOptions,
@@ -595,6 +602,7 @@ class Garment {
       metadata: json['metadata'] as Map<String, dynamic>?,
       isFavorite: (json['is_favorite'] as bool?) ?? false,
       isOwned: (json['is_owned'] as bool?) ?? true,
+      isHidden: (json['is_hidden'] as bool?) ?? false,
       isDeleted: (json['is_deleted'] as bool?) ?? false,
       hasOriginalPhoto: (json['has_original_photo'] as bool?) ?? false,
       adjustmentOptions: switch (json['adjustment_options']) {
@@ -686,6 +694,7 @@ class Garment {
       'image_url': imageUrl,
       'metadata': metadata,
       'is_owned': isOwned,
+      'is_hidden': isHidden,
       'adjustment_options': adjustmentOptions,
       'bag_details': bagDetails?.toJson(),
       'top_details': topDetails?.toJson(),
@@ -706,7 +715,11 @@ class SelectGarmentResult {
 extension ActiveGarmentsX on List<Garment> {
   List<Garment> get active => where((g) => !g.isDeleted).toList();
 
+  /// Garments a picker may offer: hidden ones stay out, as in My Closet.
+  List<Garment> get pickable =>
+      where((g) => !g.isDeleted && !g.isHidden).toList();
+
   /// Garments a trip may use: not-yet-owned ones can't be packed.
   List<Garment> get packable =>
-      where((g) => !g.isDeleted && g.isOwned).toList();
+      where((g) => !g.isDeleted && !g.isHidden && g.isOwned).toList();
 }

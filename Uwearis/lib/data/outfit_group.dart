@@ -3,6 +3,9 @@ import 'outfit.dart';
 /// Backend `OutfitGroup`: one outfit idea and every rendered version of it.
 /// Name and cover belong to the group; everything else is per version.
 class OutfitGroup {
+  /// The backend refuses more (`OUTFIT_GROUP_VERSION_LIMIT` on a move).
+  static const int maxVersions = 10;
+
   final int groupId;
   final OutfitGroupType type;
   final String? name;

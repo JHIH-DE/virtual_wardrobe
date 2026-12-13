@@ -106,17 +106,13 @@ class DailyOutfitNotifier extends AsyncNotifier<DailyOutfitPlan> {
   // them meanwhile share it.
   bool _resyncPending = false;
 
-  /// One favorite request per outfit at a time: overlapping ones could land
-  /// out of order, and a failed one's rollback would undo the other.
-  final Set<int> _favoriteInFlight = {};
-
   @override
   Future<DailyOutfitPlan> build() {
     final generation = _generation;
     // Re-read today's plan only for a change that can alter it: the
     // candidates (an outfit added or gone, a card re-rendered), any version
     // added / landed / deleted, or an outfit in the plan re-rendered. Not a
-    // favorite, tag, name or re-signed URL — and not the outfits' first load,
+    // tag, name or re-signed URL — and not the outfits' first load,
     // which this build's own fetch already covers.
     _candidates = _candidatesOf(ref.read(outfitsProvider).value);
     ref.listen(outfitsProvider, (_, next) {
@@ -595,29 +591,6 @@ class DailyOutfitNotifier extends AsyncNotifier<DailyOutfitPlan> {
               : o,
       ]),
     );
-  }
-
-  /// Optimistic favorite toggle shared by Home and Today's Outfit. Rolls
-  /// back and rethrows on failure; the caller owns the error UI.
-  Future<void> toggleOutfitFavorite(Outfit target) async {
-    if (!_favoriteInFlight.add(target.id)) return;
-    final generation = _generation;
-    final next = target.copyWith(isFavorite: !target.isFavorite);
-    final outfits = ref.read(outfitsProvider.notifier);
-    updateOutfit(next);
-    try {
-      await OutfitService().updateOutfit(
-        target.groupId,
-        target.id,
-        isFavorite: next.isFavorite,
-      );
-      outfits.updateOutfitFavorite(target.id, isFavorite: next.isFavorite);
-    } catch (_) {
-      if (_isCurrent(generation)) updateOutfit(target);
-      rethrow;
-    } finally {
-      _favoriteInFlight.remove(target.id);
-    }
   }
 
   /// Optimistic tag update for Today's Outfit's tag sheet; syncs

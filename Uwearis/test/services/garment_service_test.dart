@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -460,6 +459,50 @@ void main() {
       await expectLater(
         http.runWithClient(
           () => GarmentService().restoreGarment(402),
+          () => client,
+        ),
+        throwsA(isA<Exception>()),
+      );
+    });
+  });
+
+  group('setHidden', () {
+    test('PATCHes only is_hidden and caches the reply', () async {
+      late http.Request captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return _jsonResponse(
+          _envelope({..._garmentJson(411), 'is_hidden': true}),
+        );
+      });
+
+      final updated = await http.runWithClient(
+        () => GarmentService().setHidden(411, isHidden: true),
+        () => client,
+      );
+
+      expect(captured.method, 'PATCH');
+      expect(captured.url.toString(), '$_base/411');
+      expect(jsonDecode(captured.body), {'is_hidden': true});
+      expect(updated.isHidden, isTrue);
+
+      final cached = await http.runWithClient(
+        () => GarmentService().getGarment(411),
+        () => MockClient((request) async {
+          throw StateError('should not hit the network for a cached garment');
+        }),
+      );
+      expect(cached.isHidden, isTrue);
+    });
+
+    test('a non-2xx response throws', () async {
+      final client = MockClient(
+        (request) async => _jsonResponse(_envelope(null), status: 500),
+      );
+
+      await expectLater(
+        http.runWithClient(
+          () => GarmentService().setHidden(412, isHidden: true),
           () => client,
         ),
         throwsA(isA<Exception>()),
@@ -969,172 +1012,6 @@ void main() {
       expect(bodies[1]['style'], isNull);
       expect(bodies[1]['sub_category'], 'Shirts');
     });
-  });
-
-  group('setFavorite', () {
-    test('PATCHes is_favorite', () async {
-      late http.Request captured;
-      final client = MockClient((request) async {
-        captured = request;
-        return _jsonResponse(_envelope(null));
-      });
-
-      await http.runWithClient(
-        () => GarmentService().setFavorite(304, isFavorite: true),
-        () => client,
-      );
-
-      expect(captured.method, 'PATCH');
-      expect(captured.url.toString(), '$_base/304');
-      expect(jsonDecode(captured.body), {'is_favorite': true});
-    });
-
-    test('a successful favorite toggle updates the cached garment', () async {
-      await http.runWithClient(
-        () => GarmentService().getGarment(705),
-        () => MockClient(
-          (request) async => _jsonResponse(_envelope(_garmentJson(705))),
-        ),
-      );
-
-      await http.runWithClient(
-        () => GarmentService().setFavorite(705, isFavorite: true),
-        () => MockClient((request) async => _jsonResponse(_envelope(null))),
-      );
-
-      // A throwing client proves this is served from cache.
-      final cached = await http.runWithClient(
-        () => GarmentService().getGarment(705),
-        () => MockClient((request) async {
-          throw StateError('should not hit the network for a cached garment');
-        }),
-      );
-      expect(cached.isFavorite, isTrue);
-    });
-
-    test('toggling favorite back off updates the cache to false', () async {
-      await http.runWithClient(
-        () => GarmentService().getGarment(706),
-        () => MockClient(
-          (request) async => _jsonResponse(
-            _envelope({..._garmentJson(706), 'is_favorite': true}),
-          ),
-        ),
-      );
-
-      await http.runWithClient(
-        () => GarmentService().setFavorite(706, isFavorite: false),
-        () => MockClient((request) async => _jsonResponse(_envelope(null))),
-      );
-
-      final cached = await http.runWithClient(
-        () => GarmentService().getGarment(706),
-        () => MockClient((request) async {
-          throw StateError('should not hit the network for a cached garment');
-        }),
-      );
-      expect(cached.isFavorite, isFalse);
-    });
-
-    test(
-      'a failed setFavorite throws and leaves the cache unchanged',
-      () async {
-        await http.runWithClient(
-          () => GarmentService().getGarment(707),
-          () => MockClient(
-            (request) async => _jsonResponse(_envelope(_garmentJson(707))),
-          ),
-        );
-
-        await expectLater(
-          http.runWithClient(
-            () => GarmentService().setFavorite(707, isFavorite: true),
-            () => MockClient((request) async => http.Response('', 500)),
-          ),
-          throwsA(isA<Exception>()),
-        );
-
-        final cached = await http.runWithClient(
-          () => GarmentService().getGarment(707),
-          () => MockClient((request) async {
-            throw StateError('should not hit the network for a cached garment');
-          }),
-        );
-        expect(cached.isFavorite, isFalse);
-      },
-    );
-
-    test(
-      'setFavorite surfaces AuthExpiredException on an unrecoverable 401, cache unchanged',
-      () async {
-        await http.runWithClient(
-          () => GarmentService().getGarment(708),
-          () => MockClient(
-            (request) async => _jsonResponse(_envelope(_garmentJson(708))),
-          ),
-        );
-
-        final client = MockClient((request) async {
-          if (request.url.path.endsWith('/auth/refresh')) {
-            return _jsonResponse(
-              _envelope({
-                'access_token': 'new-access',
-                'refresh_token': 'new-refresh',
-              }),
-            );
-          }
-          return http.Response('', 401);
-        });
-
-        await expectLater(
-          http.runWithClient(
-            () => GarmentService().setFavorite(708, isFavorite: true),
-            () => client,
-          ),
-          throwsA(isA<AuthExpiredException>()),
-        );
-
-        final cached = await http.runWithClient(
-          () => GarmentService().getGarment(708),
-          () => MockClient((request) async {
-            throw StateError('should not hit the network for a cached garment');
-          }),
-        );
-        expect(cached.isFavorite, isFalse);
-      },
-    );
-
-    // Throwing TimeoutException mimics `.timeout(...)` firing, without a
-    // real wait.
-    test(
-      'a timed-out setFavorite rethrows TimeoutException and leaves the cache unchanged',
-      () async {
-        await http.runWithClient(
-          () => GarmentService().getGarment(709),
-          () => MockClient(
-            (request) async => _jsonResponse(_envelope(_garmentJson(709))),
-          ),
-        );
-
-        await expectLater(
-          http.runWithClient(
-            () => GarmentService().setFavorite(709, isFavorite: true),
-            () => MockClient((request) async {
-              throw TimeoutException('simulated slow request');
-            }),
-          ),
-          throwsA(isA<TimeoutException>()),
-        );
-
-        final cached = await http.runWithClient(
-          () => GarmentService().getGarment(709),
-          () => MockClient((request) async {
-            throw StateError('should not hit the network for a cached garment');
-          }),
-        );
-        expect(cached.isFavorite, isFalse);
-      },
-    );
   });
 
   group('getOriginalPhoto', () {

@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/app/theme/app_colors.dart';
+import 'package:uwearis/features/widgets/common/buttons/text_action_bar.dart';
 import 'package:uwearis/features/widgets/garment/garment_outfit_ideas_card.dart';
 
+import '../helpers/text_scale_harness.dart';
 import '../helpers/widget_harness.dart';
 
 void main() {
+  setUpAll(loadAppFont);
+
   Future<void> pumpCard(WidgetTester tester, {VoidCallback? onTryOn}) {
     return pumpApp(
       tester,
@@ -48,22 +52,16 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('Try It On pill is inset equally from the top and right', (
-    tester,
-  ) async {
+  testWidgets('Try It On is an accent text action whose label sits _inset '
+      'from the right edge', (tester) async {
     await pumpCard(tester, onTryOn: () {});
-    final card = tester.getRect(find.byType(GarmentOutfitIdeasCard));
-    final pill = tester.getRect(
-      find.descendant(
-        of: find.byType(AccentPillButton),
-        matching: find.byType(TextButton),
-      ),
-    );
-    expect(pill.top - card.top, card.right - pill.right);
+    expect(find.byType(TextActionButton), findsOneWidget);
     expect(
-      tester.getCenter(find.text('Outfit 1')).dy,
-      moreOrLessEquals(pill.center.dy, epsilon: 0.5),
+      tester.widget<Text>(find.text('Try It On')).style?.color,
+      AppColors.accent,
     );
+    final card = tester.getRect(find.byType(GarmentOutfitIdeasCard));
+    expect(card.right - tester.getTopRight(find.text('Try It On')).dx, 14);
   });
 
   testWidgets('no onTryOn: no action, same header height', (tester) async {
@@ -75,4 +73,33 @@ void main() {
     expect(find.text('Try It On'), findsNothing);
     expect(tester.getTopLeft(find.text('garments')).dy, withAction);
   });
+
+  for (final c in layoutCases) {
+    testWidgets('title and Try It On stay readable at ${describeCase(c)}', (
+      tester,
+    ) async {
+      applyLayoutCase(tester, c);
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: GarmentOutfitIdeasCard(
+              title: 'Weekend Brunch Outfit',
+              onTryOn: () {},
+              child: const SizedBox(height: 40),
+            ),
+          ),
+        ),
+      );
+
+      final card = find.byType(GarmentOutfitIdeasCard);
+      final title = find.text('Weekend Brunch Outfit');
+      final action = find.byType(TextActionButton);
+      expectNoBrokenWords(tester, title);
+      expect(isTruncated(tester, title), isFalse);
+      expectWithin(tester, action, card);
+      expect(tester.getRect(title).overlaps(tester.getRect(action)), isFalse);
+    });
+  }
 }

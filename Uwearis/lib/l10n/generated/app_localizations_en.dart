@@ -240,40 +240,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get generateTryOn => 'Generate Try-On';
 
   @override
+  String get regenerateTryOn => 'Regenerate Try-On';
+
+  @override
   String get generateTryOnConfirmTitle => 'Generate a try-on photo?';
 
   @override
   String get generateTryOnConfirmBody =>
       'Renders this outfit on your virtual model with AI.';
-
-  @override
-  String get addPhoto => 'Add Photo';
-
-  @override
-  String get addOutfitPhotoSubtitle => 'Use your own photo of this outfit.';
-
-  @override
-  String get uploadingPhotoEllipsis => 'Uploading Photo…';
-
-  @override
-  String get addPhotoFailed => 'Couldn\'t add this photo. Please try again.';
-
-  @override
-  String get changeImage => 'Change Image';
-
-  @override
-  String get useOutfitBoard => 'Use Outfit Board';
-
-  @override
-  String get useOutfitBoardConfirmTitle => 'Use the outfit board?';
-
-  @override
-  String get useOutfitBoardConfirmBody =>
-      'The current image will be deleted, and this outfit will show its garments instead.';
-
-  @override
-  String get removeImageFailed =>
-      'Couldn\'t remove the image. Please try again.';
 
   @override
   String get moreInfo => 'More info';
@@ -868,6 +842,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setAsCover => 'Set as Cover';
 
   @override
+  String get moveVersion => 'Move Version';
+
+  @override
+  String get moveVersionTitle => 'Move to Outfit';
+
+  @override
+  String get moveToNewOutfit => 'Move to New Outfit';
+
+  @override
+  String get noOtherOutfits => 'No other outfits yet';
+
+  @override
+  String get moveVersionConfirmTitle => 'Move This Version?';
+
+  @override
+  String moveVersionConfirmBody(String name) {
+    return 'This version will move to “$name”. Its image and planned days stay the same.';
+  }
+
+  @override
+  String get moveVersionConfirm => 'Move';
+
+  @override
+  String get movingVersionEllipsis => 'Moving…';
+
+  @override
+  String versionMovedTo(String name) {
+    return 'Moved to “$name”';
+  }
+
+  @override
+  String get versionMoveFailed =>
+      'Couldn\'t move this version. Please try again.';
+
+  @override
+  String get versionMoveOutcomeUnknown =>
+      'We couldn\'t confirm whether this version moved. Check Outfits before trying again.';
+
+  @override
+  String outfitVersionLimitReached(int max) {
+    return 'This outfit already has $max versions, the most it can hold.';
+  }
+
+  @override
   String get letUwearisPlanOutfits => 'Let Uwearis Plan Your Trip';
 
   @override
@@ -1129,6 +1147,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewMatch => 'View Match';
 
   @override
+  String get hideGarment => 'Hide';
+
+  @override
+  String get unhideGarment => 'Unhide';
+
+  @override
+  String get showHiddenGarments => 'Show Hidden Items';
+
+  @override
+  String get hideHiddenGarments => 'Hide Hidden Items';
+
+  @override
   String get closetAnalysisFailed => 'Couldn\'t analyze — please try again.';
 
   @override
@@ -1185,6 +1215,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notOwnedTag => 'Not Owned';
+
+  @override
+  String get hiddenTag => 'Hidden';
 
   @override
   String get pleaseEnterNameError => 'Please enter name';
@@ -1591,9 +1624,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This item has not been used in any outfits yet.';
 
   @override
-  String get failedToUpdateFavorite => 'Failed to update favorite';
-
-  @override
   String get garmentRemovedFromClosetNotice =>
       'This item has been removed from your closet.';
 
@@ -1693,6 +1723,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noGarmentsInCloset => 'No garments in Closet';
+
+  @override
+  String get allGarmentsHidden => 'All your garments are hidden';
+
+  @override
+  String get allGarmentsHiddenHint => 'Show hidden items to see them again.';
 
   @override
   String get closetEmptyCategoryHint =>
@@ -2705,22 +2741,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wearOnADay => 'Wear on a Day';
 
   @override
-  String get wearOnADayDescription =>
-      'Pick a day for this outfit. It will be the first outfit shown that day.';
+  String get schedule => 'Schedule';
 
   @override
   String outfitPinCalendarDayPlanned(String day, String name) {
     return '$day, planned: $name';
-  }
-
-  @override
-  String plannedOn(String day) {
-    return 'Planned · $day';
-  }
-
-  @override
-  String plannedOnWithMore(String day, String count) {
-    return 'Planned · $day +$count';
   }
 
   @override
@@ -2780,10 +2805,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String replacePlannedVersionBody(String day) {
     return '$day already has another version of this outfit planned. Wear this version instead?';
   }
-
-  @override
-  String get wearOnADayVersionDescription =>
-      'Pick a day to wear this version. It will be the first outfit shown that day. Days marked lightly already have another version of this outfit.';
 
   @override
   String get dailyOutfitPlanned => 'Planned';

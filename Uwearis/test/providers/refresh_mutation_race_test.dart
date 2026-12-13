@@ -7,30 +7,20 @@ import 'package:http/testing.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/data/garment.dart';
+import 'package:uwearis/data/outfit.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
 
-Map<String, dynamic> _garmentJson(
-  int id, {
-  String? name,
-  bool fav = false,
-  String url = '',
-}) => {
+Map<String, dynamic> _garmentJson(int id, {String? name, String url = ''}) => {
   'id': id,
   'name': name ?? 'Garment $id',
   'category': 'Top',
   'sub_category': 'Tee',
   'image_url': url,
-  'is_favorite': fav,
 };
 
-Map<String, dynamic> _groupJson(
-  int id, {
-  String? name,
-  bool fav = false,
-  String url = '',
-}) => {
+Map<String, dynamic> _groupJson(int id, {String? name, String url = ''}) => {
   'group_id': id,
   'name': name,
   'cover_outfit_id': null,
@@ -44,7 +34,6 @@ Map<String, dynamic> _groupJson(
       'result_image_url': url,
       'season': <String>[],
       'style': <String>[],
-      'is_favorite': fav,
     },
   ],
 };
@@ -108,8 +97,14 @@ Future<void> _settle() async {
   }
 }
 
-Garment _garment(int id, {String? name, bool fav = false}) =>
-    Garment.fromJson(_garmentJson(id, name: name, fav: fav));
+Garment _garment(int id, {String? name}) =>
+    Garment.fromJson(_garmentJson(id, name: name));
+
+const OutfitTemperature _manualTemperature = (
+  minC: 18,
+  maxC: 27,
+  source: OutfitTemperatureSource.manual,
+);
 
 void main() {
   setUp(setUpFakeAuth);
@@ -182,18 +177,6 @@ void main() {
       });
     });
 
-    test('a favorite set while a refresh is in flight survives it', () {
-      return run(() async {
-        final refresh = (await heldRefresh()).done;
-        notifier().updateFavoriteOptimistically(2, isFavorite: true);
-
-        await backend.release([0]);
-        await refresh;
-
-        expect(garments().firstWhere((g) => g.id == 2).isFavorite, isTrue);
-      });
-    });
-
     test('an add that the refresh already contains is not duplicated', () {
       return run(() async {
         backend.items = [_garmentJson(3), ...backend.items];
@@ -204,26 +187,6 @@ void main() {
         await refresh;
 
         expect(ids(), [3, 1, 2]);
-      });
-    });
-
-    test('a failed optimistic favorite rolled back during a refresh ends '
-        'rolled back', () {
-      return run(() async {
-        final refresh = (await heldRefresh()).done;
-        notifier().updateFavoriteOptimistically(
-          2,
-          isFavorite: true,
-        ); // optimistic
-        notifier().updateFavoriteOptimistically(
-          2,
-          isFavorite: false,
-        ); // request failed
-
-        await backend.release([0]);
-        await refresh;
-
-        expect(garments().firstWhere((g) => g.id == 2).isFavorite, isFalse);
       });
     });
 
@@ -387,16 +350,18 @@ void main() {
         final current = outfitGroupCovers(
           container.read(outfitsProvider).value!,
         ).first;
-        notifier().updateOutfitFavorite(current.id, isFavorite: true);
+        notifier().updateOutfitTags(
+          current.id,
+          style: ['Casual'],
+          suitableTemperature: _manualTemperature,
+        );
 
         await backend.release([0]);
         await refresh;
 
         expect(
-          outfitGroupCovers(
-            container.read(outfitsProvider).value!,
-          ).first.isFavorite,
-          isTrue,
+          outfitGroupCovers(container.read(outfitsProvider).value!).first.style,
+          ['Casual'],
         );
       });
     });
@@ -590,9 +555,7 @@ void main() {
           ..addGarment(_garment(3))
           ..removeGarment(3)
           ..removeGarment(2)
-          ..addGarment(_garment(2, name: 'Back'))
-          ..updateFavoriteOptimistically(1, isFavorite: true)
-          ..updateFavoriteOptimistically(1, isFavorite: false);
+          ..addGarment(_garment(2, name: 'Back'));
         final local = state().value!;
 
         await backend.release([0]);
@@ -600,10 +563,9 @@ void main() {
 
         expect(ids(), [2, 1]);
         expect(state().value!.map((g) => g.name), ['Back', 'Second']);
-        expect(state().value![1].isFavorite, isFalse);
         expect(
-          state().value!.map((g) => (g.id, g.name, g.isFavorite)),
-          local.map((g) => (g.id, g.name, g.isFavorite)),
+          state().value!.map((g) => (g.id, g.name)),
+          local.map((g) => (g.id, g.name)),
           reason: 'the replayed list matches what was shown locally',
         );
       });
@@ -696,27 +658,7 @@ void main() {
       });
     });
 
-    test("8. a favorite (a field-level edit) keeps the refresh's re-signed "
-        'image URL', () {
-      return run(() async {
-        // The refresh's reply carries a re-signed URL (not yet the favorite).
-        backend
-          ..items[0] = _garmentJson(1, url: 'https://new/1')
-          ..hold = true;
-        final refresh = notifier().refresh();
-        await _settle();
-        notifier().updateFavoriteOptimistically(1, isFavorite: true);
-
-        await backend.release([0]);
-        await refresh;
-
-        final g = state().value!.first;
-        expect(g.isFavorite, isTrue);
-        expect(g.imageUrl, 'https://new/1');
-      });
-    });
-
-    test("8b. an outfit edit made from an older copy doesn't revert the "
+    test("8. an outfit edit made from an older copy doesn't revert the "
         "refresh's re-signed image URL", () {
       backend = _ListBackend([_groupJson(1, url: 'https://old/1')]);
       return http.runWithClient(() async {
@@ -734,8 +676,12 @@ void main() {
           ..hold = true;
         final refresh = outfits.refresh();
         await _settle();
-        // ...while the user favorites the outfit they're looking at.
-        outfits.updateOutfitFavorite(shown.id, isFavorite: true);
+        // ...while the user edits the tags of the outfit they're looking at.
+        outfits.updateOutfitTags(
+          shown.id,
+          style: ['Casual'],
+          suitableTemperature: _manualTemperature,
+        );
 
         await backend.release([0]);
         await refresh;
@@ -743,29 +689,9 @@ void main() {
         final o = outfitGroupCovers(
           container.read(outfitsProvider).value!,
         ).single;
-        expect(o.isFavorite, isTrue);
+        expect(o.style, ['Casual']);
         expect(o.imageUrl, 'https://new/1');
       }, () => backend.client);
-    });
-
-    test('an optimistic edit made before the refresh started survives a reply '
-        'that predates its request, once its PATCH settles', () {
-      return run(() async {
-        final token = notifier().updateFavoriteOptimistically(
-          2,
-          isFavorite: true,
-        );
-        backend.hold = true;
-        final refresh = notifier().refresh(); // PATCH not committed yet
-        await _settle();
-        backend.items[1] = _garmentJson(2, fav: true); // PATCH commits
-
-        await backend.release([0]);
-        await refresh;
-        notifier().settleFavorite(2, token, isFavorite: true); // its reply
-
-        expect(state().value![1].isFavorite, isTrue);
-      });
     });
 
     test('A and B both fail: ends in error (nothing left to take over)', () {
@@ -820,17 +746,17 @@ void main() {
         "survives B's", () {
       return run(() async {
         final r = await startAB(
-          // A confirmed favorite: on the server before B's request.
+          // A confirmed edit: on the server before B's request.
           between: () {
-            backend.items[0] = _garmentJson(1, fav: true);
-            notifier().updateFavoriteOptimistically(1, isFavorite: true);
+            backend.items[0] = _garmentJson(1, name: 'Edited');
+            notifier().updateGarment(_garment(1, name: 'Edited'));
           },
         );
         final gates = [...backend.held];
         backend.held.clear();
         gates[0].complete();
         await _settle();
-        expect(state().value!.first.isFavorite, isTrue);
+        expect(state().value!.first.name, 'Edited');
         expect(state().isLoading, isTrue);
 
         backend.hold = false;
@@ -838,11 +764,9 @@ void main() {
         gates[1].complete();
         await Future.wait([r.a, r.b]);
         expect(
-          state().value!.first.isFavorite,
-          isTrue,
-          reason:
-              'B started '
-              'after the favorite; the server had it',
+          state().value!.first.name,
+          'Edited',
+          reason: 'B started after the edit; the server had it',
         );
         expect(state().value![1].name, 'Renamed');
       });

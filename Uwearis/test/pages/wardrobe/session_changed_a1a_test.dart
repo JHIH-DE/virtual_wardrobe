@@ -392,27 +392,6 @@ final _entries = <_Entry>[
     },
   ),
   _Entry(
-    name: 'GarmentDetailsPage._toggleFavorite',
-    open: (tester, root) => _pushPage(
-      tester,
-      root,
-      const GarmentDetailsPage(initialGarment: _savedGarment),
-    ),
-    trigger: (tester) async {
-      await tester.tap(find.byIcon(Icons.favorite_border));
-      await tester.pump();
-      expect(find.byIcon(Icons.favorite), findsOneWidget, reason: 'optimistic');
-    },
-    isOwnRequest: (r) =>
-        r.method == 'PATCH' && r.url.path.endsWith('/garments/7101'),
-    okReply: () => jsonResponse(envelope(_garmentJson(7101))),
-    failure: find.text('Failed to update favorite'),
-    rolledBack: (tester, _) {
-      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-      expect(find.byIcon(Icons.favorite), findsNothing);
-    },
-  ),
-  _Entry(
     name: 'GarmentDetailsPage._handleDelete',
     open: (tester, root) => _pushPage(
       tester,

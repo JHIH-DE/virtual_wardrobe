@@ -470,6 +470,39 @@ void main() {
     });
   });
 
+  group('is_hidden', () {
+    test('round-trips and defaults to false', () {
+      expect(Garment.fromJson({'category': 'Top'}).isHidden, isFalse);
+      final hidden = Garment.fromJson({'category': 'Top', 'is_hidden': true});
+      expect(hidden.isHidden, isTrue);
+      expect(hidden.toJson()['is_hidden'], isTrue);
+      expect(hidden.copyWith(isHidden: false).isHidden, isFalse);
+    });
+
+    test('pickable and packable leave hidden garments out', () {
+      final visible = Garment.fromJson({'id': 1, 'category': 'Top'});
+      final hidden = Garment.fromJson({
+        'id': 2,
+        'category': 'Top',
+        'is_hidden': true,
+      });
+      final notOwned = Garment.fromJson({
+        'id': 3,
+        'category': 'Top',
+        'is_owned': false,
+      });
+      final deleted = Garment.fromJson({
+        'id': 4,
+        'category': 'Top',
+        'is_deleted': true,
+      });
+      final all = [visible, hidden, notOwned, deleted];
+      expect(all.pickable.map((g) => g.id), [1, 3]);
+      expect(all.packable.map((g) => g.id), [1]);
+      expect(all.active.map((g) => g.id), [1, 2, 3], reason: 'unchanged');
+    });
+  });
+
   group('closure', () {
     test('parses, serializes and clears like the other attributes', () {
       final g = Garment.fromJson({

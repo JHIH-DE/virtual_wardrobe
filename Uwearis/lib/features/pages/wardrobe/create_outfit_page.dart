@@ -129,9 +129,9 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     with TryOnMixin {
   late OutfitSelection _outfit;
 
-  /// `.active`: a soft-deleted garment can't be picked for a new outfit.
+  /// A soft-deleted or hidden garment can't be picked for a new outfit.
   List<Garment> get _garmentPool =>
-      (ref.read(garmentsProvider).value ?? const []).active;
+      (ref.read(garmentsProvider).value ?? const []).pickable;
 
   bool get _garmentPoolLoading => ref.read(garmentsProvider).isLoading;
 

@@ -56,9 +56,6 @@ class AppColors {
   static const Color error = Color(0xFFE4483F);
   static const Color success = Color(0xFF4CAF50); // e.g. a completed step
 
-  // Filled-heart color when an outfit/garment is marked favorite
-  static const Color favorite = Color(0xFFE53935);
-
   // Trip status dots (TripsPage's section headers)
   static const Color statusOngoing = Color(0xFF4CAF50);
   static const Color statusUpcoming = Color(0xFF4F7FFF);

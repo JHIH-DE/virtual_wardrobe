@@ -142,6 +142,8 @@ void main() {
       expect(opened, isEmpty);
 
       await tester.tap(find.byType(DashedAddBox).first);
+      await tester.ensureVisible(find.byType(OutfitImage));
+      await tester.pump();
       await tester.tap(find.byType(OutfitImage));
       expect(added, [DateTime(2026, 12, 12)]);
       expect(opened, [DateTime(2026, 12, 15)]);

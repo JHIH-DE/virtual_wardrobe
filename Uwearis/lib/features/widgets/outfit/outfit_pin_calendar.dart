@@ -68,7 +68,7 @@ class OutfitPinCalendar extends StatelessWidget {
       onMonthChanged: onMonthChanged,
       firstMonth: firstMonth,
       lastMonth: lastMonth,
-      dayAspectRatio: 0.55,
+      dayAspectRatio: 0.45,
       showWeekDividers: true,
       dayBuilder: (context, day) {
         final isPast = day.isBefore(today);
@@ -143,12 +143,12 @@ class _PinDayCell extends StatelessWidget {
             pin.outfit.name ?? l10n.myOutfit,
           );
     final cell = Padding(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.fromLTRB(2, 2, 2, 10),
       child: Column(
         children: [
-          const SizedBox(height: 4),
-          _buildNumber(),
           const SizedBox(height: 2),
+          _buildNumber(),
+          const SizedBox(height: 6),
           Expanded(child: _buildContent(l10n, dayLabel, pinLabel)),
         ],
       ),
@@ -233,7 +233,7 @@ class _PinDayCell extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? onAdd : null,
-        child: DashedAddBox(enabled: enabled, radius: 6, iconSize: 16),
+        child: DashedAddBox(enabled: enabled, radius: 6, iconSize: 22),
       ),
     );
   }

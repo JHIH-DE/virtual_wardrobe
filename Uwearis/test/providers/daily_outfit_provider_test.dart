@@ -30,42 +30,33 @@ class _FakeOutfitsNotifier extends OutfitsNotifier {
 Outfit _outfit(int id) =>
     Outfit(id: id, groupId: id, imageUrl: 'https://example.com/$id.jpg');
 
-Map<String, dynamic> _outfitJson(
-  int id, {
-  bool isFavorite = false,
-  int? tripPlanId,
-}) => {
+Map<String, dynamic> _outfitJson(int id, {int? tripPlanId}) => {
   'outfit_id': id,
   'trip_plan_id': ?tripPlanId,
   'group_id': id,
   'group_type': 'general',
   'status': 'completed',
   'result_image_url': 'https://example.com/$id.jpg',
-  'is_favorite': isFavorite,
 };
 
 /// A stand-in `/daily_outfits` backend: [plan] is today's picked outfit ids
 /// (empty = no plan), and [onGenerate] decides each POST's outcome from its
 /// `alternatives_per_day` — returning the ids to pick, or null for a 422
-/// `INSUFFICIENT_OUTFIT_DATA`. A PATCH to `/outfit/{group}/{outfit}` sets
-/// that outfit's [favorites] membership, or answers [patchStatus] if set.
+/// `INSUFFICIENT_OUTFIT_DATA`. A PATCH to `/outfit/{group}/{outfit}` echoes
+/// that outfit, or answers [patchStatus] if set.
 class _Backend {
   _Backend({this.plan = const [], this.onGenerate});
 
   List<int> plan;
   List<int>? Function(int alternatives)? onGenerate;
   final generateAlternatives = <int>[];
-  final favorites = <int>{};
   // Outfit id → the trip it was picked from.
   final tripOf = <int, int>{};
   int? patchStatus;
   var getCount = 0;
 
-  Map<String, dynamic> _planJson(int id) => _outfitJson(
-    id,
-    isFavorite: favorites.contains(id),
-    tripPlanId: tripOf[id],
-  );
+  Map<String, dynamic> _planJson(int id) =>
+      _outfitJson(id, tripPlanId: tripOf[id]);
 
   MockClient get client => MockClient((request) async {
     if (request.method == 'PATCH') {
@@ -78,12 +69,6 @@ class _Backend {
         }, status: patchStatus!);
       }
       final id = int.parse(request.url.pathSegments.last);
-      final body = jsonDecode(request.body) as Map<String, dynamic>;
-      if (body['is_favorite'] == true) {
-        favorites.add(id);
-      } else {
-        favorites.remove(id);
-      }
       return jsonResponse(envelope(_planJson(id)));
     }
     if (request.method == 'POST') {
@@ -302,63 +287,6 @@ void main() {
       await pumpEventQueue();
       expect(backend.getCount - before, 1);
       expect(_ids(c), [1]);
-    });
-  });
-
-  test('toggleOutfitFavorite flips the heart in both today and My Outfits', () {
-    final backend = _Backend(plan: [1, 2]);
-    return _withDaily(backend, [_outfit(1), _outfit(2)], (c, _) async {
-      final target = c.read(dailyOutfitProvider).value![1];
-      await c.read(dailyOutfitProvider.notifier).toggleOutfitFavorite(target);
-      await pumpEventQueue();
-
-      expect(backend.favorites, {2});
-      expect(c.read(dailyOutfitProvider).value![1].isFavorite, isTrue);
-      expect(
-        outfitGroupCovers(
-          c.read(outfitsProvider).value!,
-        ).firstWhere((o) => o.id == 2).isFavorite,
-        isTrue,
-      );
-    });
-  });
-
-  test('a second toggleOutfitFavorite on the same outfit while the first '
-      'is in flight is ignored', () {
-    final backend = _Backend(plan: [1, 2]);
-    return _withDaily(backend, [_outfit(1), _outfit(2)], (c, _) async {
-      final notifier = c.read(dailyOutfitProvider.notifier);
-      final first = notifier.toggleOutfitFavorite(
-        c.read(dailyOutfitProvider).value![1],
-      );
-      // What a second tap passes: the already-flipped outfit.
-      final second = notifier.toggleOutfitFavorite(
-        c.read(dailyOutfitProvider).value![1],
-      );
-      await Future.wait([first, second]);
-      await pumpEventQueue();
-
-      expect(backend.favorites, {2});
-      expect(c.read(dailyOutfitProvider).value![1].isFavorite, isTrue);
-    });
-  });
-
-  test('toggleOutfitFavorite rolls back and rethrows when the PATCH fails', () {
-    final backend = _Backend(plan: [1, 2])..patchStatus = 400;
-    return _withDaily(backend, [_outfit(1), _outfit(2)], (c, _) async {
-      final target = c.read(dailyOutfitProvider).value![0];
-      await expectLater(
-        c.read(dailyOutfitProvider.notifier).toggleOutfitFavorite(target),
-        throwsA(anything),
-      );
-
-      expect(c.read(dailyOutfitProvider).value![0].isFavorite, isFalse);
-      expect(
-        outfitGroupCovers(
-          c.read(outfitsProvider).value!,
-        ).firstWhere((o) => o.id == 1).isFavorite,
-        isFalse,
-      );
     });
   });
 

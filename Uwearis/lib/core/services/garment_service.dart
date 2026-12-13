@@ -402,24 +402,28 @@ class GarmentService with BaseService {
     };
   }
 
-  Future<void> setFavorite(int garmentId, {required bool isFavorite}) async {
-    debugLog('--- setFavorite: $garmentId / $isFavorite ---');
+  /// Hides or shows a garment in My Closet; the backend also stops picking a
+  /// hidden one (and outfits holding it) on its own.
+  Future<Garment> setHidden(int garmentId, {required bool isHidden}) async {
+    debugLog('--- setHidden: $garmentId isHidden=$isHidden ---');
     final uri = Uri.parse('$_baseUrl/$garmentId');
     final res = await withAuth(
       (token) => http
           .patch(
             uri,
             headers: authHeaders(token),
-            body: jsonEncode({'is_favorite': isFavorite}),
+            body: jsonEncode({'is_hidden': isHidden}),
           )
           .timeout(const Duration(seconds: 15)),
     );
-    decodeMap(res, op: 'setFavorite');
+    final envelope = decodeMap(res, op: 'setHidden');
+    final data = envelope['data'] as Map<String, dynamic>?;
+    if (data == null) throw Exception('setHidden: response missing data');
 
-    final cached = _cache[garmentId];
-    if (cached != null) {
-      _cache[garmentId] = cached.copyWith(isFavorite: isFavorite);
-    }
+    final updated = Garment.fromJson(data);
+    _cache[garmentId] = updated;
+    _announceGarmentChange(garmentId);
+    return updated;
   }
 
   /// Un-deletes a soft-deleted garment.

@@ -76,12 +76,25 @@ class GarmentCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (!garment.isOwned)
+                      if (!garment.isOwned || garment.isHidden)
                         Positioned(
                           top: 8,
                           left: 8,
-                          child: CategoryTag(
-                            label: AppLocalizations.of(context).notOwnedTag,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 4,
+                            children: [
+                              if (!garment.isOwned)
+                                CategoryTag(
+                                  label: AppLocalizations.of(
+                                    context,
+                                  ).notOwnedTag,
+                                ),
+                              if (garment.isHidden)
+                                CategoryTag(
+                                  label: AppLocalizations.of(context).hiddenTag,
+                                ),
+                            ],
                           ),
                         ),
                       if (showSelectionIndicator)

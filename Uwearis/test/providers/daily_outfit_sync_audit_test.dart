@@ -340,27 +340,6 @@ void main() {
   });
 
   group('requests that are not needed', () {
-    test('favoriting an outfit elsewhere (Outfit Details / Home fallback)', () {
-      return run(() async {
-        final gets = await dailyGetsDuring(
-          () async => outfits().updateOutfitFavorite(2, isFavorite: true),
-        );
-        expect(gets, 0);
-      });
-    });
-
-    test("favoriting from today's own card (its outfits sync)", () {
-      return run(() async {
-        final today = container.read(dailyOutfitProvider).value!.first;
-        final gets = await dailyGetsDuring(
-          () => container
-              .read(dailyOutfitProvider.notifier)
-              .toggleOutfitFavorite(today),
-        );
-        expect(gets, 0);
-      });
-    });
-
     test('editing tags', () {
       return run(() async {
         final gets = await dailyGetsDuring(
@@ -429,10 +408,10 @@ void main() {
         backend.holdDaily = true;
         final gets = await dailyGetsDuring(() async {
           outfits()
-            ..updateOutfitFavorite(2, isFavorite: true)
-            ..updateOutfitFavorite(2, isFavorite: false)
             ..updateGroupName(2, name: 'A')
-            ..updateGroupName(2, name: 'B');
+            ..updateGroupName(2, name: 'B')
+            ..updateGroupName(2, name: 'C')
+            ..updateGroupName(2, name: 'D');
           await _settle();
           await backend.releaseDaily();
         });
@@ -444,7 +423,7 @@ void main() {
         "A's plan", () {
       return run(() async {
         backend.holdDaily = true;
-        outfits().updateOutfitFavorite(2, isFavorite: true); // A's re-read
+        outfits().updateGroupName(2, name: 'A'); // A's re-read
         await _settle();
         final aGates = [...backend._heldDaily];
         backend._heldDaily.clear();

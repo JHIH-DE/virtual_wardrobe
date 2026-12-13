@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -74,26 +73,29 @@ Outfit _outfit({
   );
 }
 
-/// The image badge opens Change Image; this waits for the sheet.
-Future<void> openImageOptions(WidgetTester tester) async {
-  // A saved outfit's photo has a ⋯ menu; an unsaved one only the badge.
-  if (find.byIcon(Icons.more_horiz).evaluate().isNotEmpty) {
-    await tester.tap(find.byIcon(Icons.more_horiz).first);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.text('Change Image').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-  } else {
-    await tester.tap(find.byIcon(LucideIcons400.images).first);
-  }
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
+/// The try-on item: Regenerate Try-On over a try-on, Generate Try-On over
+/// the outfit board.
+final _tryOnItem = find.byWidgetPredicate(
+  (w) =>
+      w is Text &&
+      (w.data == 'Regenerate Try-On' || w.data == 'Generate Try-On'),
+);
+
+/// Opens the ⋯ menu (a saved outfit) so its try-on item can be tapped.
+Future<void> openVersionMenu(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.more_horiz).first);
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
-/// Change Image → Generate Try-On (Regenerate's way in).
+/// Starts Regenerate: the ⋯ menu's try-on item, or the badge on an unsaved
+/// outfit.
 Future<void> openRegenerate(WidgetTester tester) async {
-  await openImageOptions(tester);
-  await tester.tap(find.text('Generate Try-On').last);
+  if (find.byIcon(Icons.more_horiz).evaluate().isNotEmpty) {
+    await openVersionMenu(tester);
+    await tester.tap(_tryOnItem.last);
+  } else {
+    await tester.tap(find.byIcon(Icons.refresh).first);
+  }
 }
 
 void main() {
@@ -802,110 +804,104 @@ void main() {
     },
   );
 
-  testWidgets(
-    'a new outfit offers Rename/Delete, Add Version and favorite once Saved',
-    (tester) async {
-      useTallSurface(tester);
-
-      await http.runWithClient(() async {
-        await pumpApp(
-          tester,
-          OutfitDetailsPage(outfit: _outfit(), isNew: true),
-        );
-        await tester.pump();
-        await tester.pump();
-
-        await tester.tap(find.byIcon(Icons.more_vert));
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text('Rename'), findsNothing);
-        expect(find.text('Delete Outfit'), findsNothing);
-        expect(find.text('Add Version'), findsNothing);
-        expect(find.byIcon(Icons.favorite_border), findsNothing);
-        await tester.tapAt(Offset.zero);
-        await tester.pump(const Duration(milliseconds: 500));
-
-        await tester.tap(find.text('Save'));
-        // Past the "Outfit Saved" feedback overlay.
-        await tester.pump(const Duration(seconds: 3));
-        expect(find.text('Add Version'), findsOneWidget);
-        expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-
-        await tester.tap(find.byIcon(Icons.more_vert));
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text('Rename'), findsOneWidget);
-        expect(find.text('Delete Outfit'), findsOneWidget);
-      }, renderedOutfitClient);
-    },
-  );
-
-  testWidgets('an outfit without a photo shows its garments with Add Photo '
-      'and Generate Try-On below, and no regenerate badge', (tester) async {
+  testWidgets('a new outfit offers Rename/Delete and Add Version once Saved', (
+    tester,
+  ) async {
     useTallSurface(tester);
+
     await http.runWithClient(() async {
+      await pumpApp(tester, OutfitDetailsPage(outfit: _outfit(), isNew: true));
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Rename'), findsNothing);
+      expect(find.text('Delete Outfit'), findsNothing);
+      expect(find.text('Add Version'), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.text('Save'));
+      // Past the "Outfit Saved" feedback overlay.
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('Add Version'), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Rename'), findsOneWidget);
+      expect(find.text('Delete Outfit'), findsOneWidget);
+    }, renderedOutfitClient);
+  });
+
+  testWidgets('an outfit without a photo shows its garments with nothing '
+      'under them; Generate Try-On is in the ⋯ menu, or the badge while '
+      'unsaved', (tester) async {
+    useTallSurface(tester);
+    Future<void> pump({required bool isNew}) async {
       await pumpApp(
         tester,
         OutfitDetailsPage(
           outfit: Outfit(id: 1, groupId: 3, imageUrl: '', garmentIds: const []),
+          isNew: isNew,
         ),
+        overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
       );
       await tester.pump();
       await tester.pump();
+    }
 
+    await http.runWithClient(() async {
+      await pump(isNew: false);
       expect(find.byType(GarmentCollage), findsOneWidget);
-      expect(find.byType(TextActionBar), findsOneWidget);
-      expect(find.text('Add Photo'), findsOneWidget);
+      expect(find.byType(TextActionBar), findsNothing);
+      expect(find.text('Generate Try-On'), findsNothing);
+
+      await openVersionMenu(tester);
       expect(find.text('Generate Try-On'), findsOneWidget);
-      expect(find.byIcon(LucideIcons400.images), findsNothing);
+      expect(find.text('Regenerate Try-On'), findsNothing);
+      await tester.tap(find.text('Generate Try-On'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Generate a try-on photo?'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(isNew: true);
+      expect(find.byIcon(Icons.more_horiz), findsNothing);
+      expect(find.byIcon(Icons.refresh), findsNothing);
+      expect(find.byTooltip('Generate Try-On'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.auto_awesome_outlined));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Generate a try-on photo?'), findsOneWidget);
     }, stubClient);
   });
 
-  testWidgets('the image badge offers Use Outfit Board, Add Photo and '
-      'Generate Try-On; Use Outfit Board drops the image after a confirm', (
-    tester,
-  ) async {
+  testWidgets('over a try-on the ⋯ menu offers Regenerate Try-On, which '
+      'opens the regenerate confirm; there is no Change Image', (tester) async {
     useTallSurface(tester);
-    final deletes = <http.Request>[];
-    final client = MockClient((request) async {
-      if (request.method == 'DELETE' && request.url.path.endsWith('/1/image')) {
-        deletes.add(request);
-        return jsonResponse(
-          envelope({
-            'outfit_id': 1,
-            'group_id': 3,
-            'status': 'completed',
-            'garment_ids': [],
-          }),
-        );
-      }
-      return jsonResponse(envelope({'items': []}));
-    });
     await http.runWithClient(() async {
-      await pumpApp(tester, OutfitDetailsPage(outfit: _outfit()));
-      await tester.pump();
-      await tester.pump();
-
-      await openImageOptions(tester);
-      expect(find.text('Change Image'), findsOneWidget);
-      expect(find.text('Use Outfit Board'), findsOneWidget);
-      expect(find.text('Add Photo'), findsOneWidget);
-      expect(find.text('Generate Try-On'), findsOneWidget);
-
-      await tester.tap(find.text('Use Outfit Board'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(
-        tester.widget<AppDialog>(find.byType(AppDialog)).destructive,
-        isTrue,
+      await pumpApp(
+        tester,
+        OutfitDetailsPage(outfit: _outfit()),
+        overrides: [profileProvider.overrideWith(SeededProfileNotifier.new)],
       );
-      expect(deletes, isEmpty);
-      await tester.tap(find.text('Use Outfit Board').last);
+      await tester.pump();
+      await tester.pump();
+
+      await openVersionMenu(tester);
+      expect(find.text('Regenerate Try-On'), findsOneWidget);
+      expect(find.text('Generate Try-On'), findsNothing);
+      expect(find.byIcon(Icons.refresh), findsOneWidget);
+      expect(find.text('Change Image'), findsNothing);
+      expect(find.text('Use Outfit Board'), findsNothing);
+
+      await tester.tap(find.text('Regenerate Try-On'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-
-      expect(deletes, hasLength(1));
-      expect(find.byType(GarmentCollage), findsOneWidget);
-      expect(find.byIcon(LucideIcons400.images), findsNothing);
-    }, () => client);
+      expect(find.text('Regenerate this image?'), findsOneWidget);
+    }, stubClient);
   });
 
   testWidgets('the pill reads "Add Version" with only a single version', (
@@ -971,7 +967,7 @@ void main() {
         );
         expect(dots.count, 2);
         expect(dots.currentIndex, 0);
-        // The pill floats over the photo's bottom-left corner; the counter
+        // The pill floats over the photo's bottom-right corner; the counter
         // stays on the row under the photo.
         final photo = tester.getRect(find.byType(PageView));
         final pill = tester.getRect(
@@ -980,7 +976,7 @@ void main() {
             matching: find.byType(TextButton),
           ),
         );
-        expect(pill.left - photo.left, closeTo(12, 0.5));
+        expect(photo.right - pill.right, closeTo(12, 0.5));
         expect(photo.bottom - pill.bottom, closeTo(12, 0.5));
         expect(
           tester.getTopLeft(find.text('1 / 2')).dy,
@@ -1458,66 +1454,6 @@ void main() {
     });
   });
 
-  // Regression: the heart only updated this page's own copy, so un-favoriting
-  // an outfit here (opened from Outfits) left Home's / Today's Outfit's
-  // daily copy still favorited.
-  testWidgets('toggling favorite syncs the daily outfit and My Outfits', (
-    tester,
-  ) async {
-    final favorited = Outfit(
-      id: 1,
-      groupId: 3,
-      imageUrl: 'https://img.example/1.png',
-      isFavorite: true,
-    );
-    final client = MockClient((request) async {
-      if (request.method == 'PATCH') {
-        return jsonResponse(envelope({'outfit_id': 1, 'group_id': 3}));
-      }
-      return jsonResponse(envelope({'items': []}));
-    });
-
-    await http.runWithClient(() async {
-      useTallSurface(tester);
-      await pumpApp(
-        tester,
-        OutfitDetailsPage(outfit: favorited),
-        overrides: [
-          dailyOutfitProvider.overrideWith(
-            () => SeededDailyOutfitNotifier([favorited]),
-          ),
-          outfitsProvider.overrideWith(
-            () => SeededOutfitsNotifier([favorited]),
-          ),
-        ],
-      );
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(OutfitDetailsPage)),
-      );
-      // Home keeps both alive in the real app.
-      container.listen(dailyOutfitProvider, (_, _) {});
-      container.listen(outfitsProvider, (_, _) {});
-      await tester.pump();
-      await tester.pump();
-
-      await tester.tap(find.byIcon(Icons.favorite));
-      await tester.pump();
-      await tester.pump();
-
-      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-      expect(
-        container.read(dailyOutfitProvider).value!.single.isFavorite,
-        isFalse,
-      );
-      expect(
-        outfitGroupCovers(
-          container.read(outfitsProvider).value!,
-        ).single.isFavorite,
-        isFalse,
-      );
-    }, () => client);
-  });
-
   testWidgets('after deleting a version, the next one can be deleted right '
       'away, even while My Outfits is still re-fetching', (tester) async {
     useTallSurface(tester);
@@ -1579,38 +1515,273 @@ void main() {
     listFetch.complete(jsonResponse(envelope({'items': []})));
   });
 
-  testWidgets('a second favorite tap while the first is in flight sends '
-      'nothing; a failure rolls back to where it started', (tester) async {
-    final patch = Completer<http.Response>();
-    var patches = 0;
-    final client = MockClient((request) async {
-      if (request.method == 'PATCH') {
-        patches++;
-        return patch.future;
+  group('move version', () {
+    Map<String, dynamic> versionJson(int id, int groupId) => {
+      'outfit_id': id,
+      'group_id': groupId,
+      'group_type': 'general',
+      'status': 'completed',
+      'result_image_url': 'https://img.example/$id.png',
+    };
+
+    Map<String, dynamic> groupJson(int groupId, String name, List<int> ids) => {
+      'group_id': groupId,
+      'name': name,
+      'outfits': [for (final id in ids) versionJson(id, groupId)],
+    };
+
+    OutfitGroup group(int groupId, String name, List<int> ids) =>
+        OutfitGroup.fromJson(groupJson(groupId, name, ids));
+
+    // Not pumpAndSettle: the snack bar's timer keeps frames coming.
+    Future<void> settleMove(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
       }
-      return jsonResponse(envelope({'items': []}));
+    }
+
+    /// Opens the picker from the ⋯ menu and moves into "Target".
+    Future<void> moveIntoTarget(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Move Version'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Target'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move'));
+      await settleMove(tester);
+    }
+
+    testWidgets('one of several versions leaves; the page stays', (
+      tester,
+    ) async {
+      useTallSurface(tester);
+      // Unique group ids: OutfitService caches per group.
+      const source = 741, target = 742;
+      final moves = <http.Request>[];
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/$target/move')) {
+          moves.add(request);
+          return jsonResponse(envelope(groupJson(target, 'Target', [5, 1])));
+        }
+        if (path.endsWith('/$source')) {
+          return jsonResponse(envelope(groupJson(source, 'Source', [1, 2])));
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          OutfitDetailsPage(outfit: _outfit(groupId: source)),
+          overrides: [
+            outfitsProvider.overrideWith(
+              () => SeededOutfitsNotifier.groups([
+                group(source, 'Source', [1, 2]),
+                group(target, 'Target', [5]),
+              ], refreshReseeds: true),
+            ),
+          ],
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('1 / 2'), findsOneWidget);
+
+        await moveIntoTarget(tester);
+
+        expect(moves, hasLength(1));
+        expect(jsonDecode(moves.single.body), {
+          'outfit_ids': [1],
+          'delete_empty_sources': true,
+        });
+        expect(find.byType(OutfitDetailsPage), findsOneWidget);
+        expect(find.text('1 / 2'), findsNothing);
+        expect(find.text('Moved to “Target”'), findsOneWidget);
+      }, () => client);
     });
 
-    await http.runWithClient(() async {
+    testWidgets('＋ names a new outfit and moves the version into it', (
+      tester,
+    ) async {
       useTallSurface(tester);
-      await pumpApp(tester, OutfitDetailsPage(outfit: _outfit(groupId: 741)));
-      await tester.pump();
-      await tester.pump();
+      const source = 745, created = 746;
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (request.method != 'GET') requests.add(request);
+        if (path.endsWith('/$created/move')) {
+          return jsonResponse(envelope(groupJson(created, 'Weekend', [1])));
+        }
+        if (request.method == 'PATCH') return jsonResponse(envelope({}));
+        if (request.method == 'POST') {
+          return jsonResponse(envelope({'group_id': created}));
+        }
+        if (path.endsWith('/$source')) {
+          return jsonResponse(envelope(groupJson(source, 'Source', [1, 2])));
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
 
-      await tester.tap(find.byIcon(Icons.favorite_border));
-      await tester.pump();
-      expect(find.byIcon(Icons.favorite), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.favorite));
-      await tester.pump();
-      expect(patches, 1);
-      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          OutfitDetailsPage(outfit: _outfit(groupId: source)),
+          overrides: [
+            outfitsProvider.overrideWith(
+              () => SeededOutfitsNotifier.groups([
+                group(source, 'Source', [1, 2]),
+              ], refreshReseeds: true),
+            ),
+          ],
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.more_horiz));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Move Version'));
+        await tester.pumpAndSettle();
 
-      patch.complete(jsonResponse(envelope(null), status: 500));
-      await tester.pump();
-      await tester.pump();
-      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-      expect(patches, 1);
-    }, () => client);
+        await tester.tap(find.byIcon(Icons.add));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Weekend');
+        await tester.pump();
+        await tester.tap(find.text('Move'));
+        await settleMove(tester);
+
+        expect(
+          requests.map((r) => r.method + r.url.path.split('/outfit').last),
+          ['POST', 'PATCH/$created', 'POST/$created/move'],
+        );
+        expect(jsonDecode(requests[1].body), {'name': 'Weekend'});
+        expect(find.byType(OutfitDetailsPage), findsOneWidget);
+        expect(find.text('Moved to “Weekend”'), findsOneWidget);
+      }, () => client);
+    });
+
+    /// Moves version 1 of a two-version group into "Target" while the move's
+    /// reply is lost; the list re-read then shows it in [listedGroupId].
+    Future<void> moveWithLostReply(
+      WidgetTester tester, {
+      required int source,
+      required int target,
+      required int listedGroupId,
+    }) async {
+      useTallSurface(tester);
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/$target/move')) {
+          throw http.ClientException('connection closed');
+        }
+        if (path.endsWith('/$source')) {
+          return jsonResponse(envelope(groupJson(source, 'Source', [1, 2])));
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+      final afterMove = [
+        if (listedGroupId == source) ...[
+          group(source, 'Source', [1, 2]),
+          group(target, 'Target', [5]),
+        ] else ...[
+          group(source, 'Source', [2]),
+          group(target, 'Target', [5, 1]),
+        ],
+      ];
+      final notifier = _ReseedingOutfits([
+        group(source, 'Source', [1, 2]),
+        group(target, 'Target', [5]),
+      ], afterRefresh: afterMove);
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          OutfitDetailsPage(outfit: _outfit(groupId: source)),
+          overrides: [outfitsProvider.overrideWith(() => notifier)],
+        );
+        await tester.pump();
+        await tester.pump();
+        await moveIntoTarget(tester);
+      }, () => client);
+    }
+
+    testWidgets('a lost reply whose move landed is shown as moved', (
+      tester,
+    ) async {
+      await moveWithLostReply(
+        tester,
+        source: 747,
+        target: 748,
+        listedGroupId: 748,
+      );
+      expect(find.text('Moved to “Target”'), findsOneWidget);
+      expect(find.text('1 / 2'), findsNothing);
+      expect(find.byType(AppDialog), findsNothing);
+    });
+
+    testWidgets('a lost reply that did not move says nothing moved for sure', (
+      tester,
+    ) async {
+      await moveWithLostReply(
+        tester,
+        source: 749,
+        target: 750,
+        listedGroupId: 749,
+      );
+      // Still listed in the source: a plain failure, not an unknown outcome.
+      expect(find.byType(AppDialog), findsOneWidget);
+      expect(find.textContaining('confirm whether'), findsNothing);
+      expect(find.text('1 / 2'), findsOneWidget);
+    });
+
+    testWidgets('the last version reopens Details on the target', (
+      tester,
+    ) async {
+      useTallSurface(tester);
+      const source = 743, target = 744;
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/$target/move')) {
+          return jsonResponse(envelope(groupJson(target, 'Target', [5, 1])));
+        }
+        if (path.endsWith('/$target')) {
+          return jsonResponse(envelope(groupJson(target, 'Target', [5, 1])));
+        }
+        if (path.endsWith('/$source')) {
+          return jsonResponse(envelope(groupJson(source, 'Source', [1])));
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          OutfitDetailsPage(outfit: _outfit(groupId: source)),
+          overrides: [
+            outfitsProvider.overrideWith(
+              () => SeededOutfitsNotifier.groups([
+                group(source, 'Source', [1]),
+                group(target, 'Target', [5]),
+              ], refreshReseeds: true),
+            ),
+          ],
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.more_horiz));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Move Version'));
+        await tester.pumpAndSettle();
+        // A group's only version has nothing to split from.
+        expect(find.byIcon(Icons.add), findsNothing);
+        await tester.tap(find.text('Target'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Move'));
+        await settleMove(tester);
+
+        // Shows the moved version within its new group.
+        expect(find.text('2 / 2'), findsOneWidget);
+        expect(find.text('Source'), findsNothing);
+      }, () => client);
+    });
   });
 
   group('regenerate', () {
@@ -1650,7 +1821,7 @@ void main() {
         await tester.pump();
         await openRegenerate(tester);
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.text('Regenerate').last);
+        await tester.tap(find.text('Regenerate Try-On').last);
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
       }, () => client);
@@ -1698,7 +1869,7 @@ void main() {
       await tester.pump();
       await openRegenerate(tester);
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Regenerate').last);
+      await tester.tap(find.text('Regenerate Try-On').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -1818,9 +1989,9 @@ void main() {
 
       /// Two taps inside one frame, before the first confirm is laid out.
       Future<void> doubleTap(WidgetTester tester) async {
-        await openImageOptions(tester);
-        await tester.tap(find.text('Generate Try-On').last);
-        await tester.tap(find.text('Generate Try-On').last);
+        await openVersionMenu(tester);
+        await tester.tap(_tryOnItem.last);
+        await tester.tap(_tryOnItem.last);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
       }
@@ -1865,7 +2036,7 @@ void main() {
         await http.runWithClient(() async {
           await openPage(tester);
           await doubleTap(tester);
-          await tester.tap(find.text('Regenerate').last);
+          await tester.tap(find.text('Regenerate Try-On').last);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           expect(keys, hasLength(1));
@@ -1906,10 +2077,10 @@ void main() {
           expect(confirmTitle, findsOneWidget);
 
           final keychain = storage.hold = Completer<void>();
-          await tester.tap(find.text('Regenerate').last);
+          await tester.tap(find.text('Regenerate Try-On').last);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 50));
-          await openImageOptions(tester);
+          await openRegenerate(tester);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 300));
           final confirmsWhileChecking = confirms.evaluate().length;
@@ -1954,7 +2125,7 @@ void main() {
             await openRegenerate(tester);
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 300));
-            await tester.tap(find.text('Regenerate').last);
+            await tester.tap(find.text('Regenerate Try-On').last);
             await pumpFor(tester, 1);
             expect(find.text('Failed to generate outfit'), findsOneWidget);
             await cancel(tester);
@@ -2187,7 +2358,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(dialog(tester).title, 'Regenerate this image?');
-        expect(dialog(tester).primaryLabel, 'Regenerate');
+        expect(dialog(tester).primaryLabel, 'Regenerate Try-On');
         expect(dialog(tester).destructive, isFalse);
         await cancel(tester);
         expect(regenerates, isEmpty);
@@ -2224,7 +2395,7 @@ void main() {
       await tester.pump();
       await openRegenerate(tester);
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Regenerate').last);
+      await tester.tap(find.text('Regenerate Try-On').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -2338,4 +2509,15 @@ void main() {
       );
     });
   });
+}
+
+/// Serves [seed], then [afterRefresh] from every refresh(): the list as the
+/// backend has it after a write whose reply was lost.
+class _ReseedingOutfits extends SeededOutfitsNotifier {
+  _ReseedingOutfits(super.seed, {required this.afterRefresh}) : super.groups();
+
+  final List<OutfitGroup> afterRefresh;
+
+  @override
+  Future<void> refresh() async => state = AsyncData(afterRefresh);
 }

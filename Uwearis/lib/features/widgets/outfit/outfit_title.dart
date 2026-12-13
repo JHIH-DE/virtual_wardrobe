@@ -1,3 +1,4 @@
+import '../../../data/outfit_group.dart';
 import '../../../data/style_type.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
@@ -15,6 +16,18 @@ String outfitDisplayTitle(
   final parts = [...seasons, ...style].where((s) => s.trim().isNotEmpty);
   if (parts.isEmpty) return l10n.myOutfit;
   return l10n.outfitTitle(outfitTagLabel(l10n, parts.first));
+}
+
+/// [group]'s title, as its card shows it (from its cover).
+String outfitGroupTitle(AppLocalizations l10n, OutfitGroup group) {
+  final cover = group.cover;
+  return outfitDisplayTitle(
+    l10n,
+    groupName: group.name,
+    name: cover?.name,
+    seasons: cover?.seasons ?? const [],
+    style: cover?.style ?? const [],
+  );
 }
 
 /// A season/style tag's display label. A value this build doesn't know is

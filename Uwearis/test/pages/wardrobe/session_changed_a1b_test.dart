@@ -265,27 +265,6 @@ final _entries = <_Entry>[
     },
   ),
   _Entry(
-    name: 'TodayOutfitPage._toggleFavorite',
-    overrides: [
-      dailyOutfitProvider.overrideWith(() => _FakeDailyOutfits([_todayOutfit])),
-      outfitsProvider.overrideWith(() => _FakeOutfits(const [])),
-    ],
-    open: (tester, root) => _pushPage(tester, root, const TodayOutfitPage()),
-    trigger: (tester) async {
-      await tester.tap(find.byIcon(Icons.favorite_border));
-      await tester.pump();
-      expect(find.byIcon(Icons.favorite), findsOneWidget, reason: 'optimistic');
-    },
-    isOwnRequest: (r) =>
-        r.method == 'PATCH' && r.url.path.endsWith('/outfit/1/10'),
-    okReply: () => jsonResponse(envelope({'outfit_id': 10, 'group_id': 1})),
-    failure: find.text('Failed to update favorite'),
-    rolledBack: (tester, c) {
-      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-      expect(c.read(dailyOutfitProvider).value!.single.isFavorite, isFalse);
-    },
-  ),
-  _Entry(
     name: 'handleRenameTrip',
     overrides: [
       tripsProvider.overrideWith(() => SeededTripsNotifier([_trip])),

@@ -1,13 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:uwearis/app/theme/app_colors.dart';
 import 'package:uwearis/core/providers/daily_outfit_provider.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
@@ -15,7 +12,6 @@ import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/core/providers/trips_provider.dart';
 import 'package:uwearis/core/providers/weather_provider.dart';
-import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/location_result.dart';
 import 'package:uwearis/data/daily_outfit_plan.dart';
@@ -23,17 +19,13 @@ import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/trip.dart';
 import 'package:uwearis/data/user_profile.dart';
-import 'package:uwearis/features/pages/common/login_page.dart';
 import 'package:uwearis/features/pages/settings/my_outfit_profile_page.dart';
 import 'package:uwearis/features/pages/settings/reference_photos_page.dart';
 import 'package:uwearis/features/pages/wardrobe/today_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_home_page.dart';
 import 'package:uwearis/features/widgets/common/carousel_dots_indicator.dart';
-import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/images/refreshable_network_image.dart';
 
-import '../../helpers/fake_auth.dart';
-import '../../helpers/mock_http.dart';
 import '../../helpers/widget_harness.dart';
 import 'package:uwearis/data/outfit_group.dart';
 import '../../helpers/seeded_notifiers.dart';
@@ -1144,293 +1136,4 @@ void main() {
       expect(find.text('Thursday, Sep 17'), findsOneWidget);
     },
   );
-
-  // F4: the latest-outfit fallback card's optimistic favorite racing an
-  // outfitsProvider refresh that read the server before the PATCH committed.
-  group('fallback favorite vs. an outfits refresh', () {
-    late bool serverFavorite;
-    late bool holdList;
-    late bool holdPatch;
-    late bool patchFails;
-    late http.Response? patchReply;
-    late List<Completer<void>> listGates;
-    late List<Completer<void>> patchGates;
-    late ProviderContainer container;
-
-    Map<String, dynamic> outfitJson(bool fav) => {
-      'outfit_id': 100,
-      'group_id': 100,
-      'group_type': 'general',
-      'status': 'completed',
-      'garment_ids': <int>[],
-      'result_image_url': 'https://example.com/my-outfit.jpg',
-      'season': <String>[],
-      'style': <String>[],
-      'is_favorite': fav,
-    };
-
-    setUp(() {
-      setUpFakeAuth();
-      serverFavorite = false;
-      holdList = false;
-      holdPatch = false;
-      patchFails = false;
-      patchReply = null;
-      listGates = [];
-      patchGates = [];
-    });
-
-    MockClient backend() => MockClient((request) async {
-      if (request.method == 'PATCH') {
-        final value =
-            (jsonDecode(request.body) as Map<String, dynamic>)['is_favorite']
-                as bool;
-        if (holdPatch) {
-          final gate = Completer<void>();
-          patchGates.add(gate);
-          await gate.future;
-        }
-        if (patchReply != null) return patchReply!;
-        if (patchFails) return jsonResponse({'success': false}, status: 500);
-        serverFavorite = value;
-        return jsonResponse(envelope(outfitJson(value)));
-      }
-      final snapshot = outfitJson(serverFavorite);
-      if (holdList) {
-        final gate = Completer<void>();
-        listGates.add(gate);
-        await gate.future;
-      }
-      return jsonResponse(
-        envelope({
-          'items': [
-            {
-              'group_id': 100,
-              'name': null,
-              'cover_outfit_id': null,
-              'outfits': [snapshot],
-            },
-          ],
-          'total': 1,
-          'page': 1,
-        }),
-      );
-    });
-
-    Future<void> settle(WidgetTester tester) async {
-      for (var i = 0; i < 5; i++) {
-        await tester.pump();
-      }
-    }
-
-    Future<void> release(
-      WidgetTester tester,
-      List<Completer<void>> gates,
-    ) async {
-      for (final gate in [...gates]) {
-        gate.complete();
-      }
-      gates.clear();
-      await settle(tester);
-    }
-
-    // The real OutfitsNotifier (its refresh goes through the guard).
-    Future<void> openHome(WidgetTester tester) async {
-      // Tall enough that the fallback card's heart is on screen.
-      tester.view.physicalSize = const Size(1200, 3000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await pumpApp(
-        tester,
-        WardrobeHomePage(now: () => DateTime(2026, 9, 17, 10)),
-        overrides: [
-          dailyOutfitProvider.overrideWith(
-            () => _FakeDailyOutfitNotifier(const []),
-          ),
-          weatherProvider.overrideWith(_FakeWeatherNotifier.new),
-          garmentsProvider.overrideWith(_FakeGarmentsNotifier.new),
-          profileProvider.overrideWith(_FakeProfileNotifier.new),
-          tripsProvider.overrideWith(_FakeTripsNotifier.new),
-        ],
-      );
-      container = ProviderScope.containerOf(
-        tester.element(find.byType(WardrobeHomePage)),
-      );
-      await settle(tester);
-    }
-
-    bool? providerFavorite() => outfitGroupCovers(
-      container.read(outfitsProvider).value ?? const [],
-    ).singleOrNull?.isFavorite;
-
-    testWidgets('favorite → stale refresh answers → PATCH succeeds: Outfits '
-        'ends favorited', (tester) async {
-      await http.runWithClient(() async {
-        await openHome(tester);
-        holdPatch = true;
-        await tester.tap(find.byIcon(Icons.favorite_border));
-        await settle(tester);
-        holdList = true;
-        final refresh = container.read(outfitsProvider.notifier).refresh();
-        await settle(tester);
-
-        await release(tester, listGates); // stale: not favorite
-        await refresh;
-        await release(tester, patchGates); // PATCH commits
-
-        expect(providerFavorite(), isTrue);
-      }, backend);
-    });
-
-    testWidgets("a failed PATCH's rollback doesn't undo a newer favorite "
-        'written meanwhile (Outfit Details)', (tester) async {
-      await http.runWithClient(() async {
-        await openHome(tester);
-        holdPatch = true;
-        patchFails = true;
-        await tester.tap(find.byIcon(Icons.favorite_border));
-        await settle(tester);
-
-        container
-            .read(outfitsProvider.notifier)
-            .updateOutfitFavorite(100, isFavorite: true);
-        await release(tester, patchGates); // ours fails
-
-        expect(providerFavorite(), isTrue);
-        await tester.tap(find.text('OK'));
-        await settle(tester);
-      }, backend);
-    });
-    // Finding #1 (A1-b): the heart's reply landing after its session ended.
-    group('a reply after the session ended', () {
-      final failed = find.text('Failed to update favorite');
-      final sessionExpired = find.text('Session Expired');
-
-      BuildContext homeContext(WidgetTester tester) =>
-          tester.element(find.byType(WardrobeHomePage));
-
-      Future<void> startFavorite(WidgetTester tester) async {
-        await openHome(tester);
-        holdPatch = true;
-        await tester.tap(find.byIcon(Icons.favorite_border));
-        await settle(tester);
-        expect(providerFavorite(), isTrue, reason: 'optimistic');
-        expect(patchGates, hasLength(1));
-      }
-
-      Future<void> closeDialogs(WidgetTester tester) async {
-        for (var i = 0; i < 4; i++) {
-          final buttons = find.byKey(AppDialog.dismissButtonKey);
-          if (buttons.evaluate().isEmpty) break;
-          await tester.tap(buttons.last);
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 500));
-        }
-        while (tester.takeException() != null) {}
-      }
-
-      Future<void> signOutTo(WidgetTester tester, Widget page) async {
-        final navigator = Navigator.of(homeContext(tester));
-        await clearSignedInSession();
-        unawaited(
-          navigator.pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => page),
-            (_) => false,
-          ),
-        );
-      }
-
-      testWidgets('session expired meanwhile: no error over Session Expired, '
-          'and the heart is rolled back', (tester) async {
-        await http.runWithClient(() async {
-          await startFavorite(tester);
-          unawaited(AuthExpiredHandler.handle(homeContext(tester)));
-          await settle(tester);
-          expect(sessionExpired, findsOneWidget);
-
-          await release(tester, patchGates);
-          await tester.pump(const Duration(milliseconds: 500));
-
-          final shown = {
-            'error': failed.evaluate().length,
-            'sessionExpired': sessionExpired.evaluate().length,
-            'heart': find.byIcon(Icons.favorite_border).evaluate().length,
-            'providerFavorite': providerFavorite(),
-          };
-          await closeDialogs(tester);
-          expect(shown, {
-            'error': 0,
-            'sessionExpired': 1,
-            'heart': 1,
-            'providerFavorite': false,
-          });
-        }, backend);
-      });
-
-      testWidgets('sign-out meanwhile: no error over the login page', (
-        tester,
-      ) async {
-        await http.runWithClient(() async {
-          await startFavorite(tester);
-          await signOutTo(tester, const LoginPage());
-          await tester.pump();
-          await release(tester, patchGates);
-          await tester.pump(const Duration(seconds: 1));
-          while (tester.takeException() != null) {}
-
-          final shown = {
-            'error': failed.evaluate().length,
-            'login': find.byType(LoginPage).evaluate().length,
-          };
-          await closeDialogs(tester);
-          expect(shown, {'error': 0, 'login': 1});
-        }, backend);
-      });
-
-      testWidgets('a reply after Home is gone touches nothing', (tester) async {
-        await http.runWithClient(() async {
-          await startFavorite(tester);
-          await signOutTo(tester, const Scaffold(body: Text('Signed out')));
-          await tester.pump(const Duration(seconds: 1));
-          await tester.pump(const Duration(seconds: 1));
-          await release(tester, patchGates);
-          await tester.pump(const Duration(seconds: 1));
-
-          expect(tester.takeException(), isNull);
-          expect(find.text('Signed out'), findsOneWidget);
-          expect(find.byType(AppDialog), findsNothing);
-        }, backend);
-      });
-
-      testWidgets("the same session's 500 still says so", (tester) async {
-        await http.runWithClient(() async {
-          await startFavorite(tester);
-          patchFails = true;
-          await release(tester, patchGates);
-
-          final shown = failed.evaluate().length;
-          await closeDialogs(tester);
-          expect(shown, 1);
-          expect(providerFavorite(), isFalse);
-        }, backend);
-      });
-
-      testWidgets("the same session's own expiry still goes to Session "
-          'Expired', (tester) async {
-        await http.runWithClient(() async {
-          await startFavorite(tester);
-          patchReply = http.Response('{}', 401);
-          await release(tester, patchGates);
-          await tester.pump(const Duration(milliseconds: 500));
-
-          final shown = {
-            'error': failed.evaluate().length,
-            'sessionExpired': sessionExpired.evaluate().length,
-          };
-          await closeDialogs(tester);
-          expect(shown, {'error': 0, 'sessionExpired': 1});
-        }, backend);
-      });
-    });
-  });
 }

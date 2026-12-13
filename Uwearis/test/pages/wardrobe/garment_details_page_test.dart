@@ -25,6 +25,7 @@ import 'package:uwearis/data/garment_sub_category.dart';
 import 'package:uwearis/data/top_details.dart';
 import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
+import 'package:uwearis/features/widgets/common/cards/card_corner_badge.dart';
 import 'package:uwearis/features/widgets/common/app_divider.dart';
 import 'package:uwearis/features/widgets/common/fields/app_text_field.dart';
 import 'package:uwearis/features/widgets/common/fields/picker_field.dart';
@@ -36,7 +37,6 @@ import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
 import 'package:uwearis/features/widgets/common/section_title.dart';
 import 'package:uwearis/features/widgets/garment/garment_image.dart';
 import 'package:uwearis/features/widgets/garment/garment_outfit_ideas_card.dart';
-import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../../helpers/fake_auth.dart';
 import '../../helpers/mock_http.dart';
@@ -128,7 +128,8 @@ void main() {
       expect(find.text('NAME'), findsOneWidget);
       expect(find.text('Do you own this item?'), findsOneWidget);
       expect(find.text('Select Color'), findsOneWidget);
-      // View Match sits in the image's bottom-left corner.
+      expect(find.byIcon(Icons.visibility), findsNothing, reason: 'hide');
+      // View Match sits in the image's bottom-right corner.
       final image = tester.getRect(find.byType(GarmentImage));
       final pill = tester.getRect(
         find.descendant(
@@ -136,9 +137,9 @@ void main() {
           matching: find.byType(TextButton),
         ),
       );
-      // Bottom-left, with the favorite heart's 12pt inset (image frame
+      // Bottom-right, 12pt from the image's edges (image frame
       // border aside).
-      expect(pill.left - image.left, closeTo(11, 0.5));
+      expect(image.right - pill.right, closeTo(11, 0.5));
       expect(image.bottom - pill.bottom, closeTo(11, 0.5));
       expect(find.text('Add to Closet'), findsNothing);
       expect(
@@ -1956,6 +1957,111 @@ void main() {
     });
   });
 
+  group('hide toggle', () {
+    Garment tee(int id) => Garment(
+      id: id,
+      name: 'Tee',
+      category: GarmentCategory.top,
+      subCategory: 'Tee',
+      uploadUrl: '',
+      objectName: '',
+      imageUrl: '',
+    );
+
+    Map<String, dynamic> teeJson(int id, {required bool hidden}) => {
+      'id': id,
+      'name': 'Tee',
+      'category': 'Top',
+      'sub_category': 'Tee',
+      'image_url': '',
+      'is_hidden': hidden,
+    };
+
+    testWidgets("the badge sits in the image's top-right corner and a tap "
+        'PATCHes is_hidden', (tester) async {
+      final patches = <Map<String, dynamic>>[];
+      final reply = Completer<http.Response>();
+      final client = MockClient((request) async {
+        if (request.method == 'PATCH' &&
+            request.url.path.endsWith('/garments/502')) {
+          patches.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return reply.future;
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+      await http.runWithClient(() async {
+        useTallSurface(tester);
+        await pumpApp(tester, GarmentDetailsPage(initialGarment: tee(502)));
+        await tester.pump();
+        await tester.pump();
+
+        final badge = find.byType(CardCornerBadge);
+        final image = tester.getRect(find.byType(GarmentImage));
+        final rect = tester.getRect(badge);
+        expect(image.right - rect.right, lessThan(16));
+        expect(rect.top - image.top, lessThan(16));
+        expect(find.byTooltip('Hide'), findsOneWidget);
+        CardCornerBadge widget() => tester.widget<CardCornerBadge>(badge);
+        expect(find.byIcon(Icons.visibility), findsOneWidget);
+        expect(widget().iconColor, AppColors.hintText);
+
+        await tester.tap(badge);
+        await tester.pump();
+        expect(patches, [
+          {'is_hidden': true},
+        ]);
+        expect(find.byTooltip('Unhide'), findsOneWidget, reason: 'optimistic');
+        expect(find.byIcon(Icons.visibility_off), findsOneWidget);
+        expect(widget().iconColor, AppColors.primary);
+        expect(widget().onTap, isNull, reason: 'disabled while in flight');
+
+        reply.complete(jsonResponse(envelope(teeJson(502, hidden: true))));
+        await tester.pump();
+        await tester.pump();
+        expect(find.byTooltip('Unhide'), findsOneWidget);
+        expect(widget().onTap, isNotNull);
+      }, () => client);
+    });
+
+    testWidgets('a failed PATCH rolls back and offers a retry', (tester) async {
+      var patches = 0;
+      final client = MockClient((request) async {
+        if (request.method == 'PATCH' &&
+            request.url.path.endsWith('/garments/503')) {
+          patches++;
+          return patches == 1
+              ? jsonResponse(envelope(null), status: 500)
+              : jsonResponse(envelope(teeJson(503, hidden: true)));
+        }
+        return jsonResponse(envelope({'items': []}));
+      });
+      await http.runWithClient(() async {
+        useTallSurface(tester);
+        await pumpApp(tester, GarmentDetailsPage(initialGarment: tee(503)));
+        await tester.pump();
+        await tester.pump();
+
+        await tester.tap(find.byType(CardCornerBadge));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(
+          find.text("Couldn't save this item. Please try again."),
+          findsOneWidget,
+        );
+        expect(find.byTooltip('Hide'), findsOneWidget, reason: 'rolled back');
+
+        await tester.tap(find.text('Retry'));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(patches, 2);
+        expect(find.byTooltip('Unhide'), findsOneWidget);
+      }, () => client);
+    });
+  });
+
   testWidgets('edit mode: the View Match button opens the Closet Match sheet, '
       'which runs it and shows the versatility result', (tester) async {
     final client = MockClient((request) async {
@@ -2381,13 +2487,13 @@ void main() {
           findsOneWidget,
         );
 
-        // A divider separates Similar in Your Closet from what's above it.
+        // No divider separates Similar in Your Closet from what's above it.
         expect(
           find.descendant(
             of: find.byType(BottomSheet),
             matching: find.byType(AppDivider),
           ),
-          findsOneWidget,
+          findsNothing,
         );
 
         await tester.tap(
@@ -2915,88 +3021,6 @@ void main() {
         expect(patches.single['is_owned'], isTrue);
         expect(question, findsOneWidget);
       }, () => _garmentBackend(notYet, patches));
-    });
-  });
-
-  group('favorite', () {
-    const saved = Garment(
-      id: 7001,
-      name: 'Oxford Shirt',
-      category: GarmentCategory.top,
-      subCategory: 'Shirt',
-      uploadUrl: '',
-      objectName: '',
-      imageUrl: '',
-    );
-
-    testWidgets('the heart sits in the image\'s bottom-right corner and '
-        'toggles is_favorite', (tester) async {
-      final patches = <Map<String, dynamic>>[];
-      await http.runWithClient(() async {
-        useTallSurface(tester);
-        await pumpApp(tester, const GarmentDetailsPage(initialGarment: saved));
-        await tester.pump();
-
-        final heart = find.byIcon(Icons.favorite_border);
-        final image = tester.getRect(find.byType(GarmentImage));
-        final disc = tester.getRect(
-          find.ancestor(of: heart, matching: find.byType(DecoratedBox)).first,
-        );
-        expect(image.right - disc.right, closeTo(11, 0.5));
-        expect(image.bottom - disc.bottom, closeTo(11, 0.5));
-
-        await tester.tap(heart);
-        await tester.pump();
-        expect(find.byIcon(Icons.favorite), findsOneWidget);
-        expect(patches, [
-          {'is_favorite': true},
-        ]);
-
-        await tester.tap(find.byIcon(Icons.favorite));
-        await tester.pump();
-        expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-        expect(patches.last, {'is_favorite': false});
-      }, () => _garmentBackend(saved, patches));
-    });
-
-    testWidgets('a failed toggle reverts the heart and says so', (
-      tester,
-    ) async {
-      final patches = <Map<String, dynamic>>[];
-      await http.runWithClient(() async {
-        useTallSurface(tester);
-        await pumpApp(tester, const GarmentDetailsPage(initialGarment: saved));
-        await tester.pump();
-
-        await tester.tap(find.byIcon(Icons.favorite_border));
-        await tester.pump();
-        await tester.pump();
-
-        expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-        expect(find.byIcon(Icons.favorite), findsNothing);
-        expect(
-          find.text(
-            AppLocalizations.of(
-              tester.element(find.byType(GarmentDetailsPage)),
-            ).failedToUpdateFavorite,
-          ),
-          findsOneWidget,
-        );
-      }, () => _garmentBackend(saved, patches, fail: true));
-    });
-
-    testWidgets('add mode has no heart', (tester) async {
-      await runWithEmptyCloset(() async {
-        useTallSurface(tester);
-        await pumpApp(
-          tester,
-          const GarmentDetailsPage(initialGarment: _draftGarment),
-        );
-        await tester.pump();
-
-        expect(find.byIcon(Icons.favorite_border), findsNothing);
-        expect(find.byIcon(Icons.favorite), findsNothing);
-      });
     });
   });
 
@@ -3630,223 +3654,7 @@ void main() {
       }, outfitBackend);
     });
   });
-  // F4: an optimistic favorite racing a garmentsProvider refresh that read
   // the server before the PATCH committed.
-  group('favorite vs. a closet refresh', () {
-    const id = 7101;
-    const garment = Garment(
-      id: id,
-      name: 'Oxford Shirt',
-      category: GarmentCategory.top,
-      subCategory: 'Shirt',
-      uploadUrl: '',
-      objectName: '',
-      imageUrl: '',
-    );
-
-    late bool serverFavorite;
-    late bool holdList;
-    late bool holdPatch;
-    late bool patchFails;
-    late List<Completer<void>> listGates;
-    late List<Completer<void>> patchGates;
-
-    Map<String, dynamic> garmentJson(bool fav) => {
-      'id': id,
-      'name': garment.name,
-      'category': garment.category.apiValue,
-      'sub_category': garment.subCategory,
-      'image_url': '',
-      'is_favorite': fav,
-    };
-
-    setUp(() {
-      serverFavorite = false;
-      holdList = false;
-      holdPatch = false;
-      patchFails = false;
-      listGates = [];
-      patchGates = [];
-    });
-
-    /// `GET /garments` answers with the server's favorite when the request
-    /// *arrives*; a PATCH commits only once released.
-    MockClient backend() => MockClient((request) async {
-      if (request.method == 'PATCH') {
-        final value =
-            (jsonDecode(request.body) as Map<String, dynamic>)['is_favorite']
-                as bool;
-        if (holdPatch) {
-          final gate = Completer<void>();
-          patchGates.add(gate);
-          await gate.future;
-        }
-        if (patchFails) return jsonResponse({'success': false}, status: 500);
-        serverFavorite = value;
-        return jsonResponse(envelope(garmentJson(value)));
-      }
-      if (request.url.path.endsWith('/garments')) {
-        final snapshot = garmentJson(serverFavorite);
-        if (holdList) {
-          final gate = Completer<void>();
-          listGates.add(gate);
-          await gate.future;
-        }
-        return jsonResponse(
-          envelope({
-            'items': [snapshot],
-            'total': 1,
-            'page': 1,
-            'size': 100,
-          }),
-        );
-      }
-      return jsonResponse(envelope({'items': []}));
-    });
-
-    Future<void> settle(WidgetTester tester) async {
-      for (var i = 0; i < 5; i++) {
-        await tester.pump();
-      }
-    }
-
-    late ProviderContainer container;
-
-    Future<void> open(WidgetTester tester, {bool favorite = false}) async {
-      serverFavorite = favorite;
-      useTallSurface(tester);
-      await pumpApp(
-        tester,
-        GarmentDetailsPage(
-          initialGarment: garment.copyWith(isFavorite: favorite),
-        ),
-      );
-      container = ProviderScope.containerOf(
-        tester.element(find.byType(GarmentDetailsPage)),
-      );
-      container.listen(garmentsProvider, (_, _) {});
-      await settle(tester);
-    }
-
-    bool? providerFavorite() => container
-        .read(garmentsProvider)
-        .value
-        ?.singleWhere((g) => g.id == id)
-        .isFavorite;
-
-    /// Taps the heart with its PATCH held, then starts a refresh that reads
-    /// the server before that PATCH commits.
-    Future<({Future<void> done})> tapThenRefresh(
-      WidgetTester tester, {
-      required IconData heart,
-    }) async {
-      holdPatch = true;
-      await tester.tap(find.byIcon(heart));
-      await settle(tester);
-      holdList = true;
-      final refresh = container.read(garmentsProvider.notifier).refresh();
-      await settle(tester);
-      return (done: refresh);
-    }
-
-    Future<void> release(
-      WidgetTester tester,
-      List<Completer<void>> gates,
-    ) async {
-      for (final gate in [...gates]) {
-        gate.complete();
-      }
-      gates.clear();
-      await settle(tester);
-    }
-
-    testWidgets('favorite → stale refresh answers → PATCH succeeds: the '
-        'closet ends favorited', (tester) async {
-      await http.runWithClient(() async {
-        await open(tester);
-        final refresh = (await tapThenRefresh(
-          tester,
-          heart: Icons.favorite_border,
-        )).done;
-
-        await release(tester, listGates); // stale: not favorite
-        await refresh;
-        await release(tester, patchGates); // PATCH commits
-
-        expect(providerFavorite(), isTrue);
-        expect(find.byIcon(Icons.favorite), findsOneWidget);
-      }, backend);
-    });
-
-    testWidgets('unfavorite → stale refresh answers → PATCH succeeds: the '
-        'closet ends unfavorited', (tester) async {
-      await http.runWithClient(() async {
-        await open(tester, favorite: true);
-        final refresh = (await tapThenRefresh(
-          tester,
-          heart: Icons.favorite,
-        )).done;
-
-        await release(tester, listGates); // stale: still favorite
-        await refresh;
-        await release(tester, patchGates);
-
-        expect(providerFavorite(), isFalse);
-      }, backend);
-    });
-
-    testWidgets('PATCH succeeds before the stale refresh answers: the '
-        'closet still ends favorited', (tester) async {
-      await http.runWithClient(() async {
-        await open(tester);
-        final refresh = (await tapThenRefresh(
-          tester,
-          heart: Icons.favorite_border,
-        )).done;
-
-        await release(tester, patchGates); // commits first
-        await release(tester, listGates); // then the stale reply lands
-        await refresh;
-
-        expect(providerFavorite(), isTrue);
-      }, backend);
-    });
-
-    testWidgets('a failed PATCH rolls back the closet and the heart', (
-      tester,
-    ) async {
-      await http.runWithClient(() async {
-        await open(tester);
-        patchFails = true;
-        await tester.tap(find.byIcon(Icons.favorite_border));
-        await settle(tester);
-
-        expect(providerFavorite(), isFalse);
-        expect(find.byIcon(Icons.favorite_border), findsOneWidget);
-      }, backend);
-    });
-
-    testWidgets("a failed PATCH's rollback doesn't undo a newer favorite "
-        'written meanwhile (another screen)', (tester) async {
-      await http.runWithClient(() async {
-        await open(tester);
-        holdPatch = true;
-        patchFails = true;
-        await tester.tap(find.byIcon(Icons.favorite_border)); // held; fails
-        await settle(tester);
-
-        // Another screen favorites it too, and its own request succeeded:
-        // the newer write. Our rollback (to unfavorited) must not undo it.
-        container
-            .read(garmentsProvider.notifier)
-            .updateFavoriteOptimistically(id, isFavorite: true);
-        await release(tester, patchGates); // our favorite's PATCH fails
-
-        expect(providerFavorite(), isTrue);
-      }, backend);
-    });
-  });
-
   // P2-1 batch 2: the confirm dialogs now come from showConfirmDialog. Each
   // keeps its texts and destructive style; cancelling sends nothing.
   group('confirm dialogs', () {

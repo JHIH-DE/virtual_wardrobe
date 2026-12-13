@@ -39,6 +39,10 @@ const backgroundNotFoundErrorCode = 'BACKGROUND_NOT_FOUND';
 /// nothing was charged.
 const baseModelFreeUsedErrorCode = 'BASE_MODEL_FREE_USED';
 
+/// 400 from an outfit move: the target group already has
+/// [OutfitGroup.maxVersions]; nothing moved.
+const outfitGroupVersionLimitErrorCode = 'OUTFIT_GROUP_VERSION_LIMIT';
+
 bool isInsufficientPoints(Object error) =>
     error is ApiException && error.errorCode == insufficientPointsErrorCode;
 

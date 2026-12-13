@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/data/outfit.dart';
+import 'package:uwearis/data/outfit_group.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
@@ -98,14 +99,42 @@ void main() {
       );
     });
 
-    test('a non-cover version takes favorite and tag edits', () {
+    test('moveOutfitVersion moves a version into an existing group', () {
+      return withOutfits(
+        [
+          _multiGroup(10, [1, 2]),
+          _group(3, 20),
+        ],
+        (c) async {
+          final target = OutfitGroup.fromJson(_multiGroup(20, [3, 1]));
+          c.read(outfitsProvider.notifier).moveOutfitVersion(1, target);
+          expect(versionIds(c, 10), [2]);
+          expect(versionIds(c, 20), [3, 1]);
+          // The moved cover's group falls back to what is left.
+          expect(outfitGroupCovers(c.read(outfitsProvider).value!).first.id, 2);
+        },
+      );
+    });
+
+    test('moveOutfitVersion drops an emptied source and adds a new group '
+        'first', () {
+      return withOutfits([_group(1, 10), _group(2, 20)], (c) async {
+        final outfits = c.read(outfitsProvider.notifier);
+        final target = OutfitGroup.fromJson(_group(1, 30));
+        outfits.moveOutfitVersion(1, target);
+        // Idempotent: the guard replays edits onto a later fetch.
+        outfits.moveOutfitVersion(1, target);
+        expect(c.read(outfitsProvider).value!.map((g) => g.groupId), [30, 20]);
+      });
+    });
+
+    test('a non-cover version takes tag edits', () {
       return withOutfits(
         [
           _multiGroup(10, [1, 2]),
         ],
         (c) async {
           final outfits = c.read(outfitsProvider.notifier);
-          outfits.updateOutfitFavorite(2, isFavorite: true);
           outfits.updateOutfitTags(
             2,
             style: const ['minimal'],
@@ -116,11 +145,10 @@ void main() {
             ),
           );
           final second = c.read(outfitsProvider).value!.single.versions.last;
-          expect(second.isFavorite, isTrue);
           expect(second.style, ['minimal']);
           expect(second.suitableTempMinC, 15);
           final first = c.read(outfitsProvider).value!.single.versions.first;
-          expect(first.isFavorite, isFalse);
+          expect(first.style, isNot(['minimal']));
         },
       );
     });

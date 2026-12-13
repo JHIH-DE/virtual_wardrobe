@@ -201,7 +201,7 @@ void main() {
     });
   });
 
-  test("a favorite toggle doesn't change which outfits hold the garment, "
+  test("a rename doesn't change which outfits hold the garment, "
       "so it doesn't re-fetch", () {
     return withBackend(() async {
       final outfit = backend.addOutfit(40, [_garmentId, 8]);
@@ -212,7 +212,7 @@ void main() {
       await OutfitService().updateOutfit(
         40,
         outfit['outfit_id'] as int,
-        isFavorite: true,
+        name: 'Renamed',
       );
       await _settle();
 

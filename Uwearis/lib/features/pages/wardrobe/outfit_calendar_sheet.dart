@@ -137,8 +137,7 @@ class _OutfitCalendarSheetContentState
     }
   });
 
-  /// A pin carries only part of its outfit (no favourite, tags or
-  /// temperature), so Outfit Details gets the full version from My Outfits,
+  /// A pin carries only part of its outfit (no tags or temperature), so Outfit Details gets the full version from My Outfits,
   /// re-read once if it isn't listed yet.
   Future<void> _openOutfit(Outfit pinned) async {
     var (version, group) = _listedVersion(pinned);

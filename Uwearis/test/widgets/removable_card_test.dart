@@ -7,7 +7,7 @@ import '../helpers/widget_harness.dart';
 
 void main() {
   testWidgets(
-    'the delete badge uses hintText, matching the favorite badge\'s neutral-state '
+    'the delete badge uses hintText, matching the photo-overlay family\'s neutral-state '
     'color — not the darker AppColors.icon',
     (tester) async {
       await pumpApp(

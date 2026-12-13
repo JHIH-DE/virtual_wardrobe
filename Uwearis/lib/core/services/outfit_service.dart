@@ -298,81 +298,11 @@ class OutfitService with BaseService {
     }
   }
 
-  /// Makes the user's own photo this outfit's image (free; replaces any
-  /// try-on). init-upload → PUT → complete, bound to the session it started
-  /// in: no step after it ended is sent ([SessionChangedException]).
-  Future<Outfit> uploadOutfitPhoto(
-    int groupId,
-    int outfitId,
-    String localPath,
-  ) async {
-    final ensureSession = sessionGuard();
-    debugLog('--- uploadOutfitPhoto: groupId=$groupId outfitId=$outfitId ---');
-    final base = '$_baseUrl/$groupId/$outfitId/photo';
-    final initRes = await withAuth(
-      (token) => http
-          .post(
-            Uri.parse('$base/init-upload'),
-            headers: authHeaders(token),
-            body: jsonEncode({'content_type': 'image/jpeg'}),
-          )
-          .timeout(const Duration(seconds: 15)),
-    );
-    final init = decodeMap(initRes, op: 'outfitPhotoInitUpload')['data'];
-    final uploadUrl = init is Map<String, dynamic>
-        ? init['upload_url'] as String?
-        : null;
-    final objectName = init is Map<String, dynamic>
-        ? init['object_name'] as String?
-        : null;
-    if (uploadUrl == null || objectName == null) {
-      throw Exception('outfitPhotoInitUpload: response missing upload data');
-    }
-    ensureSession();
-    await putJpegToSignedUrl(uploadUrl, localPath);
-    ensureSession();
-    final res = await withAuth(
-      (token) => http
-          .post(
-            Uri.parse('$base/complete'),
-            headers: authHeaders(token),
-            body: jsonEncode({'object_name': objectName}),
-          )
-          .timeout(const Duration(seconds: 30)),
-    );
-    final data = decodeMap(res, op: 'outfitPhotoComplete')['data'];
-    if (data is! Map<String, dynamic>) {
-      throw Exception('outfitPhotoComplete: response missing outfit data');
-    }
-    _groupCache.remove(groupId);
-    return Outfit.fromJson(data);
-  }
-
-  /// Drops the outfit's image (try-on or photo); it then shows as a garment
-  /// collage.
-  Future<Outfit> removeOutfitImage(int groupId, int outfitId) async {
-    debugLog('--- removeOutfitImage: groupId=$groupId outfitId=$outfitId ---');
-    final res = await withAuth(
-      (token) => http
-          .delete(
-            Uri.parse('$_baseUrl/$groupId/$outfitId/image'),
-            headers: authHeaders(token),
-          )
-          .timeout(const Duration(seconds: 15)),
-    );
-    final data = decodeMap(res, op: 'removeOutfitImage')['data'];
-    if (data is! Map<String, dynamic>) {
-      throw Exception('removeOutfitImage: response missing outfit data');
-    }
-    _groupCache.remove(groupId);
-    return Outfit.fromJson(data);
-  }
-
   Future<void> _deleteGroupQuietly(int groupId) async {
     try {
       await deleteGroup(groupId);
     } catch (e) {
-      debugLog('createManualOutfit: couldn\'t remove empty group $groupId: $e');
+      debugLog('couldn\'t remove empty group $groupId: $e');
     }
   }
 
@@ -501,7 +431,6 @@ class OutfitService with BaseService {
   Future<Outfit> updateOutfit(
     int groupId,
     int outfitId, {
-    bool? isFavorite,
     String? name,
     List<String>? style,
     List<String>? season,
@@ -510,7 +439,6 @@ class OutfitService with BaseService {
     debugLog('--- updateOutfit: groupId=$groupId outfitId=$outfitId ---');
     final uri = Uri.parse('$_baseUrl/$groupId/$outfitId');
     final payload = <String, dynamic>{
-      'is_favorite': ?isFavorite,
       'name': ?name,
       'style': ?style,
       'season': ?season,
@@ -605,6 +533,86 @@ class OutfitService with BaseService {
     decodeMap(res, op: 'updateGroup');
     _groupCache.remove(groupId);
   }
+
+  /// Moves [outfitIds] into the `general` group [targetGroupId]. Ids, images
+  /// and pins stay; with [deleteEmptySources] a group left with none is
+  /// deleted in the same call. Returns the target group after the move.
+  Future<OutfitGroup> moveOutfits(
+    int targetGroupId, {
+    required List<int> outfitIds,
+    bool deleteEmptySources = true,
+  }) async {
+    debugLog('--- moveOutfits: target=$targetGroupId outfitIds=$outfitIds ---');
+    final uri = Uri.parse('$_baseUrl/$targetGroupId/move');
+    final moved = outfitIds.toSet();
+    final Map<String, dynamic> envelope;
+    try {
+      final res = await withAuth(
+        (token) => http
+            .post(
+              uri,
+              headers: authHeaders(token),
+              body: jsonEncode({
+                'outfit_ids': outfitIds,
+                'delete_empty_sources': deleteEmptySources,
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+      envelope = decodeMap(res, op: 'moveOutfits');
+    } finally {
+      // Also after a lost reply: the move may have landed. Daily, pins and
+      // garment lists hold each outfit's old group_id.
+      _groupCache.remove(targetGroupId);
+      _groupCache.removeWhere(
+        (_, g) => g.versions.any((o) => moved.contains(o.id)),
+      );
+      _garmentLinkChanges.add(null);
+    }
+    final data = envelope['data'];
+    if (data is! Map<String, dynamic> || data['outfits'] is! List) {
+      throw Exception('moveOutfits: response missing outfits list');
+    }
+    final group = OutfitGroup.fromJson(data, groupId: targetGroupId);
+    _groupCache[targetGroupId] = group;
+    return group;
+  }
+
+  /// [moveOutfits] into a new group named [name]. It is named before the
+  /// move, which only names a target that has no name. Once the move is
+  /// sent, the group is dropped again only when the backend refused it
+  /// ([isMoveRefused]): after a lost reply or a gateway 5xx the outfit may
+  /// already be in it, and deleting the group would delete the outfit.
+  Future<OutfitGroup> moveOutfitsToNewGroup(
+    List<int> outfitIds, {
+    required String name,
+  }) async {
+    final ensureSession = sessionGuard();
+    final groupId = await createGroup();
+    try {
+      ensureSession();
+      await updateGroup(groupId, name: name);
+      ensureSession();
+    } on SessionChangedException {
+      rethrow;
+    } catch (_) {
+      // Still empty: nothing was moved yet.
+      unawaited(_deleteGroupQuietly(groupId));
+      rethrow;
+    }
+    try {
+      return await moveOutfits(groupId, outfitIds: outfitIds);
+    } on ApiException catch (e) {
+      if (isMoveRefused(e)) unawaited(_deleteGroupQuietly(groupId));
+      rethrow;
+    }
+  }
+
+  /// A move the backend definitely didn't apply: a 4xx, or a 5xx from the
+  /// backend itself (its own error_code; the move is one transaction). A
+  /// bare 5xx may come from a gateway after the move landed.
+  static bool isMoveRefused(ApiException e) =>
+      e.statusCode < 500 || e.errorCode != null;
 
   /// Cascades to every outfit (and its images) in the group.
   Future<void> deleteGroup(int groupId) async {

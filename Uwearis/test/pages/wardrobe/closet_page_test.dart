@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/data/garment.dart';
@@ -70,5 +71,66 @@ void main() {
     await tester.pump();
 
     expect(find.byType(CategorySelector), findsOneWidget);
+  });
+
+  testWidgets('hidden garments stay out until the eye button shows them, '
+      'and the count follows', (tester) async {
+    await pumpApp(
+      tester,
+      const ClosetPage(),
+      overrides: [
+        garmentsProvider.overrideWith(
+          () => SeededGarmentsNotifier([
+            _garment(1, GarmentCategory.top),
+            _garment(2, GarmentCategory.top).copyWith(isHidden: true),
+          ], refreshReseeds: true),
+        ),
+      ],
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Item 1'), findsOneWidget);
+    expect(find.text('Item 2'), findsNothing);
+    expect(find.text('1'), findsOneWidget, reason: 'title count');
+
+    await tester.tap(find.byTooltip('Show Hidden Items'));
+    await tester.pump();
+    expect(find.text('Item 2'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Item 2')).dx,
+      lessThan(tester.getTopLeft(find.text('Item 1')).dx),
+      reason: 'hidden garments come first',
+    );
+    expect(find.text('2'), findsOneWidget, reason: 'title count');
+    expect(find.byIcon(Icons.visibility), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Hide Hidden Items'));
+    await tester.pump();
+    expect(find.text('Item 2'), findsNothing);
+  });
+
+  testWidgets('a closet whose garments are all hidden says so and offers '
+      'to show them', (tester) async {
+    await pumpApp(
+      tester,
+      const ClosetPage(),
+      overrides: [
+        garmentsProvider.overrideWith(
+          () => SeededGarmentsNotifier([
+            _garment(1, GarmentCategory.top).copyWith(isHidden: true),
+          ], refreshReseeds: true),
+        ),
+      ],
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('All your garments are hidden'), findsOneWidget);
+    expect(find.text('No garments in Closet'), findsNothing);
+
+    await tester.tap(find.text('Show Hidden Items'));
+    await tester.pump();
+    expect(find.text('Item 1'), findsOneWidget);
   });
 }
