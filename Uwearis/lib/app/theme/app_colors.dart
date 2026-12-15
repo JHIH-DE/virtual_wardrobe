@@ -46,6 +46,11 @@ class AppColors {
   // dialog actions).
   static const Color accent = Color(0xFF6455C8);
 
+  // For things that can't be tapped (values, charts, badges,
+  // spinners); `accent` stays the tappable/selected colour.
+  static const Color emphasis = Color(0xFFFF5C20);
+  static const Color emphasisTint = Color(0x1FFF4596); // emphasis @12%
+
   // E.g. a selected filter chip's background.
   static const Color accentTint = Color(0x1F9966CC); // accent @12%
 
@@ -84,7 +89,7 @@ class AppColors {
   // are below 3:1 on `surface`, so slices always need a text label.
   static const List<Color> chartCategorical = [
     Color(0xFF2A78D6), // blue
-    Color(0xFFEB6834), // orange
+    Color(0xFFA0569A), // plum: orange would read as `emphasis` on the same page
     Color(0xFF1BAF7A), // aqua
     Color(0xFFEDA100), // yellow
     Color(0xFFE87BA4), // magenta

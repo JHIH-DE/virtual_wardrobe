@@ -94,8 +94,7 @@ Map<String, dynamic> _insights() => {
     'by_category': [
       _categoryRow('Top', 50),
       _categoryRow('Bottom', 10),
-      for (final c in ['Outer', 'One-piece', 'Shoes', 'Socks', 'Accessory'])
-        _categoryRow(c, 0),
+      for (final c in ['Outer', 'One-piece', 'Shoes']) _categoryRow(c, 0),
     ],
   },
   'styling': {'limited_combination_count': 0},
@@ -364,25 +363,15 @@ void main() {
     );
   });
 
-  testWidgets('its categories follow My Closet order after All', (
-    tester,
-  ) async {
+  testWidgets('its categories are the ones with garments, in My Closet '
+      'order after All', (tester) async {
     await openPage(tester);
     final row = tester.widget<ChipTabRow<GarmentCategory?>>(
       inUnstyled(find.byType(ChipTabRow<GarmentCategory?>)),
     );
     expect(
       [for (final t in row.tabs) row.labelOf(t)],
-      [
-        'All',
-        'Top',
-        'Bottom',
-        'Outer',
-        'One-piece',
-        'Shoes',
-        'Socks',
-        'Accessory',
-      ],
+      ['All', 'Top', 'Bottom'],
     );
   });
 
@@ -421,16 +410,10 @@ void main() {
     expect(tester.widget<SelectableChip>(palette).selected, isTrue);
   });
 
-  testWidgets('an empty category says it has no garments, never that '
-      'they are all styled', (tester) async {
+  testWidgets('a category without garments has no tab', (tester) async {
     await openPage(tester);
-    await run(tester, () async {
-      await tapUnstyledCategory(tester, 'Socks');
-      await tester.pump();
-    });
-    expect(find.text('No items in this category'), findsWidgets);
-    expect(find.text('All items are styled'), findsNothing);
-    expect(find.byType(UnstyledCarousel), findsNothing);
+    expect(_unstyledChip('One-piece'), findsNothing);
+    expect(_unstyledChip('Outer'), findsNothing);
   });
 
   testWidgets('a category with garments, all styled, says so', (tester) async {
@@ -979,9 +962,9 @@ void main() {
         });
         expect(tester.takeException(), isNull);
 
-        final socks = c.locale.languageCode == 'en' ? 'Socks' : '襪子';
+        final bottom = c.locale.languageCode == 'en' ? 'Bottom' : '下身';
         await run(tester, () async {
-          await tapUnstyledCategory(tester, socks);
+          await tapUnstyledCategory(tester, bottom);
           await tester.pump();
         });
         expect(tester.takeException(), isNull);

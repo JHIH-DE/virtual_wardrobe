@@ -62,7 +62,7 @@ class PointsAmount extends StatelessWidget {
                 width: size,
                 height: size,
                 colorFilter: const ColorFilter.mode(
-                  AppColors.accent,
+                  AppColors.emphasis,
                   BlendMode.srcIn,
                 ),
               ),

@@ -2,8 +2,8 @@
   "success": true,
   "message": "Wardrobe insights retrieved successfully",
   "data": {
-    "rules_version": 1,
-    "generated_at": "2026-12-14T14:37:08.292775+08:00",
+    "rules_version": 2,
+    "generated_at": "2026-12-15T11:56:42.205538+08:00",
     "summary": {
       "eligible_garment_count": 8,
       "valid_outfit_count": 3,
@@ -120,25 +120,29 @@
         },
         {
           "category": "Bottom",
-          "garment_count": 2,
+          "garment_count": 3,
           "neutral_count": 2,
           "families": [
+            {
+              "family": "blue",
+              "count": 2,
+              "colors": [
+                {
+                  "color": "blue",
+                  "count": 1
+                },
+                {
+                  "color": "navy",
+                  "count": 1
+                }
+              ]
+            },
             {
               "family": "brown",
               "count": 1,
               "colors": [
                 {
                   "color": "beige",
-                  "count": 1
-                }
-              ]
-            },
-            {
-              "family": "blue",
-              "count": 1,
-              "colors": [
-                {
-                  "color": "navy",
                   "count": 1
                 }
               ]
@@ -188,29 +192,6 @@
               ]
             }
           ]
-        },
-        {
-          "category": "Accessory",
-          "garment_count": 1,
-          "neutral_count": 0,
-          "families": [
-            {
-              "family": "blue",
-              "count": 1,
-              "colors": [
-                {
-                  "color": "blue",
-                  "count": 1
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "category": "Socks",
-          "garment_count": 0,
-          "neutral_count": 0,
-          "families": []
         },
         {
           "category": "One-piece",

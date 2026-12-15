@@ -126,7 +126,7 @@ class FilterButton extends StatelessWidget {
               width: _dotSize,
               height: _dotSize,
               decoration: const BoxDecoration(
-                color: AppColors.accent,
+                color: AppColors.emphasis,
                 shape: BoxShape.circle,
               ),
             ),

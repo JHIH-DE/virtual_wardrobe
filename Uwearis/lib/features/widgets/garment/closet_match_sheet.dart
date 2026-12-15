@@ -160,7 +160,7 @@ class ClosetMatchSheetContent extends StatelessWidget {
                     style: AppTextStyle.bold24.copyWith(
                       fontSize: 52,
                       height: 1,
-                      color: AppColors.accent,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   TextSpan(
@@ -183,7 +183,9 @@ class ClosetMatchSheetContent extends StatelessWidget {
             Expanded(
               child: Text(
                 versatility.label.localizedLabel(context),
-                style: AppTextStyle.bold20.copyWith(color: AppColors.accent),
+                style: AppTextStyle.bold20.copyWith(
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
           ],
@@ -253,7 +255,7 @@ class _VersatilityLevelBar extends StatelessWidget {
             child: Container(
               height: 8,
               decoration: BoxDecoration(
-                color: i < filled ? AppColors.accent : AppColors.borderSubtle,
+                color: i < filled ? AppColors.emphasis : AppColors.borderSubtle,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),

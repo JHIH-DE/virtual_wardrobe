@@ -181,14 +181,14 @@ void main() {
         tester.widget<ProfileAvatar>(find.byType(ProfileAvatar));
 
     testWidgets(
-      'an active subscription shows Uwearis Plus and an accent ring',
+      'an active subscription shows Uwearis Plus and an emphasis ring',
       (tester) async {
         await pumpWithExpiry(
           tester,
           DateTime.now().add(const Duration(days: 10)).toIso8601String(),
         );
         expect(find.text('Uwearis Plus'), findsOneWidget);
-        expect(avatar(tester).ringColor, AppColors.accent);
+        expect(avatar(tester).ringColor, AppColors.emphasis);
       },
     );
 

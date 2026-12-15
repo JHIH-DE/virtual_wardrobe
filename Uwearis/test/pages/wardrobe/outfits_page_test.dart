@@ -12,7 +12,7 @@ import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/features/pages/wardrobe/outfits_page.dart';
-import 'package:uwearis/features/widgets/outfit/outfit_insights_sheet.dart';
+import 'package:uwearis/features/pages/wardrobe/outfit_insights_page.dart';
 
 import '../../helpers/fake_auth.dart';
 import '../../helpers/widget_harness.dart';
@@ -94,9 +94,7 @@ void main() {
       expect(find.byTooltip('Outfit Insights'), findsNothing);
     });
 
-    testWidgets('opens Outfit Insights as a sheet over the Outfits tab', (
-      tester,
-    ) async {
+    testWidgets('opens Outfit Insights as a full-screen page', (tester) async {
       await pumpWithOutfits(tester, [
         Outfit(id: 1, imageUrl: '', garmentIds: const [1]),
       ]);
@@ -104,8 +102,13 @@ void main() {
       await tester.tap(find.byTooltip('Outfit Insights'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(OutfitInsightsSheetContent), findsOneWidget);
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(OutfitInsightsPage), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(OutfitsPage), findsNothing);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OutfitInsightsPage), findsNothing);
       expect(find.byType(OutfitsPage), findsOneWidget);
     });
 
@@ -124,7 +127,7 @@ void main() {
 
       await tester.tap(find.text('Not Now'));
       await tester.pumpAndSettle();
-      expect(find.byType(OutfitInsightsSheetContent), findsNothing);
+      expect(find.byType(OutfitInsightsPage), findsNothing);
       expect(find.byType(OutfitsPage), findsOneWidget);
     });
   });

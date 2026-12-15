@@ -37,7 +37,7 @@ class ProfileSummaryHeader extends StatelessWidget {
             showEditLabel: false,
             fallbackIconSize: 52,
             ringColor: (profile?.isSubscribed ?? false)
-                ? AppColors.accent
+                ? AppColors.emphasis
                 : null,
           ),
           const SizedBox(width: 16),
@@ -81,18 +81,18 @@ class _PlusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.accentTint,
+        color: AppColors.emphasisTint,
         borderRadius: BorderRadius.circular(AppDimens.pillRadius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.stars, size: 18, color: AppColors.accent),
+          const Icon(Icons.stars, size: 18, color: AppColors.emphasis),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
               AppLocalizations.of(context).pointsPlusTitle,
-              style: AppTextStyle.bold12.copyWith(color: AppColors.accent),
+              style: AppTextStyle.bold12.copyWith(color: AppColors.emphasis),
             ),
           ),
         ],

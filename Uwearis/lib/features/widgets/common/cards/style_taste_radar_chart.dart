@@ -59,7 +59,12 @@ class StyleTasteRadarChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final blockWidth = scaler.scale(_labelBlockWidth);
-    final blocks = _labelBlocks(scaler, blockWidth);
+    final blocks =
+        _labelBlocks(
+          scaler,
+          (axis) => _oneLineWidth(axis, scaler, blockWidth),
+        ) ??
+        _labelBlocks(scaler, (_) => blockWidth);
     if (blocks != null) {
       return SizedBox(
         width: size,
@@ -79,12 +84,33 @@ class StyleTasteRadarChart extends StatelessWidget {
     return _buildStacked();
   }
 
+  /// Wide enough for the title and value on one line each, never narrower
+  /// than [minWidth].
+  double _oneLineWidth(
+    StyleTasteRadarAxis axis,
+    TextScaler scaler,
+    double minWidth,
+  ) {
+    final title = _layoutText(axis.title, scaler, double.infinity);
+    final value = _layoutText(axis.valueLabel, scaler, double.infinity);
+    final width = math
+        .max(title.maxIntrinsicWidth, value.maxIntrinsicWidth)
+        .ceilToDouble();
+    title.dispose();
+    value.dispose();
+    return math.max(minWidth, width);
+  }
+
   /// Each label's rect beside its vertex, or null when any would overlap
   /// the plot or another label, or a title word doesn't fit the block.
-  List<Rect>? _labelBlocks(TextScaler scaler, double blockWidth) {
+  List<Rect>? _labelBlocks(
+    TextScaler scaler,
+    double Function(StyleTasteRadarAxis axis) widthOf,
+  ) {
     final rects = <Rect>[];
     for (var i = 0; i < axes.length; i++) {
       final axis = axes[i];
+      final blockWidth = widthOf(axis);
       if (longestLatinWordWidth(axis.title, _titleStyle, scaler) > blockWidth) {
         return null;
       }
@@ -181,7 +207,7 @@ class StyleTasteRadarChart extends StatelessWidget {
           axis.valueLabel,
           textAlign: TextAlign.center,
           maxLines: 1,
-          style: _titleStyle.copyWith(color: AppColors.accent),
+          style: _titleStyle.copyWith(color: AppColors.emphasis),
         ),
       ],
     );
@@ -232,7 +258,7 @@ class StyleTasteRadarChart extends StatelessWidget {
                       Text(axis.title, style: _titleStyle),
                       Text(
                         axis.valueLabel,
-                        style: _titleStyle.copyWith(color: AppColors.accent),
+                        style: _titleStyle.copyWith(color: AppColors.emphasis),
                       ),
                     ],
                   ),
@@ -300,18 +326,18 @@ class _RadarGridPainter extends CustomPainter {
     canvas.drawPath(
       dataPath,
       Paint()
-        ..color = AppColors.accentTint
+        ..color = AppColors.emphasisTint
         ..style = PaintingStyle.fill,
     );
     canvas.drawPath(
       dataPath,
       Paint()
-        ..color = AppColors.accent
+        ..color = AppColors.emphasis
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
 
-    final dotPaint = Paint()..color = AppColors.accent;
+    final dotPaint = Paint()..color = AppColors.emphasis;
     for (var i = 0; i < axisCount; i++) {
       canvas.drawCircle(pointAt(i, scores[i].clamp(0.0, 1.0)), 3, dotPaint);
     }

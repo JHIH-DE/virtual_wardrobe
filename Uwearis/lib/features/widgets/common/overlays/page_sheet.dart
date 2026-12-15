@@ -117,7 +117,7 @@ class PageSheetAction extends StatelessWidget {
                       dimension: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.accent,
+                        color: AppColors.emphasis,
                       ),
                     )
                   : Icon(

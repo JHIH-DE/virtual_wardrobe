@@ -453,18 +453,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t generate your virtual model. Please try again.'**
   String get virtualModelGenerateFailed;
 
-  /// No description provided for @outfitInsightsStyleTab.
-  ///
-  /// In en, this message translates to:
-  /// **'Style'**
-  String get outfitInsightsStyleTab;
-
-  /// No description provided for @outfitInsightsTemperatureTab.
-  ///
-  /// In en, this message translates to:
-  /// **'Temperature'**
-  String get outfitInsightsTemperatureTab;
-
   /// No description provided for @generateTryOnImageTitle.
   ///
   /// In en, this message translates to:
@@ -578,12 +566,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Color Palette'**
   String get wardrobeColorPalette;
-
-  /// No description provided for @wardrobeNeutralColors.
-  ///
-  /// In en, this message translates to:
-  /// **'Neutral Colors'**
-  String get wardrobeNeutralColors;
 
   /// No description provided for @wardrobeColorUnknown.
   ///
@@ -758,6 +740,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Style Insights'**
   String get styleTasteDetailsLabel;
+
+  /// No description provided for @showStyleInsights.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Style Insights'**
+  String get showStyleInsights;
+
+  /// No description provided for @hideStyleInsights.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Style Insights'**
+  String get hideStyleInsights;
 
   /// No description provided for @styleTasteRadarCardTitle.
   ///

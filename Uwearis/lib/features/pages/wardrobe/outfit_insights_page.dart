@@ -17,17 +17,16 @@ import '../../../data/style_taste.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/style_taste_dimension_localization.dart';
 import '../../../l10n/style_type_localization.dart';
-import '../common/app_divider.dart';
-import '../common/buttons/segmented_switch.dart';
-import '../common/cards/app_card_shell.dart';
-import '../common/cards/style_profile_pie_chart.dart';
-import '../common/cards/style_taste_radar_chart.dart';
-import '../common/images/app_spinner.dart';
-import '../common/overlays/app_dialog.dart';
-import '../common/overlays/error_state_widget.dart';
-import '../common/overlays/loading_overlay.dart';
-import '../common/overlays/page_sheet.dart';
-import 'temperature_coverage_card.dart';
+import '../../widgets/common/app_divider.dart';
+import '../../widgets/common/app_tool_bar.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
+import '../../widgets/common/cards/app_card_shell.dart';
+import '../../widgets/common/cards/style_profile_pie_chart.dart';
+import '../../widgets/common/cards/style_taste_radar_chart.dart';
+import '../../widgets/common/images/app_spinner.dart';
+import '../../widgets/common/overlays/error_state_widget.dart';
+import '../../widgets/common/overlays/loading_overlay.dart';
+import '../../widgets/outfit/temperature_coverage_card.dart';
 
 /// 503: a recent analysis failed and the backend won't retry it for a while.
 const _retryLaterErrorCode = 'STYLE_TASTE_RETRY_LATER';
@@ -35,26 +34,20 @@ const _retryLaterErrorCode = 'STYLE_TASTE_RETRY_LATER';
 bool _isRetryLater(Object error) =>
     error is ApiException && error.errorCode == _retryLaterErrorCode;
 
-Future<void> showOutfitInsightsSheet(BuildContext context) {
-  return pageSheet<void>(
-    context,
-    title: AppLocalizations.of(context).outfitInsights,
-    builder: (_) => const OutfitInsightsSheetContent(),
-  );
-}
+class OutfitInsightsPage extends ConsumerStatefulWidget {
+  const OutfitInsightsPage({super.key});
 
-class OutfitInsightsSheetContent extends ConsumerStatefulWidget {
-  const OutfitInsightsSheetContent({super.key});
+  static Future<void> open(BuildContext context) => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const OutfitInsightsPage()),
+  );
 
   @override
-  ConsumerState<OutfitInsightsSheetContent> createState() =>
-      _OutfitInsightsSheetContentState();
+  ConsumerState<OutfitInsightsPage> createState() => _OutfitInsightsPageState();
 }
 
-class _OutfitInsightsSheetContentState
-    extends ConsumerState<OutfitInsightsSheetContent> {
-  /// 0 = Style, 1 = Temperature.
-  int _tabIndex = 0;
+class _OutfitInsightsPageState extends ConsumerState<OutfitInsightsPage> {
+  bool _showStyleInsights = false;
 
   @override
   void initState() {
@@ -76,7 +69,7 @@ class _OutfitInsightsSheetContentState
   }
 
   /// `ErrorStateWidget` renders nothing for auth expiry, so without this the
-  /// sheet would go blank instead of prompting to log in again.
+  /// page would go blank instead of prompting to log in again.
   void _watchAuthExpiry<T>(ProviderListenable<AsyncValue<T>> provider) {
     ref.listenManual<AsyncValue<T>>(provider, (_, next) {
       if (isSettledAuthExpiry(next) && mounted) {
@@ -88,76 +81,48 @@ class _OutfitInsightsSheetContentState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SegmentedSwitch(
-          labels: [
-            l10n.outfitInsightsStyleTab,
-            l10n.outfitInsightsTemperatureTab,
-          ],
-          selectedIndex: _tabIndex,
-          onSelected: (i) => setState(() => _tabIndex = i),
-          expand: true,
+    return Scaffold(
+      backgroundColor: AppColors.pageBackground,
+      appBar: AppToolBar(title: l10n.outfitInsights),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          14,
+          20,
+          24 + MediaQuery.paddingOf(context).bottom,
         ),
-        const SizedBox(height: AppDimens.cardSpacing),
-        // IndexedStack keeps each tab's scroll position across switches.
-        Expanded(
-          child: IndexedStack(
-            index: _tabIndex,
-            sizing: StackFit.expand,
-            children: [_buildStyleTab(), _buildTemperatureTab()],
-          ),
-        ),
-      ],
+        children: [
+          _buildTemperatureCoverageCard(),
+          const SizedBox(height: AppDimens.sectionSpacing),
+          ..._buildStyleSection(l10n),
+        ],
+      ),
     );
   }
 
-  Widget _buildStyleTab() {
-    final l10n = AppLocalizations.of(context);
+  List<Widget> _buildStyleSection(AppLocalizations l10n) {
     final profileAsync = ref.watch(styleTasteProfileProvider);
-
-    var isInitialLoading = false;
-    final body = profileAsync.when(
-      loading: () {
-        isInitialLoading = true;
-        return const SizedBox.shrink();
-      },
-      error: (e, _) => ErrorStateWidget(
-        error: e,
-        message: _isRetryLater(e) ? l10n.outfitInsightsRetryLater : null,
-        onRetry: _isRetryLater(e)
-            ? null
-            : () => ref.read(styleTasteProfileProvider.notifier).refresh(),
-      ),
-      data: (profile) => _buildTabList([
+    return profileAsync.when(
+      loading: () => [
+        SizedBox(
+          height: 240,
+          child: LoadingOverlay(label: l10n.loadingOutfitInsightsEllipsis),
+        ),
+      ],
+      error: (e, _) => [
+        ErrorStateWidget(
+          error: e,
+          message: _isRetryLater(e) ? l10n.outfitInsightsRetryLater : null,
+          onRetry: _isRetryLater(e)
+              ? null
+              : () => ref.read(styleTasteProfileProvider.notifier).refresh(),
+        ),
+      ],
+      data: (profile) => [
         _buildRadarCard(profile.preferences),
         const SizedBox(height: AppDimens.sectionSpacing),
         _buildStyleProfileCard(),
-      ]),
-    );
-
-    return Stack(
-      children: [
-        Positioned.fill(child: body),
-        if (isInitialLoading)
-          Positioned.fill(
-            child: LoadingOverlay(label: l10n.loadingOutfitInsightsEllipsis),
-          ),
       ],
-    );
-  }
-
-  Widget _buildTemperatureTab() =>
-      _buildTabList([_buildTemperatureCoverageCard()]);
-
-  Widget _buildTabList(List<Widget> children) {
-    return ListView(
-      padding: EdgeInsets.only(
-        top: 4,
-        bottom: MediaQuery.paddingOf(context).bottom,
-      ),
-      children: children,
     );
   }
 
@@ -184,54 +149,59 @@ class _OutfitInsightsSheetContentState
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       blurRadius: 16,
       title: l10n.styleTasteRadarCardTitle,
-      actionIcon: preferences.isEmpty ? null : const Icon(Icons.info_outline),
-      actionTooltip: l10n.moreInfo,
-      onAction: () => _showStyleInsightsDialog(preferences),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Center(
-          child: StyleTasteRadarChart(
-            size: constraints.maxWidth,
-            axes: [
-              for (final preference in preferences)
-                StyleTasteRadarAxis(
-                  icon: preference.dimension.icon,
-                  title: preference.dimension.title(context),
-                  valueLabel: preference.dimension.poleLabel(
-                    context,
-                    preference.score,
-                  ),
-                  score: preference.score,
-                ),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) => Center(
+              child: StyleTasteRadarChart(
+                size: constraints.maxWidth,
+                axes: [
+                  for (final preference in preferences)
+                    StyleTasteRadarAxis(
+                      icon: preference.dimension.icon,
+                      title: preference.dimension.title(context),
+                      valueLabel: preference.dimension.poleLabel(
+                        context,
+                        preference.score,
+                      ),
+                      score: preference.score,
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showStyleInsightsDialog(List<StyleTastePreference> preferences) {
-    final l10n = AppLocalizations.of(context);
-    showDialog<void>(
-      context: context,
-      builder: (_) => AppDialog(
-        title: l10n.styleTasteDetailsLabel,
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          if (preferences.isNotEmpty) ...[
+            if (_showStyleInsights)
               for (var i = 0; i < preferences.length; i++) ...[
-                if (i > 0) const AppDivider(topSpacing: 12, bottomSpacing: 12),
+                AppDivider(topSpacing: i == 0 ? 16 : 12, bottomSpacing: 12),
                 _buildInsightRow(preferences[i]),
               ],
-            ],
-          ),
-        ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Center(
+                child: TextActionButton(
+                  TextAction(
+                    icon: _showStyleInsights
+                        ? Icons.expand_less
+                        : Icons.expand_more,
+                    label: _showStyleInsights
+                        ? l10n.hideStyleInsights
+                        : l10n.showStyleInsights,
+                    onPressed: () => setState(
+                      () => _showStyleInsights = !_showStyleInsights,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  /// Separate fetch, so a slow/failed request doesn't block the sheet.
+  /// Separate fetch, so a slow/failed request doesn't block the page.
   Widget _buildStyleProfileCard() {
     final l10n = AppLocalizations.of(context);
     final styleProfileAsync = ref.watch(styleProfileProvider);
@@ -413,7 +383,7 @@ class _OutfitInsightsSheetContentState
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(preference.dimension.icon, size: 20, color: AppColors.accent),
+        Icon(preference.dimension.icon, size: 20, color: AppColors.textPrimary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

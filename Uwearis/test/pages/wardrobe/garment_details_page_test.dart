@@ -1842,7 +1842,7 @@ void main() {
               (w.decoration! as BoxDecoration).color == color,
         );
         expect(find.text('3/10'), findsOneWidget);
-        expect(segments(AppColors.accent), findsNWidgets(3));
+        expect(segments(AppColors.emphasis), findsNWidgets(3));
         expect(segments(AppColors.borderSubtle), findsNWidgets(7));
       }, () => client);
     });

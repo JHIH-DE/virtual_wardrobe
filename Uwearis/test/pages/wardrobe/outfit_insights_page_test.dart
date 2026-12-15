@@ -12,15 +12,17 @@ import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/data/style_profile.dart';
 import 'package:uwearis/data/style_taste.dart';
 import 'package:uwearis/data/temperature_coverage.dart';
-import 'package:uwearis/features/widgets/common/buttons/circle_icon_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/segmented_switch.dart';
+import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
-import 'package:uwearis/features/widgets/outfit/outfit_insights_sheet.dart';
+import 'package:uwearis/features/pages/wardrobe/outfit_insights_page.dart';
+import 'package:uwearis/features/widgets/outfit/temperature_coverage_card.dart';
 import 'package:uwearis/l10n/generated/app_localizations_en.dart';
 
-import '../helpers/fake_auth.dart';
-import '../helpers/text_scale_harness.dart';
-import '../helpers/widget_harness.dart';
-import '../helpers/seeded_notifiers.dart';
+import '../../helpers/fake_auth.dart';
+import '../../helpers/text_scale_harness.dart';
+import '../../helpers/widget_harness.dart';
+import '../../helpers/seeded_notifiers.dart';
 
 final _l10n = AppLocalizationsEn();
 
@@ -135,13 +137,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  // ErrorStateWidget renders nothing for AuthExpiredException, so the sheet
+  // ErrorStateWidget renders nothing for AuthExpiredException, so the page
   // needs its own listener to prompt re-login.
   testWidgets('an AuthExpiredException on styleTasteProfileProvider shows the '
       'session-expired dialog instead of going blank', (tester) async {
     await pumpApp(
       tester,
-      const Scaffold(body: OutfitInsightsSheetContent()),
+      const OutfitInsightsPage(),
       overrides: [
         styleTasteProfileProvider.overrideWith(_FailingStyleTasteNotifier.new),
         styleProfileProvider.overrideWith(_EmptyStyleProfileNotifier.new),
@@ -168,9 +170,8 @@ void main() {
       Scaffold(
         body: ValueListenableBuilder<bool>(
           valueListenable: open,
-          builder: (_, isOpen, _) => isOpen
-              ? const OutfitInsightsSheetContent()
-              : const SizedBox.shrink(),
+          builder: (_, isOpen, _) =>
+              isOpen ? const OutfitInsightsPage() : const SizedBox.shrink(),
         ),
       ),
       overrides: [
@@ -197,7 +198,7 @@ void main() {
       '"Failed to Load"', (tester) async {
     await pumpApp(
       tester,
-      const Scaffold(body: OutfitInsightsSheetContent()),
+      const OutfitInsightsPage(),
       overrides: [
         styleTasteProfileProvider.overrideWith(
           _RetryLaterStyleTasteNotifier.new,
@@ -215,8 +216,8 @@ void main() {
     expect(find.text(_l10n.retry), findsNothing);
   });
 
-  group('tabs', () {
-    Future<void> pumpSheet(
+  group('sections', () {
+    Future<void> pumpPage(
       WidgetTester tester, {
       Size size = const Size(390, 844),
     }) async {
@@ -226,7 +227,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await pumpApp(
         tester,
-        const Scaffold(body: OutfitInsightsSheetContent()),
+        const OutfitInsightsPage(),
         overrides: [
           styleTasteProfileProvider.overrideWith(_SeededStyleTasteNotifier.new),
           styleProfileProvider.overrideWith(_EmptyStyleProfileNotifier.new),
@@ -237,27 +238,55 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('opens on Style; Temperature is not shown until selected', (
+    testWidgets('one list, no Style / Temperature switch: Outfits by '
+        'Temperature first, then Style Profile and Style Distribution', (
       tester,
     ) async {
-      await pumpSheet(tester);
+      await pumpPage(tester, size: const Size(390, 2400));
 
-      expect(find.text('Style Profile'), findsOneWidget);
-      expect(find.text(_l10n.styleProfileCardTitle), findsOneWidget);
-      expect(find.text(_l10n.temperatureCoverageCardTitle), findsNothing);
+      expect(find.byType(SegmentedSwitch), findsNothing);
+      final temperature = tester
+          .getTopLeft(find.text(_l10n.temperatureCoverageCardTitle))
+          .dy;
+      final radar = tester.getTopLeft(find.text('Style Profile')).dy;
+      final distribution = tester
+          .getTopLeft(find.text(_l10n.styleProfileCardTitle))
+          .dy;
+      expect(temperature, lessThan(radar));
+      expect(radar, lessThan(distribution));
+    });
 
-      await tester.tap(find.text('Temperature'));
-      await tester.pumpAndSettle();
+    testWidgets('the style section loads in place under the temperature '
+        'card', (tester) async {
+      await pumpApp(
+        tester,
+        const OutfitInsightsPage(),
+        overrides: [
+          styleTasteProfileProvider.overrideWith(
+            _PendingStyleTasteNotifier.new,
+          ),
+          styleProfileProvider.overrideWith(_EmptyStyleProfileNotifier.new),
+          outfitsProvider.overrideWith(() => SeededOutfitsNotifier(const [])),
+          temperatureCoverageProvider.overrideWith((ref) async => _coverage),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
 
       expect(find.text(_l10n.temperatureCoverageCardTitle), findsOneWidget);
+      expect(find.byType(LoadingOverlay), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(LoadingOverlay)).dy,
+        greaterThan(
+          tester.getBottomLeft(find.byType(TemperatureCoverageCard)).dy,
+        ),
+      );
       expect(find.text('Style Profile'), findsNothing);
     });
 
-    testWidgets('Temperature lists each band with only its count — no '
-        'header, add link or + icon', (tester) async {
-      await pumpSheet(tester);
-      await tester.tap(find.text('Temperature'));
-      await tester.pumpAndSettle();
+    testWidgets('Outfits by Temperature lists each band with only its count '
+        '— no header, add link or + icon', (tester) async {
+      await pumpPage(tester);
 
       for (final name in ['Freezing', 'Cool', 'Hot']) {
         expect(find.text(name), findsOneWidget);
@@ -271,84 +300,62 @@ void main() {
       expect(find.text('Outfits'), findsNothing);
       expect(find.textContaining('Add'), findsNothing);
       expect(find.byIcon(Icons.add_circle_outline), findsNothing);
-      expect(find.byType(InkWell), findsNothing);
-    });
-
-    testWidgets('each tab keeps its scroll position across switches', (
-      tester,
-    ) async {
-      await pumpSheet(tester, size: const Size(390, 500));
-      final styleList = find.byType(Scrollable).first;
-      await tester.drag(styleList, const Offset(0, -200));
-      await tester.pumpAndSettle();
-      final before = tester.state<ScrollableState>(styleList).position.pixels;
-      expect(before, greaterThan(0));
-
-      await tester.tap(find.text('Temperature'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Style'));
-      await tester.pumpAndSettle();
-
-      expect(
-        tester
-            .state<ScrollableState>(find.byType(Scrollable).first)
-            .position
-            .pixels,
-        before,
-      );
-    });
-
-    testWidgets('Style Insights live in the Style Profile info dialog, not '
-        'on the card', (tester) async {
-      await pumpSheet(tester, size: const Size(390, 2000));
-      expect(find.text('You mix styles freely.'), findsNothing);
-      expect(find.text(_l10n.styleTasteDetailsLabel), findsNothing);
-
-      await tester.tap(find.byTooltip(_l10n.moreInfo));
-      await tester.pumpAndSettle();
-      expect(find.text(_l10n.styleTasteDetailsLabel), findsOneWidget);
-      expect(find.text('You mix styles freely.'), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byType(AppDialog),
-          matching: find.text('Color Pairing'),
+          of: find.byType(TemperatureCoverageCard),
+          matching: find.byType(InkWell),
         ),
-        findsOneWidget,
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(TemperatureCoverageCard),
+          matching: find.byTooltip(_l10n.moreInfo),
+        ),
+        findsNothing,
       );
     });
 
-    testWidgets('both tab lists end clear of the bottom safe area', (
-      tester,
-    ) async {
-      tester.view.padding = const FakeViewPadding(bottom: 34);
-      addTearDown(tester.view.resetPadding);
-      await pumpSheet(tester);
-      final style = tester.widget<ListView>(find.byType(ListView).first);
-      expect((style.padding! as EdgeInsets).bottom, 34);
+    testWidgets('Style Insights unfold on the Style Profile card from Show '
+        'Style Insights, with no info button or dialog', (tester) async {
+      await pumpPage(tester, size: const Size(390, 2400));
+      expect(find.byTooltip(_l10n.moreInfo), findsNothing);
+      expect(find.text('You mix styles freely.'), findsNothing);
+      expect(find.text(_l10n.hideStyleInsights), findsNothing);
 
-      await tester.tap(find.text('Temperature'));
+      await tester.tap(find.text(_l10n.showStyleInsights));
       await tester.pumpAndSettle();
-      final temperature = tester.widget<ListView>(find.byType(ListView).last);
-      expect((temperature.padding! as EdgeInsets).bottom, 34);
+      expect(find.byType(AppDialog), findsNothing);
+      expect(find.text('You mix styles freely.'), findsOneWidget);
+      expect(find.text(_l10n.hideStyleInsights), findsOneWidget);
+      // The radar's own label plus the insight row's title.
+      expect(find.text('Color Pairing'), findsNWidgets(2));
+
+      await tester.tap(find.text(_l10n.hideStyleInsights));
+      await tester.pumpAndSettle();
+      expect(find.text('You mix styles freely.'), findsNothing);
+      expect(find.text(_l10n.showStyleInsights), findsOneWidget);
     });
 
-    testWidgets('the Temperature card has no info button', (tester) async {
-      await pumpSheet(tester);
-
-      await tester.tap(find.text('Temperature'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip(_l10n.moreInfo), findsNothing);
+    testWidgets('the list ends clear of the bottom safe area', (tester) async {
+      tester.view.padding = const FakeViewPadding(bottom: 34);
+      addTearDown(tester.view.resetPadding);
+      await pumpPage(tester);
+      final list = tester.widget<ListView>(find.byType(ListView).first);
+      expect((list.padding! as EdgeInsets).bottom, 24 + 34);
     });
   });
 
   group('enlarged text', () {
     setUpAll(loadAppFont);
     for (final c in layoutCases) {
-      testWidgets('both tabs lay out at ${describeCase(c)}', (tester) async {
+      testWidgets('every section lays out at ${describeCase(c)}', (
+        tester,
+      ) async {
         applyLayoutCase(tester, c);
         await pumpApp(
           tester,
-          const Scaffold(body: OutfitInsightsSheetContent()),
+          const OutfitInsightsPage(),
           overrides: [
             styleTasteProfileProvider.overrideWith(
               _SeededStyleTasteNotifier.new,
@@ -360,13 +367,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         final isEn = c.locale.languageCode == 'en';
-        final styleTab = isEn ? 'Style' : '風格';
-        final tempTab = isEn ? 'Temperature' : '溫度';
-        for (final tab in [styleTab, tempTab]) {
-          expect(isTruncated(tester, find.text(tab)), isFalse);
-          expectNoBrokenWords(tester, find.text(tab));
-        }
         expect(tester.takeException(), isNull);
+        final range = find.text(isEn ? '15–20°C' : '15~20°C');
+        expect(renderedLineCount(tester, range), 1);
+        expect(isTruncated(tester, find.text('Cool')), isFalse);
 
         // Radar axis titles stay whole, beside the plot or in its list.
         for (final title
@@ -374,26 +378,32 @@ void main() {
                 ? ['Style Balance', 'Color Pairing', 'Fit Preference']
                 : ['風格平衡', '色彩搭配', '版型偏好']) {
           final finder = find.text(title);
+          await tester.scrollUntilVisible(finder, 200);
           expect(finder, findsOneWidget);
           expect(isTruncated(tester, finder), isFalse);
           expectNoBrokenWords(tester, finder);
+          // At the default size every title sits beside its vertex on one line.
+          if (c.width == 390 && c.scale == 1.0) {
+            expect(renderedLineCount(tester, finder), 1);
+          }
         }
 
-        await tester.tap(find.byType(CircleIconButton));
+        final show = find.text(isEn ? 'Show Style Insights' : '顯示風格分析');
+        await tester.ensureVisible(show);
+        await tester.pumpAndSettle();
+        await tester.tap(show);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final title = find.text(isEn ? 'Fit Preference' : '版型偏好').last;
+        await tester.ensureVisible(title);
+        await tester.pumpAndSettle();
         expect(isTruncated(tester, title), isFalse);
         expectNoBrokenWords(tester, title);
-        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        final hide = find.text(isEn ? 'Hide Style Insights' : '收起風格分析');
+        await tester.ensureVisible(hide);
         await tester.pumpAndSettle();
-
-        await tester.tap(find.text(tempTab));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        final range = find.text(isEn ? '15–20°C' : '15~20°C');
-        expect(renderedLineCount(tester, range), 1);
-        expect(isTruncated(tester, find.text('Cool')), isFalse);
+        expect(isTruncated(tester, hide), isFalse);
+        expectNoBrokenWords(tester, hide);
       });
     }
   });

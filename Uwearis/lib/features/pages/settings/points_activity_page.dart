@@ -198,7 +198,7 @@ class _TransactionRow extends StatelessWidget {
               Text(
                 deltaText,
                 style: AppTextStyle.semibold16.copyWith(
-                  color: delta > 0 ? AppColors.accent : AppColors.textPrimary,
+                  color: delta > 0 ? AppColors.emphasis : AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 2),

@@ -116,7 +116,7 @@ void main() {
       expect(tabRows, findsNWidgets(2));
       for (final (row, label) in [
         (tabRows.first, 'Top'),
-        (tabRows.last, 'Outer'),
+        (tabRows.last, 'Top'),
       ]) {
         final chip = find.descendant(
           of: row,

@@ -36,7 +36,7 @@ const _userA = 990001;
 const _userB = 990002;
 const _jacket = 5;
 const _sneakers = 6;
-const _cap = 8;
+const _shorts = 8;
 
 /// The seed was given real photos (`--image-objects`): check the image cache.
 const _realImages = bool.fromEnvironment('WI_E2E_REAL_IMAGES');
@@ -281,7 +281,7 @@ void main() {
     );
     _check(
       'cards in created order',
-      _cardIds(t).join(',') == '$_jacket,$_sneakers,$_cap',
+      _cardIds(t).join(',') == '$_jacket,$_sneakers,$_shorts',
       _cardIds(t),
     );
 
@@ -389,17 +389,27 @@ void main() {
     );
     await GarmentService().setHidden(_jacket, isHidden: true);
     _check(
-      'hide jacket → Outer has no items',
-      await _waitFor(t, () => _shows(find.text('No items in this category'))),
+      'hide jacket → Outer tab gone, Not Yet Styled back on All',
+      await _waitFor(
+        t,
+        () =>
+            !_shows(
+              _inCard(
+                'Not Yet Styled',
+                find.widgetWithText(SelectableChip, 'Outer'),
+              ),
+            ) &&
+            _shows(find.text('2 items')),
+      ),
     );
     _check('… Overview total 7', await _overviewShows(t, '7'));
     _check(
-      '… Not Yet Styled still on Outer',
+      '… Not Yet Styled on All',
       t
           .widget<SelectableChip>(
             _inCard(
               'Not Yet Styled',
-              find.widgetWithText(SelectableChip, 'Outer'),
+              find.widgetWithText(SelectableChip, 'All'),
             ),
           )
           .selected,
@@ -417,11 +427,18 @@ void main() {
     );
     await GarmentService().setHidden(_jacket, isHidden: false);
     _check(
-      'unhide → jacket back',
-      await _waitFor(t, () => _shows(find.text('Patchwork Jacket'))),
+      'unhide → jacket back, still on All',
+      await _waitFor(t, () => _shows(find.text('Patchwork Jacket'))) &&
+          t
+              .widget<SelectableChip>(
+                _inCard(
+                  'Not Yet Styled',
+                  find.widgetWithText(SelectableChip, 'All'),
+                ),
+              )
+              .selected,
     );
 
-    await _tapUnstyledCategory(t, 'All');
     final group = await OutfitService().createGroup();
     await OutfitService().createManualOutfit(
       garmentIds: [_jacket, _sneakers],
@@ -434,8 +451,8 @@ void main() {
       _cardIds(t),
     );
     _check(
-      '… only the cap is left',
-      _cardIds(t).join(',') == '$_cap',
+      '… only the shorts are left',
+      _cardIds(t).join(',') == '$_shorts',
       _cardIds(t),
     );
     await OutfitService().deleteGroup(group);
@@ -498,21 +515,21 @@ void main() {
     }
 
     _check(
-      'B sees its own counts (178)',
+      'B sees its own counts (173)',
       await _waitFor(
         t,
-        () => _shows(_inCard('Wardrobe Overview', find.text('178'))),
+        () => _shows(_inCard('Wardrobe Overview', find.text('173'))),
         eachFrame: watchForA,
       ),
     );
     await _toBottom(t);
     await _waitFor(
       t,
-      () => _shows(find.text('176 items')),
+      () => _shows(find.text('171 items')),
       eachFrame: watchForA,
     );
     _check('no frame showed account A', !leaked);
-    _check('B Not Yet Styled total 176', _shows(find.text('176 items')));
+    _check('B Not Yet Styled total 171', _shows(find.text('171 items')));
 
     // Paging past 100: scroll to the end until everything is loaded.
     final container = ProviderScope.containerOf(
@@ -526,8 +543,8 @@ void main() {
       await _idle(t, 300);
     }
     final loaded = [for (final g in list()!.items) g.id];
-    _check('paged to the end: 176 loaded', loaded.length == 176, loaded.length);
-    _check('no duplicate id across pages', loaded.toSet().length == 176);
+    _check('paged to the end: 171 loaded', loaded.length == 171, loaded.length);
+    _check('no duplicate id across pages', loaded.toSet().length == 171);
     // B's Tops are ids 12–143; 12 and 13 are in its one outfit.
     _check(
       'order is created_at ASC, id ASC',

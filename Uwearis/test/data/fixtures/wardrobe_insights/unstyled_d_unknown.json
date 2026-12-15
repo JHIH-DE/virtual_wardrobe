@@ -12,8 +12,8 @@
         "color": "Teal-ish",
         "color_key": "blue",
         "color_family": "blue",
-        "image_url": "https://storage.googleapis.com/example-bucket/b7c8f8f8b3bc4165959d5e3847517fd3.webp?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Expires=3600&X-Goog-Signature=redacted",
-        "image_cache_key": "dbb68579b65b644bb899203b",
+        "image_url": "https://storage.googleapis.com/example-bucket/5aef5425b2b8464f9f6a09c7d7c37c63.webp?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Signature=redacted",
+        "image_cache_key": "424991455c405a1a34bea7fe",
         "created_at": "2026-12-01T12:10:00"
       },
       {
@@ -25,8 +25,8 @@
         "color": "Black",
         "color_key": "black",
         "color_family": "black",
-        "image_url": "https://storage.googleapis.com/example-bucket/2e01131d566d429e82d77c4ce8369a16.webp?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Expires=3600&X-Goog-Signature=redacted",
-        "image_cache_key": "882949e17673652654b27383",
+        "image_url": "https://storage.googleapis.com/example-bucket/46fbc3304d8947068e3e7319c98b5203.webp?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Signature=redacted",
+        "image_cache_key": "34a3eb5571e28a7dfc440ae7",
         "created_at": "2026-12-01T12:11:00"
       }
     ],

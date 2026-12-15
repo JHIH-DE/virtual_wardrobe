@@ -42,15 +42,21 @@ class WardrobeInsightsPage extends ConsumerStatefulWidget {
   const WardrobeInsightsPage({super.key});
 
   /// Color Palette's and Unstyled's categories, in My Closet's order; All
-  /// (null) first.
+  /// (null) first. Socks and accessories are left out of the whole page (the
+  /// backend doesn't count them either).
   static const paletteCategories = [
     GarmentCategory.top,
     GarmentCategory.bottom,
     GarmentCategory.outer,
     GarmentCategory.onePiece,
     GarmentCategory.shoes,
-    GarmentCategory.socks,
-    GarmentCategory.accessory,
+  ];
+
+  /// The [paletteCategories] that hold a garment: a category tab is shown
+  /// only when it has something to show.
+  static List<GarmentCategory> categoriesIn(WardrobeInsights insights) => [
+    for (final c in paletteCategories)
+      if (insights.colorsIn(c).garmentCount > 0) c,
   ];
 
   /// Colours listed before Show All Colors.
@@ -217,6 +223,13 @@ class _WardrobeInsightsPageState extends ConsumerState<WardrobeInsightsPage>
       }
       return const Center(child: AppSpinner());
     }
+    // Unstyled's picked category that has emptied (its tab is gone) is dropped
+    // for All, and stays dropped if it fills again.
+    final unstyledCategory = _unstyledCategory;
+    if (unstyledCategory != null &&
+        !WardrobeInsightsPage.categoriesIn(value).contains(unstyledCategory)) {
+      _unstyledCategory = null;
+    }
     return RefreshIndicator(
       onRefresh: _refresh,
       color: AppColors.primary,
@@ -357,7 +370,7 @@ class _WardrobeOverviewCard extends StatelessWidget {
             FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: fraction.clamp(0.0, 1.0),
-              child: const ColoredBox(color: AppColors.primary),
+              child: const ColoredBox(color: AppColors.emphasis),
             ),
           ],
         ),
@@ -454,6 +467,13 @@ class _ColorPaletteCardState extends State<_ColorPaletteCard> {
 
   @override
   Widget build(BuildContext context) {
+    final categories = WardrobeInsightsPage.categoriesIn(widget.insights);
+    // A picked category that has emptied (its tab is gone) is dropped for All,
+    // and stays dropped if it fills again.
+    if (_category != null && !categories.contains(_category)) {
+      _category = null;
+      _showAllColors = false;
+    }
     final category = _category;
     final distribution = category == null
         ? widget.insights.colors
@@ -467,7 +487,8 @@ class _ColorPaletteCardState extends State<_ColorPaletteCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _InsightCategoryTabs(
-            selected: _category,
+            categories: categories,
+            selected: category,
             inset: _inset,
             onSelected: (c) => setState(() {
               _category = c;
@@ -497,7 +518,6 @@ class _ColorPaletteCardState extends State<_ColorPaletteCard> {
     final shown = collapsible && !_showAllColors
         ? WardrobeInsightsPage.collapsedColorCount
         : colors.length;
-    final neutralRate = distribution.neutralRate;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -521,28 +541,6 @@ class _ColorPaletteCardState extends State<_ColorPaletteCard> {
               ),
             ),
           ),
-        const AppDivider(spacing: 16),
-        Semantics(
-          label:
-              '${_l10n.wardrobeNeutralColors}, '
-              '${_formatPercent(context, neutralRate ?? 0)}',
-          excludeSemantics: true,
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _l10n.wardrobeNeutralColors,
-                  style: AppTextStyle.medium14,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                _formatPercent(context, neutralRate ?? 0),
-                style: AppTextStyle.bold14,
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -550,11 +548,13 @@ class _ColorPaletteCardState extends State<_ColorPaletteCard> {
 
 /// A section's own category tabs (All first), in My Closet's order.
 class _InsightCategoryTabs extends StatelessWidget {
+  final List<GarmentCategory> categories;
   final GarmentCategory? selected;
   final ValueChanged<GarmentCategory?> onSelected;
   final double inset;
 
   const _InsightCategoryTabs({
+    required this.categories,
     required this.selected,
     required this.onSelected,
     required this.inset,
@@ -573,7 +573,7 @@ class _InsightCategoryTabs extends StatelessWidget {
       height: height,
       child: ChipTabRow<GarmentCategory?>(
         variant: ChipTabRowVariant.sheet,
-        tabs: const [null, ...WardrobeInsightsPage.paletteCategories],
+        tabs: [null, ...categories],
         selected: selected,
         labelOf: (c) => c?.localizedLabel(context) ?? l10n.filterAll,
         onSelected: onSelected,
@@ -856,6 +856,7 @@ class _UnstyledGarmentsCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _InsightCategoryTabs(
+                categories: WardrobeInsightsPage.categoriesIn(insights),
                 selected: category,
                 inset: _inset,
                 onSelected: onCategoryChanged,

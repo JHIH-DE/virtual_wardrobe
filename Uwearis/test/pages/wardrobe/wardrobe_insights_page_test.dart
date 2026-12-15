@@ -82,13 +82,7 @@ Map<String, dynamic> _insights({
               _family('brown', {'beige': 1}),
               _family('unknown', {'unknown': 1}),
             ]),
-            for (final c in [
-              'Outer',
-              'Shoes',
-              'Accessory',
-              'Socks',
-              'One-piece',
-            ])
+            for (final c in ['Outer', 'Shoes', 'One-piece'])
               _category(c, 0, []),
           ],
     },
@@ -275,8 +269,8 @@ void main() {
       expect(find.text('30%'), findsOneWidget, reason: 'black 3/10');
       expect(find.text('20%'), findsOneWidget, reason: 'navy 2/10');
       expect(find.text('10%'), findsNWidgets(4));
-      expect(find.text('Neutral Colors'), findsOneWidget);
-      expect(find.text('70%'), findsOneWidget, reason: 'neutral 7/10');
+      expect(find.text('Neutral Colors'), findsNothing);
+      expect(find.text('70%'), findsNothing, reason: 'no neutral share');
       expect(find.text('Navy Blue'), findsNothing, reason: 'no families');
     });
 
@@ -298,7 +292,7 @@ void main() {
     });
 
     testWidgets('switching category uses the same response — no new '
-        'request — and its own neutral share', (tester) async {
+        'request', (tester) async {
       final backend = await openPage(tester, _insights());
       expect(backend.calls, 1);
 
@@ -310,57 +304,99 @@ void main() {
       expect(listedColors(tester), ['navy', 'beige', 'unknown']);
       expect(find.text('50%'), findsOneWidget, reason: 'navy 2/4');
       expect(find.text('25%'), findsNWidgets(2));
-      expect(find.text('75%'), findsOneWidget, reason: 'neutral 3/4');
       expect(find.text('Show All Colors (7)'), findsNothing);
 
       await tester.tap(inPalette(find.widgetWithText(SelectableChip, 'Top')));
       await tester.pump();
       expect(listedColors(tester), ['black', 'white', 'blue', 'multicolor']);
-      expect(find.text('67%'), findsOneWidget, reason: 'neutral 4/6');
       expect(backend.calls, 1);
     });
 
-    testWidgets('categories follow My Closet order after All', (tester) async {
-      await openPage(tester, _insights());
+    List<String> paletteTabs(WidgetTester tester) {
       final row = tester.widget<ChipTabRow<GarmentCategory?>>(
         inPalette(find.byType(ChipTabRow<GarmentCategory?>)),
       );
-      expect(
-        [for (final t in row.tabs) row.labelOf(t)],
-        [
-          'All',
-          'Top',
-          'Bottom',
-          'Outer',
-          'One-piece',
-          'Shoes',
-          'Socks',
-          'Accessory',
-        ],
-      );
-    });
+      return [for (final t in row.tabs) row.labelOf(t)];
+    }
 
-    testWidgets('an empty category shows a local empty state; the rest of '
-        'the page stays', (tester) async {
-      await openPage(tester, _insights());
-      await tester.scrollUntilVisible(
-        inPalette(find.widgetWithText(SelectableChip, 'Socks')),
-        100,
-        scrollable: find.descendant(
-          of: inPalette(find.byType(ChipTabRow<GarmentCategory?>)),
-          matching: find.byType(Scrollable),
+    testWidgets('categories follow My Closet order after All', (tester) async {
+      await openPage(
+        tester,
+        _insights(
+          byCategory: [
+            for (final c in ['Top', 'Bottom', 'Outer', 'Shoes', 'One-piece'])
+              _category(c, 1, [
+                _family('black', {'black': 2}),
+              ]),
+          ],
         ),
       );
-      await tester.ensureVisible(
-        inPalette(find.widgetWithText(SelectableChip, 'Socks')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(inPalette(find.widgetWithText(SelectableChip, 'Socks')));
+      expect(paletteTabs(tester), [
+        'All',
+        'Top',
+        'Bottom',
+        'Outer',
+        'One-piece',
+        'Shoes',
+      ]);
+    });
+
+    testWidgets('a category without garments has no tab', (tester) async {
+      await openPage(tester, _insights());
+      expect(paletteTabs(tester), ['All', 'Top', 'Bottom']);
+    });
+
+    testWidgets('a picked category that empties falls back to All and '
+        'stays there; the page stays', (tester) async {
+      final backend = await openPage(tester, _insights());
+      await tester.tap(inPalette(find.widgetWithText(SelectableChip, 'Top')));
       await tester.pump();
-      expect(find.text('No items in this category'), findsOneWidget);
-      expect(find.byType(ColorBand), findsNothing);
-      expect(find.text('Neutral Colors'), findsNothing);
+      expect(listedColors(tester), ['black', 'white', 'blue', 'multicolor']);
+
+      backend.body = _insights(
+        byCategory: [
+          _category('Bottom', 3, [
+            _family('blue', {'navy': 2}),
+            _family('brown', {'beige': 1}),
+            _family('unknown', {'unknown': 1}),
+          ]),
+        ],
+      );
+      await http.runWithClient(() async {
+        await tester
+            .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+            .onRefresh();
+        await tester.pump();
+      }, () => backend.client);
+      expect(paletteTabs(tester), ['All', 'Bottom']);
+      expect(
+        tester
+            .widget<SelectableChip>(
+              inPalette(find.widgetWithText(SelectableChip, 'All')),
+            )
+            .selected,
+        isTrue,
+      );
+      expect(find.byType(ColorBand), findsOneWidget);
       expect(find.text('Wardrobe Overview'), findsOneWidget);
+
+      // Top fills again: its tab is back, the palette stays on All.
+      backend.body = _insights();
+      await http.runWithClient(() async {
+        await tester
+            .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+            .onRefresh();
+        await tester.pump();
+      }, () => backend.client);
+      expect(paletteTabs(tester), ['All', 'Top', 'Bottom']);
+      expect(
+        tester
+            .widget<SelectableChip>(
+              inPalette(find.widgetWithText(SelectableChip, 'All')),
+            )
+            .selected,
+        isTrue,
+      );
     });
 
     testWidgets('a colour under 1% reads <1%, not 0%', (tester) async {
@@ -383,11 +419,6 @@ void main() {
         findsOneWidget,
         reason: 'the colour rows add up to 100 with red as <1%',
       );
-      expect(
-        find.text('99%'),
-        findsOneWidget,
-        reason: 'neutral 299/300 is not all of them',
-      );
     });
 
     testWidgets('shares never round to 0% or 100% that they are not', (
@@ -407,11 +438,7 @@ void main() {
         ),
       );
       expect(find.text('99%'), findsOneWidget, reason: 'utilization');
-      expect(
-        find.text('<1%'),
-        findsNWidgets(2),
-        reason: 'the black row and the neutral share',
-      );
+      expect(find.text('<1%'), findsOneWidget, reason: 'the black row');
     });
   });
 
@@ -575,9 +602,12 @@ void main() {
     });
   });
 
-  test('the palette lists the closet categories with nothing else', () {
-    expect(WardrobeInsightsPage.paletteCategories.toSet(), {
-      ...GarmentCategory.values,
-    });
+  test('the palette lists the closet categories except socks and '
+      'accessories', () {
+    expect(
+      WardrobeInsightsPage.paletteCategories.toSet(),
+      {...GarmentCategory.values}
+        ..removeAll({GarmentCategory.socks, GarmentCategory.accessory}),
+    );
   });
 }

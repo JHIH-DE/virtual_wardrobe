@@ -198,12 +198,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get virtualModelGenerateFailed => '虚拟模特生成失败，请稍后再试。';
 
   @override
-  String get outfitInsightsStyleTab => '風格';
-
-  @override
-  String get outfitInsightsTemperatureTab => '溫度';
-
-  @override
   String get generateTryOnImageTitle => '生成 AI 試穿圖';
 
   @override
@@ -261,9 +255,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wardrobeColorPalette => '色彩組成';
-
-  @override
-  String get wardrobeNeutralColors => '中性色';
 
   @override
   String get wardrobeColorUnknown => '未辨識';
@@ -361,6 +352,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get styleTasteDetailsLabel => '風格分析';
+
+  @override
+  String get showStyleInsights => '顯示風格分析';
+
+  @override
+  String get hideStyleInsights => '收起風格分析';
 
   @override
   String get styleTasteRadarCardTitle => '風格偏好';
@@ -2943,12 +2940,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get virtualModelGenerateFailed => '虛擬模特兒生成失敗，請稍後再試。';
 
   @override
-  String get outfitInsightsStyleTab => '風格';
-
-  @override
-  String get outfitInsightsTemperatureTab => '溫度';
-
-  @override
   String get generateTryOnImageTitle => '生成 AI 試穿圖';
 
   @override
@@ -3006,9 +2997,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get wardrobeColorPalette => '色彩組成';
-
-  @override
-  String get wardrobeNeutralColors => '中性色';
 
   @override
   String get wardrobeColorUnknown => '未辨識';
@@ -3106,6 +3094,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get styleTasteDetailsLabel => '風格分析';
+
+  @override
+  String get showStyleInsights => '顯示風格分析';
+
+  @override
+  String get hideStyleInsights => '收起風格分析';
 
   @override
   String get styleTasteRadarCardTitle => '風格偏好';

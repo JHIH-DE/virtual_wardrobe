@@ -703,7 +703,7 @@ class _TripItineraryHeader extends StatelessWidget {
                       const Icon(
                         Icons.radio_button_checked,
                         size: _markerSize,
-                        color: AppColors.accent,
+                        color: AppColors.emphasis,
                       ),
                       Expanded(child: _buildLine(visible: i < legs.length - 1)),
                     ],

@@ -262,7 +262,7 @@ class _PointsPageState extends ConsumerState<PointsPage> {
                 _l10n.pointsPlusActiveUntil(
                   DateFormat.yMMMd(_l10n.localeName).format(expiresAt),
                 ),
-                style: AppTextStyle.bold14.copyWith(color: AppColors.accent),
+                style: AppTextStyle.bold14.copyWith(color: AppColors.emphasis),
               ),
             ],
           ],
@@ -446,7 +446,7 @@ class _PointsPageState extends ConsumerState<PointsPage> {
               const SizedBox(height: 2),
               Text(
                 _l10n.pointsBonus(bonus),
-                style: AppTextStyle.bold12.copyWith(color: AppColors.accent),
+                style: AppTextStyle.bold12.copyWith(color: AppColors.emphasis),
               ),
             ],
           ];

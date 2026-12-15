@@ -2,8 +2,8 @@
   "success": true,
   "message": "Wardrobe insights retrieved successfully",
   "data": {
-    "rules_version": 1,
-    "generated_at": "2026-12-14T14:37:08.517020+08:00",
+    "rules_version": 2,
+    "generated_at": "2026-12-15T11:56:42.593324+08:00",
     "summary": {
       "eligible_garment_count": 0,
       "valid_outfit_count": 0,
@@ -36,18 +36,6 @@
         },
         {
           "category": "Shoes",
-          "garment_count": 0,
-          "neutral_count": 0,
-          "families": []
-        },
-        {
-          "category": "Accessory",
-          "garment_count": 0,
-          "neutral_count": 0,
-          "families": []
-        },
-        {
-          "category": "Socks",
           "garment_count": 0,
           "neutral_count": 0,
           "families": []

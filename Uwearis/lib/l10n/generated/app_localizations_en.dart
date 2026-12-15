@@ -217,12 +217,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t generate your virtual model. Please try again.';
 
   @override
-  String get outfitInsightsStyleTab => 'Style';
-
-  @override
-  String get outfitInsightsTemperatureTab => 'Temperature';
-
-  @override
   String get generateTryOnImageTitle => 'Generate AI try-on image';
 
   @override
@@ -284,9 +278,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wardrobeColorPalette => 'Color Palette';
-
-  @override
-  String get wardrobeNeutralColors => 'Neutral Colors';
 
   @override
   String get wardrobeColorUnknown => 'Unidentified';
@@ -393,6 +384,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get styleTasteDetailsLabel => 'Style Insights';
+
+  @override
+  String get showStyleInsights => 'Show Style Insights';
+
+  @override
+  String get hideStyleInsights => 'Hide Style Insights';
 
   @override
   String get styleTasteRadarCardTitle => 'Style Profile';

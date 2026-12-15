@@ -131,7 +131,7 @@ class _TemperatureBandRow extends StatelessWidget {
             FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: fraction.clamp(0, 1),
-              child: const ColoredBox(color: AppColors.accent),
+              child: const ColoredBox(color: AppColors.emphasis),
             ),
           ],
         ),
