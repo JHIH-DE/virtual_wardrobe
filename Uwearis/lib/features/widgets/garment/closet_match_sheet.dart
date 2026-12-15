@@ -110,7 +110,9 @@ class ClosetMatchSheetContent extends StatelessWidget {
           for (var i = 0; i < ideas.length; i++) ...[
             if (i > 0) const SizedBox(height: AppDimens.cardSpacing),
             GarmentOutfitIdeasCard(
-              title: l10n.outfitIdeaNumber(i + 1),
+              title: ideas[i].title.trim().isNotEmpty
+                  ? ideas[i].title.trim()
+                  : l10n.outfitIdeaNumber(i + 1),
               onTryOn: switch (onCreateOutfit) {
                 final onCreate? => () => onCreate(ideas[i].garments),
                 null => null,

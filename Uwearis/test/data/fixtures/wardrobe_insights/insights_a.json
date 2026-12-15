@@ -1,0 +1,229 @@
+{
+  "success": true,
+  "message": "Wardrobe insights retrieved successfully",
+  "data": {
+    "rules_version": 1,
+    "generated_at": "2026-12-14T14:37:08.292775+08:00",
+    "summary": {
+      "eligible_garment_count": 8,
+      "valid_outfit_count": 3,
+      "styled_garment_count": 5,
+      "unstyled_garment_count": 3,
+      "utilization_rate": 0.625
+    },
+    "color_distribution": {
+      "garment_count": 8,
+      "neutral_count": 4,
+      "families": [
+        {
+          "family": "blue",
+          "count": 2,
+          "colors": [
+            {
+              "color": "blue",
+              "count": 1
+            },
+            {
+              "color": "navy",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "family": "black",
+          "count": 1,
+          "colors": [
+            {
+              "color": "black",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "family": "white",
+          "count": 1,
+          "colors": [
+            {
+              "color": "white",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "family": "brown",
+          "count": 1,
+          "colors": [
+            {
+              "color": "beige",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "family": "red",
+          "count": 1,
+          "colors": [
+            {
+              "color": "burgundy",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "family": "multicolor",
+          "count": 1,
+          "colors": [
+            {
+              "color": "multicolor",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "family": "unknown",
+          "count": 1,
+          "colors": [
+            {
+              "color": "unknown",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "by_category": [
+        {
+          "category": "Top",
+          "garment_count": 2,
+          "neutral_count": 2,
+          "families": [
+            {
+              "family": "black",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "black",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "family": "white",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "white",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "category": "Bottom",
+          "garment_count": 2,
+          "neutral_count": 2,
+          "families": [
+            {
+              "family": "brown",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "beige",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "family": "blue",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "navy",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "category": "Outer",
+          "garment_count": 1,
+          "neutral_count": 0,
+          "families": [
+            {
+              "family": "multicolor",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "multicolor",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "category": "Shoes",
+          "garment_count": 2,
+          "neutral_count": 0,
+          "families": [
+            {
+              "family": "red",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "burgundy",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "family": "unknown",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "unknown",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "category": "Accessory",
+          "garment_count": 1,
+          "neutral_count": 0,
+          "families": [
+            {
+              "family": "blue",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "blue",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "category": "Socks",
+          "garment_count": 0,
+          "neutral_count": 0,
+          "families": []
+        },
+        {
+          "category": "One-piece",
+          "garment_count": 0,
+          "neutral_count": 0,
+          "families": []
+        }
+      ]
+    },
+    "styling": {
+      "limited_combination_count": 5
+    },
+    "opportunities": []
+  },
+  "error_code": null
+}

@@ -1,0 +1,118 @@
+{
+  "success": true,
+  "message": "Wardrobe insights retrieved successfully",
+  "data": {
+    "rules_version": 1,
+    "generated_at": "2026-12-14T14:37:08.535097+08:00",
+    "summary": {
+      "eligible_garment_count": 2,
+      "valid_outfit_count": 0,
+      "styled_garment_count": 0,
+      "unstyled_garment_count": 2,
+      "utilization_rate": 0.0
+    },
+    "color_distribution": {
+      "garment_count": 2,
+      "neutral_count": 1,
+      "families": [
+        {
+          "family": "black",
+          "count": 1,
+          "colors": [
+            {
+              "color": "black",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "family": "blue",
+          "count": 1,
+          "colors": [
+            {
+              "color": "blue",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "by_category": [
+        {
+          "category": "Top",
+          "garment_count": 1,
+          "neutral_count": 0,
+          "families": [
+            {
+              "family": "blue",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "blue",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "category": "Bottom",
+          "garment_count": 0,
+          "neutral_count": 0,
+          "families": []
+        },
+        {
+          "category": "Outer",
+          "garment_count": 0,
+          "neutral_count": 0,
+          "families": []
+        },
+        {
+          "category": "Shoes",
+          "garment_count": 0,
+          "neutral_count": 0,
+          "families": []
+        },
+        {
+          "category": "Accessory",
+          "garment_count": 0,
+          "neutral_count": 0,
+          "families": []
+        },
+        {
+          "category": "Socks",
+          "garment_count": 0,
+          "neutral_count": 0,
+          "families": []
+        },
+        {
+          "category": "One-piece",
+          "garment_count": 0,
+          "neutral_count": 0,
+          "families": []
+        },
+        {
+          "category": "Unknown",
+          "garment_count": 1,
+          "neutral_count": 1,
+          "families": [
+            {
+              "family": "black",
+              "count": 1,
+              "colors": [
+                {
+                  "color": "black",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "styling": {
+      "limited_combination_count": 0
+    },
+    "opportunities": []
+  },
+  "error_code": null
+}

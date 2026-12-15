@@ -1,0 +1,51 @@
+{
+  "success": true,
+  "message": "Unstyled garments retrieved successfully",
+  "data": {
+    "items": [
+      {
+        "id": 5,
+        "name": "Patchwork Jacket",
+        "category": "Outer",
+        "sub_category": null,
+        "style": null,
+        "color": "Multicolor",
+        "color_key": "multicolor",
+        "color_family": "multicolor",
+        "image_url": "https://storage.googleapis.com/example-bucket/5f069a57d8514080bc76cfa573efaf69.jpg?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Expires=3600&X-Goog-Signature=redacted",
+        "image_cache_key": "d6f68b95c93cef5eb5a9b328",
+        "created_at": "2026-12-01T09:05:00"
+      },
+      {
+        "id": 6,
+        "name": "Mystery Sneakers",
+        "category": "Shoes",
+        "sub_category": null,
+        "style": null,
+        "color": null,
+        "color_key": "unknown",
+        "color_family": "unknown",
+        "image_url": "https://storage.googleapis.com/example-bucket/24242a8e3c6b4f73830ff54b4d7a7926.webp?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Expires=3600&X-Goog-Signature=redacted",
+        "image_cache_key": "656a7fdb1806f0efe8013386",
+        "created_at": "2026-12-01T09:06:00"
+      },
+      {
+        "id": 8,
+        "name": "Blue Cap",
+        "category": "Accessory",
+        "sub_category": null,
+        "style": null,
+        "color": "Blue",
+        "color_key": "blue",
+        "color_family": "blue",
+        "image_url": "https://storage.googleapis.com/example-bucket/03adbbda96c44b07927073a30fd3200c.jpg?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Expires=3600&X-Goog-Signature=redacted",
+        "image_cache_key": "9ffa970d249f34f296b7a1bf",
+        "created_at": "2026-12-01T09:08:00"
+      }
+    ],
+    "total": 3,
+    "page": 1,
+    "size": 20
+  },
+  "error_code": null
+}

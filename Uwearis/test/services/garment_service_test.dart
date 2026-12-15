@@ -1592,10 +1592,11 @@ void main() {
         });
 
         await http.runWithClient(
-          () => GarmentService().closetAnalysis(null, {
-            'category': 'Bottom',
-            'crop_length': 'Shorts',
-          }),
+          () => GarmentService().closetAnalysis(
+            null,
+            fields: {'category': 'Bottom', 'crop_length': 'Shorts'},
+            locale: 'en',
+          ),
           () => client,
         );
 
@@ -1620,7 +1621,11 @@ void main() {
       });
 
       await http.runWithClient(
-        () => GarmentService().closetAnalysis(9100, {'category': 'Top'}),
+        () => GarmentService().closetAnalysis(
+          9100,
+          fields: {'category': 'Top'},
+          locale: 'en',
+        ),
         () => client,
       );
 
@@ -1641,11 +1646,14 @@ void main() {
         );
 
         await http.runWithClient(
-          () => GarmentService().closetAnalysis(9101),
+          () => GarmentService().closetAnalysis(9101, locale: 'en'),
           () => client,
         );
 
-        final cached = await GarmentService().cachedClosetAnalysis(9101);
+        final cached = await GarmentService().cachedClosetAnalysis(
+          9101,
+          locale: 'en',
+        );
         expect(cached, isNotNull);
         expect(cached!.versatility.level, 8);
         expect(cached.versatility.label, VersatilityLabel.versatile);
@@ -1655,7 +1663,10 @@ void main() {
     test(
       'cachedClosetAnalysis returns null when nothing was ever analyzed',
       () async {
-        final cached = await GarmentService().cachedClosetAnalysis(9102);
+        final cached = await GarmentService().cachedClosetAnalysis(
+          9102,
+          locale: 'en',
+        );
         expect(cached, isNull);
       },
     );
@@ -1674,11 +1685,59 @@ void main() {
         }),
       });
 
-      final cached = await GarmentService().cachedClosetAnalysis(9103);
+      final cached = await GarmentService().cachedClosetAnalysis(
+        9103,
+        locale: 'en',
+      );
       expect(cached, isNotNull);
       expect(cached!.versatility.level, 6);
       expect(cached.versatility.label, VersatilityLabel.moderate);
     });
+
+    test(
+      'idea titles are kept only in the locale they were written in',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'closet_analysis_9120': jsonEncode({
+            'analysis': {
+              'versatility': versatilityJson(),
+              'outfit_ideas': [
+                {'title': '週末休閒', 'garments': <Object?>[]},
+              ],
+              'similar_garments': <Object?>[],
+            },
+            'analyzed_at': DateTime.now().toIso8601String(),
+            'locale': 'zh-TW',
+          }),
+          'closet_analysis_9121': jsonEncode({
+            'analysis': {
+              'versatility': versatilityJson(),
+              'outfit_ideas': [
+                {'title': 'Weekend Casual', 'garments': <Object?>[]},
+              ],
+              'similar_garments': <Object?>[],
+            },
+            'analyzed_at': DateTime.now().toIso8601String(),
+          }),
+        });
+
+        final same = await GarmentService().cachedClosetAnalysis(
+          9120,
+          locale: 'zh-TW',
+        );
+        expect(same!.outfitIdeas.single.title, '週末休閒');
+        final other = await GarmentService().cachedClosetAnalysis(
+          9120,
+          locale: 'en',
+        );
+        expect(other!.outfitIdeas.single.title, isEmpty);
+        final unrecorded = await GarmentService().cachedClosetAnalysis(
+          9121,
+          locale: 'en',
+        );
+        expect(unrecorded!.outfitIdeas.single.title, isEmpty);
+      },
+    );
 
     test(
       'a cache entry recorded long ago is still returned — no TTL expiry',
@@ -1696,7 +1755,10 @@ void main() {
           }),
         });
 
-        final cached = await GarmentService().cachedClosetAnalysis(9104);
+        final cached = await GarmentService().cachedClosetAnalysis(
+          9104,
+          locale: 'en',
+        );
         expect(cached, isNotNull);
         expect(cached!.versatility.level, 8);
       },
@@ -1721,11 +1783,14 @@ void main() {
         });
 
         await http.runWithClient(() async {
-          await GarmentService().closetAnalysis(9105);
-          await GarmentService().closetAnalysis(9105);
+          await GarmentService().closetAnalysis(9105, locale: 'en');
+          await GarmentService().closetAnalysis(9105, locale: 'en');
         }, () => client);
 
-        final cached = await GarmentService().cachedClosetAnalysis(9105);
+        final cached = await GarmentService().cachedClosetAnalysis(
+          9105,
+          locale: 'en',
+        );
         expect(cached!.versatility.level, 9);
         expect(cached.versatility.label, VersatilityLabel.highlyVersatile);
       },
@@ -1757,14 +1822,17 @@ void main() {
       });
 
       await http.runWithClient(() async {
-        await GarmentService().closetAnalysis(9106);
+        await GarmentService().closetAnalysis(9106, locale: 'en');
         await expectLater(
-          GarmentService().closetAnalysis(9106),
+          GarmentService().closetAnalysis(9106, locale: 'en'),
           throwsA(isA<ClosetAnalysisException>()),
         );
       }, () => client);
 
-      final cached = await GarmentService().cachedClosetAnalysis(9106);
+      final cached = await GarmentService().cachedClosetAnalysis(
+        9106,
+        locale: 'en',
+      );
       expect(cached, isNotNull);
       expect(cached!.versatility.level, 8);
     });
@@ -1786,12 +1854,18 @@ void main() {
         });
 
         await http.runWithClient(() async {
-          await GarmentService().closetAnalysis(9107);
-          await GarmentService().closetAnalysis(9108);
+          await GarmentService().closetAnalysis(9107, locale: 'en');
+          await GarmentService().closetAnalysis(9108, locale: 'en');
         }, () => client);
 
-        final a = await GarmentService().cachedClosetAnalysis(9107);
-        final b = await GarmentService().cachedClosetAnalysis(9108);
+        final a = await GarmentService().cachedClosetAnalysis(
+          9107,
+          locale: 'en',
+        );
+        final b = await GarmentService().cachedClosetAnalysis(
+          9108,
+          locale: 'en',
+        );
         expect(a!.versatility.level, 3);
         expect(b!.versatility.level, 7);
       },
@@ -1815,13 +1889,19 @@ void main() {
         });
 
         await http.runWithClient(() async {
-          await GarmentService().closetAnalysis(9109);
-          await GarmentService().closetAnalysis(9110);
+          await GarmentService().closetAnalysis(9109, locale: 'en');
+          await GarmentService().closetAnalysis(9110, locale: 'en');
           await GarmentService().deleteGarment(9109);
         }, () => client);
 
-        expect(await GarmentService().cachedClosetAnalysis(9109), isNull);
-        final survivor = await GarmentService().cachedClosetAnalysis(9110);
+        expect(
+          await GarmentService().cachedClosetAnalysis(9109, locale: 'en'),
+          isNull,
+        );
+        final survivor = await GarmentService().cachedClosetAnalysis(
+          9110,
+          locale: 'en',
+        );
         expect(survivor, isNotNull);
         expect(survivor!.versatility.level, 4);
       },
@@ -1839,14 +1919,20 @@ void main() {
       );
 
       await http.runWithClient(() async {
-        await GarmentService().closetAnalysis(9111);
-        await GarmentService().closetAnalysis(9112);
+        await GarmentService().closetAnalysis(9111, locale: 'en');
+        await GarmentService().closetAnalysis(9112, locale: 'en');
       }, () => client);
 
       await GarmentService().clearClosetAnalysisCache();
 
-      expect(await GarmentService().cachedClosetAnalysis(9111), isNull);
-      expect(await GarmentService().cachedClosetAnalysis(9112), isNull);
+      expect(
+        await GarmentService().cachedClosetAnalysis(9111, locale: 'en'),
+        isNull,
+      );
+      expect(
+        await GarmentService().cachedClosetAnalysis(9112, locale: 'en'),
+        isNull,
+      );
     });
   });
 }

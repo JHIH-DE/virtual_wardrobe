@@ -86,6 +86,8 @@ extension GarmentColorLocalization on GarmentColor {
         return l10n.colorPink;
       case GarmentColor.purple:
         return l10n.colorPurple;
+      case GarmentColor.multicolor:
+        return l10n.colorMulticolor;
     }
   }
 }

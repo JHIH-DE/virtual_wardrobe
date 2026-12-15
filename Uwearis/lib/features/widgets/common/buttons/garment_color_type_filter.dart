@@ -77,6 +77,7 @@ class GarmentColorTypeFilter {
           label: l10n.color,
           options: availableColors(pool),
           swatchOf: (c) => GarmentColorX.tryParse(c)?.color,
+          swatchGradientOf: (c) => GarmentColorX.tryParse(c)?.gradient,
           selected: () => colors,
           onChanged: (next) {
             colors = next;

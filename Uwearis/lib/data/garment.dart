@@ -61,9 +61,23 @@ enum GarmentColor {
   orange,
   pink,
   purple,
+  // Last, so tryParse still reads "Black & White" as black, as before.
+  multicolor,
 }
 
 extension GarmentColorX on GarmentColor {
+  /// The backend's `color_key` (`GarmentOut.color_key`, Wardrobe Insights'
+  /// `color`) → its colour; null for `unknown`, a missing key, or a key this
+  /// version doesn't know.
+  static GarmentColor? fromColorKey(String? key) {
+    if (key == null) return null;
+    final lower = key.toLowerCase();
+    for (final c in GarmentColor.values) {
+      if (c.name == lower) return c;
+    }
+    return null;
+  }
+
   /// The palette colour named in free text ("Charcoal Grey" → charcoal),
   /// or null when none is.
   static GarmentColor? tryParse(String? colorText) {
@@ -121,8 +135,31 @@ extension GarmentColorX on GarmentColor {
         return Colors.purple;
       case GarmentColor.khaki:
         return const Color(0xFFC3B091);
+      // Only where a single colour is unavoidable; swatches paint [gradient].
+      case GarmentColor.multicolor:
+        return Colors.purple;
     }
   }
+
+  /// A swatch's fill when one colour can't show it (multicolor); null
+  /// otherwise, and the swatch is [color].
+  Gradient? get gradient => this == GarmentColor.multicolor
+      ? SweepGradient(
+          colors: [
+            for (final c in _multicolorStops) c.color,
+            _multicolorStops.first.color,
+          ],
+        )
+      : null;
+
+  static const _multicolorStops = [
+    GarmentColor.red,
+    GarmentColor.orange,
+    GarmentColor.yellow,
+    GarmentColor.green,
+    GarmentColor.blue,
+    GarmentColor.purple,
+  ];
 
   Color get preferredCheckColor {
     switch (this) {
@@ -364,6 +401,13 @@ class Garment {
   final String name;
   final String? brand;
   final String? color;
+
+  /// The backend's reading of [color] (`GarmentOut.color_key`: one of the
+  /// [GarmentColor] names, `multicolor` or `unknown`) and its family.
+  /// Read-only; null from a backend without them, and after a local
+  /// [copyWith] changes [color].
+  final String? colorKey;
+  final String? colorFamily;
   final String? fit;
 
   /// Raw API values. `""` means the category has no such concept (e.g. a
@@ -449,6 +493,8 @@ class Garment {
     this.garmentId,
     this.brand,
     this.color,
+    this.colorKey,
+    this.colorFamily,
     this.fit,
     this.silhouette,
     this.sleeveLength,
@@ -508,6 +554,8 @@ class Garment {
     bool clearTopDetails = false,
     bool clearStyle = false,
   }) {
+    // The backend derives both from the colour; a local edit makes them stale.
+    final colorChanged = clearColor || (color != null && color != this.color);
     return Garment(
       id: clearId ? null : (id ?? this.id),
       garmentId: clearGarmentId ? null : (garmentId ?? this.garmentId),
@@ -523,6 +571,8 @@ class Garment {
       imageUrl: imageUrl ?? this.imageUrl,
       imageCacheKey: imageCacheKey ?? this.imageCacheKey,
       color: clearColor ? null : (color ?? this.color),
+      colorKey: colorChanged ? null : colorKey,
+      colorFamily: colorChanged ? null : colorFamily,
       fit: clearFit ? null : (fit ?? this.fit),
       silhouette: clearSilhouette ? null : (silhouette ?? this.silhouette),
       sleeveLength: clearSleeveLength
@@ -579,6 +629,8 @@ class Garment {
       name: (json['name'] as String?) ?? '',
       brand: json['brand'] as String?,
       color: json['color'] as String?,
+      colorKey: json['color_key'] as String?,
+      colorFamily: json['color_family'] as String?,
       fit: json['fit'] as String?,
       silhouette: json['silhouette'] as String?,
       sleeveLength: json['sleeve_length'] as String?,
@@ -677,6 +729,8 @@ class Garment {
       'name': name,
       'brand': brand,
       'color': color,
+      'color_key': colorKey,
+      'color_family': colorFamily,
       'fit': fit,
       'silhouette': silhouette,
       'sleeve_length': sleeveLength,

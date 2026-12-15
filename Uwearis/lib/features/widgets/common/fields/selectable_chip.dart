@@ -5,7 +5,8 @@ import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 
 /// Rounded pill: filled [selectedColor] when [selected], outlined otherwise.
-/// A [swatch] adds a colour dot before the label.
+/// A [swatch] adds a colour dot before the label ([swatchGradient] paints
+/// it instead, for a colour no single [Color] shows).
 /// The tap target is padded to [AppDimens.minTouchTarget] tall, so a
 /// horizontal strip hosting it needs that much height.
 class SelectableChip extends StatelessWidget {
@@ -20,6 +21,7 @@ class SelectableChip extends StatelessWidget {
   final TextStyle textStyle;
   final EdgeInsetsGeometry padding;
   final Color? swatch;
+  final Gradient? swatchGradient;
 
   /// The pill's own minimum height (label centred); taller text still grows it.
   final double? pillMinHeight;
@@ -37,6 +39,7 @@ class SelectableChip extends StatelessWidget {
     this.textStyle = AppTextStyle.semibold14,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     this.swatch,
+    this.swatchGradient,
     this.pillMinHeight,
   });
 
@@ -52,6 +55,7 @@ class SelectableChip extends StatelessWidget {
       ),
     );
     final swatch = this.swatch;
+    final swatchGradient = this.swatchGradient;
     final pill = Container(
       constraints: BoxConstraints(minHeight: pillMinHeight ?? 0),
       padding: padding,
@@ -62,7 +66,7 @@ class SelectableChip extends StatelessWidget {
           color: selected ? selectedColor : unselectedBorderColor,
         ),
       ),
-      child: swatch == null
+      child: swatch == null && swatchGradient == null
           ? Center(widthFactor: 1, heightFactor: 1, child: text)
           : Row(
               mainAxisSize: MainAxisSize.min,
@@ -71,7 +75,8 @@ class SelectableChip extends StatelessWidget {
                   width: _swatchSize,
                   height: _swatchSize,
                   decoration: BoxDecoration(
-                    color: swatch,
+                    color: swatchGradient == null ? swatch : null,
+                    gradient: swatchGradient,
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: selected

@@ -531,11 +531,155 @@ abstract class AppLocalizations {
   /// **'Outfit Calendar'**
   String get outfitCalendar;
 
-  /// No description provided for @closetInsights.
+  /// No description provided for @wardrobeInsights.
   ///
   /// In en, this message translates to:
-  /// **'Closet Insights'**
-  String get closetInsights;
+  /// **'Wardrobe Insights'**
+  String get wardrobeInsights;
+
+  /// No description provided for @wardrobeOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Wardrobe Overview'**
+  String get wardrobeOverview;
+
+  /// No description provided for @wardrobeTotalGarments.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Garments'**
+  String get wardrobeTotalGarments;
+
+  /// No description provided for @wardrobeOutfitCombinations.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit Combinations'**
+  String get wardrobeOutfitCombinations;
+
+  /// No description provided for @wardrobeUtilization.
+  ///
+  /// In en, this message translates to:
+  /// **'Wardrobe Utilization'**
+  String get wardrobeUtilization;
+
+  /// No description provided for @wardrobeStyledUnstyled.
+  ///
+  /// In en, this message translates to:
+  /// **'{styled} styled · {unstyled} unstyled'**
+  String wardrobeStyledUnstyled(int styled, int unstyled);
+
+  /// No description provided for @wardrobeUtilizationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Share of your garments used in at least one saved outfit.'**
+  String get wardrobeUtilizationHint;
+
+  /// No description provided for @wardrobeColorPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Palette'**
+  String get wardrobeColorPalette;
+
+  /// No description provided for @wardrobeNeutralColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Neutral Colors'**
+  String get wardrobeNeutralColors;
+
+  /// No description provided for @wardrobeColorUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unidentified'**
+  String get wardrobeColorUnknown;
+
+  /// No description provided for @wardrobeShowAllColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All Colors ({count})'**
+  String wardrobeShowAllColors(int count);
+
+  /// No description provided for @wardrobeShowFewerColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Fewer Colors'**
+  String get wardrobeShowFewerColors;
+
+  /// No description provided for @wardrobeInsightsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to Analyze Yet'**
+  String get wardrobeInsightsEmptyTitle;
+
+  /// No description provided for @wardrobeInsightsEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add garments you own to see your colors and how much of your wardrobe you\'ve styled.'**
+  String get wardrobeInsightsEmptyMessage;
+
+  /// No description provided for @wardrobeInsightsRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refresh Wardrobe Insights. Please try again.'**
+  String get wardrobeInsightsRefreshFailed;
+
+  /// No description provided for @valueUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'—'**
+  String get valueUnavailable;
+
+  /// No description provided for @percentBelowOne.
+  ///
+  /// In en, this message translates to:
+  /// **'<1%'**
+  String get percentBelowOne;
+
+  /// No description provided for @colorMulticolor.
+  ///
+  /// In en, this message translates to:
+  /// **'Multicolor'**
+  String get colorMulticolor;
+
+  /// No description provided for @wardrobeUnstyledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Yet Styled'**
+  String get wardrobeUnstyledTitle;
+
+  /// No description provided for @wardrobeUnstyledCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String wardrobeUnstyledCount(int count);
+
+  /// No description provided for @wardrobeUnstyledAllStyled.
+  ///
+  /// In en, this message translates to:
+  /// **'All items are styled'**
+  String get wardrobeUnstyledAllStyled;
+
+  /// No description provided for @wardrobeEmptyCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'No items in this category'**
+  String get wardrobeEmptyCategory;
+
+  /// No description provided for @wardrobeUnstyledLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load these items.'**
+  String get wardrobeUnstyledLoadFailed;
+
+  /// No description provided for @wardrobeUnstyledMoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load more'**
+  String get wardrobeUnstyledMoreFailed;
+
+  /// No description provided for @wardrobeGarmentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is no longer available.'**
+  String get wardrobeGarmentUnavailable;
 
   /// No description provided for @temperatureCoverageCardTitle.
   ///

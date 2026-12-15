@@ -473,7 +473,10 @@ final _entries = <_Entry>[
     unchanged: (tester, b) async {
       expect(find.text('8/10'), findsNothing);
       expect(find.text('Finding Matches…'), findsNothing);
-      expect(await GarmentService().cachedClosetAnalysis(_garmentId), isNull);
+      expect(
+        await GarmentService().cachedClosetAnalysis(_garmentId, locale: 'en'),
+        isNull,
+      );
       expect(b.ownSends, 1);
     },
     succeeded: (tester, b) async {
@@ -511,7 +514,10 @@ final _entries = <_Entry>[
       expect(find.text('3/10'), findsNothing);
       expect(find.text('Finding Matches…'), findsNothing);
       // Sign-out clears the cache; the late result must not refill it.
-      final cached = await GarmentService().cachedClosetAnalysis(_garmentId);
+      final cached = await GarmentService().cachedClosetAnalysis(
+        _garmentId,
+        locale: 'en',
+      );
       expect(cached?.versatility.level, isNot(3));
       expect(b.ownSends, 1);
     },

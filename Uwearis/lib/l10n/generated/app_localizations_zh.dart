@@ -237,7 +237,85 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outfitCalendar => '穿搭日曆';
 
   @override
-  String get closetInsights => '衣櫥分析';
+  String get wardrobeInsights => '衣櫃洞察';
+
+  @override
+  String get wardrobeOverview => '衣櫃總覽';
+
+  @override
+  String get wardrobeTotalGarments => '衣物總數';
+
+  @override
+  String get wardrobeOutfitCombinations => '穿搭組合';
+
+  @override
+  String get wardrobeUtilization => '搭配利用率';
+
+  @override
+  String wardrobeStyledUnstyled(int styled, int unstyled) {
+    return '已搭配 $styled 件 · 未搭配 $unstyled 件';
+  }
+
+  @override
+  String get wardrobeUtilizationHint => '至少出現在一套已儲存穿搭中的衣物比例。';
+
+  @override
+  String get wardrobeColorPalette => '色彩組成';
+
+  @override
+  String get wardrobeNeutralColors => '中性色';
+
+  @override
+  String get wardrobeColorUnknown => '未辨識';
+
+  @override
+  String wardrobeShowAllColors(int count) {
+    return '顯示全部顏色（$count）';
+  }
+
+  @override
+  String get wardrobeShowFewerColors => '顯示較少顏色';
+
+  @override
+  String get wardrobeInsightsEmptyTitle => '還沒有可以分析的衣物';
+
+  @override
+  String get wardrobeInsightsEmptyMessage => '新增你擁有的衣物，就能看到衣櫃的顏色組成和搭配情況。';
+
+  @override
+  String get wardrobeInsightsRefreshFailed => '無法更新衣櫃洞察，請再試一次。';
+
+  @override
+  String get valueUnavailable => '—';
+
+  @override
+  String get percentBelowOne => '<1%';
+
+  @override
+  String get colorMulticolor => '多色';
+
+  @override
+  String get wardrobeUnstyledTitle => '尚未搭配';
+
+  @override
+  String wardrobeUnstyledCount(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String get wardrobeUnstyledAllStyled => '所有衣物皆已搭配';
+
+  @override
+  String get wardrobeEmptyCategory => '此類別尚無衣物';
+
+  @override
+  String get wardrobeUnstyledLoadFailed => '無法載入這些衣物。';
+
+  @override
+  String get wardrobeUnstyledMoreFailed => '無法載入更多';
+
+  @override
+  String get wardrobeGarmentUnavailable => '這件衣物已不存在。';
 
   @override
   String get temperatureCoverageCardTitle => '溫度與穿搭';
@@ -2904,7 +2982,85 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get outfitCalendar => '穿搭日曆';
 
   @override
-  String get closetInsights => '衣櫥分析';
+  String get wardrobeInsights => '衣櫃洞察';
+
+  @override
+  String get wardrobeOverview => '衣櫃總覽';
+
+  @override
+  String get wardrobeTotalGarments => '衣物總數';
+
+  @override
+  String get wardrobeOutfitCombinations => '穿搭組合';
+
+  @override
+  String get wardrobeUtilization => '搭配利用率';
+
+  @override
+  String wardrobeStyledUnstyled(int styled, int unstyled) {
+    return '已搭配 $styled 件 · 未搭配 $unstyled 件';
+  }
+
+  @override
+  String get wardrobeUtilizationHint => '至少出現在一套已儲存穿搭中的衣物比例。';
+
+  @override
+  String get wardrobeColorPalette => '色彩組成';
+
+  @override
+  String get wardrobeNeutralColors => '中性色';
+
+  @override
+  String get wardrobeColorUnknown => '未辨識';
+
+  @override
+  String wardrobeShowAllColors(int count) {
+    return '顯示全部顏色（$count）';
+  }
+
+  @override
+  String get wardrobeShowFewerColors => '顯示較少顏色';
+
+  @override
+  String get wardrobeInsightsEmptyTitle => '還沒有可以分析的衣物';
+
+  @override
+  String get wardrobeInsightsEmptyMessage => '新增你擁有的衣物，就能看到衣櫃的顏色組成和搭配情況。';
+
+  @override
+  String get wardrobeInsightsRefreshFailed => '無法更新衣櫃洞察，請再試一次。';
+
+  @override
+  String get valueUnavailable => '—';
+
+  @override
+  String get percentBelowOne => '<1%';
+
+  @override
+  String get colorMulticolor => '多色';
+
+  @override
+  String get wardrobeUnstyledTitle => '尚未搭配';
+
+  @override
+  String wardrobeUnstyledCount(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String get wardrobeUnstyledAllStyled => '所有衣物皆已搭配';
+
+  @override
+  String get wardrobeEmptyCategory => '此類別尚無衣物';
+
+  @override
+  String get wardrobeUnstyledLoadFailed => '無法載入這些衣物。';
+
+  @override
+  String get wardrobeUnstyledMoreFailed => '無法載入更多';
+
+  @override
+  String get wardrobeGarmentUnavailable => '這件衣物已不存在。';
 
   @override
   String get temperatureCoverageCardTitle => '溫度與穿搭';

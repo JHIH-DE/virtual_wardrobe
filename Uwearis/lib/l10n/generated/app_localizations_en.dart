@@ -259,7 +259,94 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitCalendar => 'Outfit Calendar';
 
   @override
-  String get closetInsights => 'Closet Insights';
+  String get wardrobeInsights => 'Wardrobe Insights';
+
+  @override
+  String get wardrobeOverview => 'Wardrobe Overview';
+
+  @override
+  String get wardrobeTotalGarments => 'Total Garments';
+
+  @override
+  String get wardrobeOutfitCombinations => 'Outfit Combinations';
+
+  @override
+  String get wardrobeUtilization => 'Wardrobe Utilization';
+
+  @override
+  String wardrobeStyledUnstyled(int styled, int unstyled) {
+    return '$styled styled · $unstyled unstyled';
+  }
+
+  @override
+  String get wardrobeUtilizationHint =>
+      'Share of your garments used in at least one saved outfit.';
+
+  @override
+  String get wardrobeColorPalette => 'Color Palette';
+
+  @override
+  String get wardrobeNeutralColors => 'Neutral Colors';
+
+  @override
+  String get wardrobeColorUnknown => 'Unidentified';
+
+  @override
+  String wardrobeShowAllColors(int count) {
+    return 'Show All Colors ($count)';
+  }
+
+  @override
+  String get wardrobeShowFewerColors => 'Show Fewer Colors';
+
+  @override
+  String get wardrobeInsightsEmptyTitle => 'Nothing to Analyze Yet';
+
+  @override
+  String get wardrobeInsightsEmptyMessage =>
+      'Add garments you own to see your colors and how much of your wardrobe you\'ve styled.';
+
+  @override
+  String get wardrobeInsightsRefreshFailed =>
+      'Couldn\'t refresh Wardrobe Insights. Please try again.';
+
+  @override
+  String get valueUnavailable => '—';
+
+  @override
+  String get percentBelowOne => '<1%';
+
+  @override
+  String get colorMulticolor => 'Multicolor';
+
+  @override
+  String get wardrobeUnstyledTitle => 'Not Yet Styled';
+
+  @override
+  String wardrobeUnstyledCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get wardrobeUnstyledAllStyled => 'All items are styled';
+
+  @override
+  String get wardrobeEmptyCategory => 'No items in this category';
+
+  @override
+  String get wardrobeUnstyledLoadFailed => 'Couldn\'t load these items.';
+
+  @override
+  String get wardrobeUnstyledMoreFailed => 'Couldn\'t load more';
+
+  @override
+  String get wardrobeGarmentUnavailable => 'This item is no longer available.';
 
   @override
   String get temperatureCoverageCardTitle => 'Outfits by Temperature';

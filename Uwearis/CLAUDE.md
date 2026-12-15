@@ -34,6 +34,9 @@ flutter analyze
 # Tests
 flutter test
 flutter test test/services/garment_service_test.dart   # single test file
+
+# Opt-in end-to-end tests against a local seeded backend (never run by `flutter test`)
+# see integration_test/README.md
 ```
 
 `dart_defines/dev.json` is gitignored — copy from `dart_defines/dev.json.template` and fill in the Google OAuth client ids. The backend URL is **not** in the JSON: it lives as `Env.baseUrl`'s `defaultValue` (`lib/core/config/env.dart`), the single source of truth — override per-build with `--dart-define=BASE_URL=…` if needed. `flutter test` runs without `--dart-define-from-file`, so the service tests rely on that `defaultValue`.
@@ -135,9 +138,45 @@ Backend contract: `docs/requirements/outfit_temperature_v2.md` in the backend re
   - **Points**: the whole loop is one `PointsService.charged`.
   - **Tests**: `now` / `sleep` / `random` are `@visibleForTesting`, so tests run on a fake clock.
 
+### Wardrobe Insights {#wardrobe-insights}
+
+Backend contract: `docs/requirements/wardrobe_insights.md` in the backend repo. My Closet's toolbar chart button pushes `WardrobeInsightsPage`. The page is read-only `GET /garments/insights`: free, no AI, no consent. It shows Wardrobe Overview, Color Palette and Unstyled Garments (`GET /garments/insights/unstyled`, titled Not Yet Styled). Opportunities (B4) isn't built yet; don't add a placeholder for it.
+
+- **Not a lazy list.** The page body is a `SingleChildScrollView` + `Column`, not a `ListView`: a card scrolled off a lazy list is disposed, dropping the palette's category and the auto-disposed Unstyled pages already read.
+- **No shared UI state with My Closet.** The page shares data with it, never its category, filter, sort, search or scroll. It never pops a result back, and the palette's category (All + My Closet's order) is local to its card.
+- **Freshness.** `wardrobeInsightsProvider` (auto-disposed, so alive only with the page) re-reads in the background on three events:
+  - `GarmentService.garmentAdditions`: a new garment, fired by `completeUpload`. It is separate from `garmentChanges` so that stream's outfit and pin consumers don't re-read for something no outfit holds.
+  - `garmentChanges`.
+  - `OutfitService.garmentLinkChanges`.
+
+  A re-render in place (`outfitImageChanges`) isn't counted.
+- **Reloads.**
+  - One reload runs at a time and a burst queues one more, so an older reply can't land last.
+  - A reload keeps the counts on screen. A failure keeps them too and marks them stale; `didPopNext` re-reads stale counts.
+  - Only `AuthExpiredException` becomes an error state.
+  - The page renders nothing of a loading state, because after a sign-in's invalidate it can still carry the previous account's value.
+- **Percentages.** `_formatPercent` never shows 0% for a share above 0 (`<1%`) nor 100% for one below 1 (99%), so a share can't contradict the counts beside it. Colour rows use `wholePercentages` (they add up to 100).
+- **Colours.** The palette lists the backend's `color` keys (flattened out of `families`, which the UI doesn't show) through `GarmentColorX.fromColorKey`. An unknown or new key is shown as Unidentified. The neutral share is the backend's `neutral_count / garment_count`; the app keeps no neutral list.
+- **Multicolor.** `GarmentColor.multicolor` (stored label `Multicolor`) is a pickable colour. It is last in the enum, so `tryParse` reads "Black & White" as before. Its swatches paint `GarmentColor.gradient`: Garment Details, and the filter chips via `FilterGroup.swatchGradientOf`.
+- **Unstyled Garments.**
+  - `unstyledGarmentsProvider` is an auto-disposed family keyed by category (null = All). Each category is its own list, so a switch can't show another category's items or total. A category left behind is dropped and starts again at page 1. It never uses `garmentsProvider`'s data.
+  - **Pages.** Pages hold 20 items, ordered `created_at ASC, id ASC`, and are filtered by the backend. The carousel asks for the next page 5 cards before the end, only while `hasMore`, and one at a time. Ids are de-duplicated on append. A failed page stays on the list (`loadMoreError`) and is retried only by its tile.
+  - **Reloads.** It listens to the same three events as `wardrobeInsightsProvider`, plus `GarmentService.garmentImageChanges` (a flat-lay replacing a saved garment's image, fired by Garment Details; not `garmentChanges`, since no outfit data depends on an image), and coalesces them the same way. A reload re-reads everything loaded as page 1 with `size = pages × 20` (at most 100, the backend's limit, so past 5 pages it keeps the first 100). That is one request with consistent offsets. A reload bumps `_epoch`, which drops any next page in flight. Pull to refresh awaits both providers; it, `didPopNext` and a "no longer available" re-read only reach a list that is alive (`ref.exists`), never create one.
+  - **Scroll position.** `UnstyledCarousel` is keyed by category, so a switch starts at the first card. A reload keeps the first card on screen in place by garment id, or the next one still there. Appending a page doesn't move anything.
+  - **Items.** `UnstyledGarment` is a card summary, not a `Garment`. A tap opens Garment Details with the loaded closet's copy when `garmentsProvider` exists, otherwise `getGarment(id)`. A 404 shows "no longer available" and re-reads the list. A re-entry flag ignores double taps.
+  - **Cards.** A card's name has one line, or two from `GarmentListCard.twoLineNameScale` (the threshold `OutfitGarmentRow` uses), then an ellipsis. Its slot is always as tall as that many lines, so every card in the carousel has the same height and the colour rows line up. The card's width doesn't depend on the text scale. When the backend couldn't sign an image, `image_url` is null and the card shows `AppImage`'s placeholder, with no request.
+  - **Empty states.** An empty list tells "No items in this category" (Insights' `colorsIn(category).garmentCount == 0`; Color Palette uses the same sentence) apart from "All items are styled". Both are fixed sentences, never built from the category name.
+  - **Malformed rows.** Only a row without a usable `id` is dropped; an unknown category or colour, a missing name and a null image are kept. Dropped rows are counted (`UnstyledGarmentPage.skipped`) and reported with `GlobalErrorHandler.recordNonFatal`, with counts only and no row fields. Only a non-number `id` drops a row: a wrongly typed colour, family or count reads as unknown / 0, so one odd value never fails the response. Paging counts pages, never `items.length`, so a dropped row can't end it: with no readable item yet but more pages, the carousel still shows its tail tile, which reads on. When every row was unreadable (`total > 0`, nothing more to read) it shows the load failure with Retry, never "All items are styled".
+  - **Copy.** It never says "never worn": the list is about outfits, not wear.
+- **Riverpod invalidate risk.** After `invalidate`, an `AsyncNotifier` is loading but still carries its previous value, which after a sign-in is the previous account's. Both Insights providers therefore render nothing of a loading state (`isLoading ? null : value`). Reuse this pattern for any new signed-in provider; it is not enforced globally.
+- **Known limitation (future, separate).** AI colour text such as "Black & White" still pre-fills Black through `tryParse`, not Multicolor.
+- **`Garment.colorKey` / `colorFamily`.** These are the backend's derived fields, null from an older backend and dropped by a local colour edit (`copyWith` with a different colour, or `clearColor`; passing the same colour back keeps them). Nothing outside Insights reads them yet: Closet's filter and Garment Details still match `color` / `tryParse`.
+
 ### Garment image upload
 
 Three-step flow — `initUpload()` → PUT to signed GCS URL → `completeUpload()`, run as one session-bound call by `GarmentService.uploadNewGarment` (Garment Details' add mode calls it; see [Session-bound async flows](#session-bound-flows)). `analyzeGarment()` is a separate multipart POST called during the add-garment flow to pre-fill metadata (category, color, style, versatility score). Its `analysis_token` (null when the upload was already a cut-out) travels with the add flow (`ImageEditResult` → `GarmentDetailsPage.analysisToken`) and goes out with `complete`, so the backend keeps that original photo on the garment (backend-only, never in a response); a re-analysis in add mode never replaces it, and a missing or expired token only means the original isn't kept. Garment Details' View Original Photo (shown only when `Garment.hasOriginalPhoto`) reads it through `GarmentService.getOriginalPhoto` (signed URL cached in memory until `expires_at`, plus the backend's `cache_key`) into `OriginalPhotoCache` — its own disk cache, emptied by `clearSignedInSession` because originals are often photos of the user; never show an original through the shared image cache.
+
+Closet Match (`GarmentService.closetAnalysis`, cached per garment without TTL) gets its outfit idea titles in the account's backend locale, so Garment Details calls `ensureBackendLocale` first and the cache records that `locale`; `cachedClosetAnalysis(locale:)` drops the titles of an entry from another locale (or one without it), and the sheet then numbers the ideas (`outfitIdeaNumber`) in the app's language.
 
 ### Auth expiry
 

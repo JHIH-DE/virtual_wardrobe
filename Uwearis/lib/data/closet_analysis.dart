@@ -155,6 +155,17 @@ class ClosetAnalysis {
     );
   }
 
+  /// Idea titles are written in the account's language at analysis time;
+  /// without them the sheet numbers the ideas in the app's own language.
+  ClosetAnalysis withoutIdeaTitles() => ClosetAnalysis(
+    versatility: versatility,
+    outfitIdeas: [
+      for (final idea in outfitIdeas)
+        ClosetAnalysisOutfitIdea(title: '', garments: idea.garments),
+    ],
+    similarGarments: similarGarments,
+  );
+
   Map<String, dynamic> toJson() => {
     'versatility': versatility.toJson(),
     'outfit_ideas': outfitIdeas.map((i) => i.toJson()).toList(),

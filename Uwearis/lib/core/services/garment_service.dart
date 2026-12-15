@@ -91,6 +91,24 @@ class GarmentService with BaseService {
     _garmentChanges.add(garmentId);
   }
 
+  static final StreamController<int> _garmentAdditions =
+      StreamController<int>.broadcast();
+
+  /// The id of a garment just saved to the closet. Separate from
+  /// [garmentChanges]: no outfit holds a new garment, so nothing listening
+  /// there has anything to re-read.
+  static Stream<int> get garmentAdditions => _garmentAdditions.stream;
+
+  static final StreamController<int> _garmentImageChanges =
+      StreamController<int>.broadcast();
+
+  /// The id of a saved garment whose image was replaced (a flat-lay). Not
+  /// [garmentChanges]: no outfit data depends on a garment's image.
+  static Stream<int> get garmentImageChanges => _garmentImageChanges.stream;
+
+  static void announceGarmentImageChange(int garmentId) =>
+      _garmentImageChanges.add(garmentId);
+
   static const String _closetAnalysisKeyPrefix = 'closet_analysis_';
   static String _closetAnalysisKey(int garmentId) =>
       '$_closetAnalysisKeyPrefix$garmentId';
@@ -182,7 +200,9 @@ class GarmentService with BaseService {
       throw Exception('completeUpload: response missing data');
     }
     Analytics.garmentAdded();
-    return Garment.fromJson(data);
+    final added = Garment.fromJson(data);
+    if (added.id case final id?) _garmentAdditions.add(id);
+    return added;
   }
 
   /// The whole closet, walking every page. Includes soft-deleted garments
@@ -713,10 +733,13 @@ class GarmentService with BaseService {
   /// `garment_id: 0`, `image_url: ""` and isn't cached.
   ///
   /// Always hits the network; a failure leaves the cache untouched.
+  /// [locale] is the backend locale the titles were asked in (the cache
+  /// keeps it, see [cachedClosetAnalysis]).
   Future<ClosetAnalysis> closetAnalysis(
-    int? garmentId, [
+    int? garmentId, {
     Map<String, dynamic>? fields,
-  ]) async {
+    required String locale,
+  }) async {
     debugLog('--- closetAnalysis: $garmentId ---');
     final uri = Uri.parse('$_baseUrl/closet-analysis');
     final res = await PointsService.charged(
@@ -742,7 +765,7 @@ class GarmentService with BaseService {
     }
     final result = ClosetAnalysis.fromJson(data);
     if (garmentId != null) {
-      await _saveClosetAnalysisCache(garmentId, result);
+      await _saveClosetAnalysisCache(garmentId, result, locale);
     }
     return result;
   }
@@ -750,13 +773,18 @@ class GarmentService with BaseService {
   /// Writes a result the caller already has (a promoted Add-mode preview,
   /// or one with refreshed image URLs). A preview's sentinel target entries
   /// must be re-pointed at [garmentId] first.
-  Future<void> cacheClosetAnalysis(int garmentId, ClosetAnalysis analysis) {
-    return _saveClosetAnalysisCache(garmentId, analysis);
+  Future<void> cacheClosetAnalysis(
+    int garmentId,
+    ClosetAnalysis analysis, {
+    required String locale,
+  }) {
+    return _saveClosetAnalysisCache(garmentId, analysis, locale);
   }
 
   Future<void> _saveClosetAnalysisCache(
     int garmentId,
     ClosetAnalysis analysis,
+    String locale,
   ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -765,6 +793,7 @@ class GarmentService with BaseService {
         jsonEncode({
           'analysis': analysis.toJson(),
           'analyzed_at': DateTime.now().toIso8601String(),
+          'locale': locale,
         }),
       );
     } catch (e) {
@@ -775,8 +804,12 @@ class GarmentService with BaseService {
 
   /// Last persisted [closetAnalysis] result for [garmentId]. Deliberately no
   /// TTL — re-analyzing is the user's call; cleared only by [deleteGarment]
-  /// or [clearClosetAnalysisCache].
-  Future<ClosetAnalysis?> cachedClosetAnalysis(int garmentId) async {
+  /// or [clearClosetAnalysisCache]. Idea titles saved in another [locale]
+  /// (or before the locale was kept) are dropped.
+  Future<ClosetAnalysis?> cachedClosetAnalysis(
+    int garmentId, {
+    required String locale,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_closetAnalysisKey(garmentId));
@@ -784,7 +817,10 @@ class GarmentService with BaseService {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       final analysisJson = decoded['analysis'] as Map<String, dynamic>?;
       if (analysisJson == null) return null;
-      return ClosetAnalysis.fromJson(analysisJson);
+      final analysis = ClosetAnalysis.fromJson(analysisJson);
+      return decoded['locale'] == locale
+          ? analysis
+          : analysis.withoutIdeaTitles();
     } catch (e) {
       debugLog('closetAnalysis: failed to read cache for $garmentId: $e');
       return null;

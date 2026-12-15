@@ -1,0 +1,38 @@
+{
+  "success": true,
+  "message": "Unstyled garments retrieved successfully",
+  "data": {
+    "items": [
+      {
+        "id": 190,
+        "name": "Teal-ish Knit",
+        "category": "Top",
+        "sub_category": null,
+        "style": null,
+        "color": "Teal-ish",
+        "color_key": "blue",
+        "color_family": "blue",
+        "image_url": "https://storage.googleapis.com/example-bucket/b7c8f8f8b3bc4165959d5e3847517fd3.webp?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Expires=3600&X-Goog-Signature=redacted",
+        "image_cache_key": "dbb68579b65b644bb899203b",
+        "created_at": "2026-12-01T12:10:00"
+      },
+      {
+        "id": 191,
+        "name": null,
+        "category": "Unknown",
+        "sub_category": null,
+        "style": null,
+        "color": "Black",
+        "color_key": "black",
+        "color_family": "black",
+        "image_url": "https://storage.googleapis.com/example-bucket/2e01131d566d429e82d77c4ce8369a16.webp?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Expires=3600&X-Goog-Signature=redacted",
+        "image_cache_key": "882949e17673652654b27383",
+        "created_at": "2026-12-01T12:11:00"
+      }
+    ],
+    "total": 2,
+    "page": 1,
+    "size": 20
+  },
+  "error_code": null
+}

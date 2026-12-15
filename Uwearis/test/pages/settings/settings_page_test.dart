@@ -95,7 +95,10 @@ void main() {
           'analyzed_at': DateTime.now().toIso8601String(),
         }),
       });
-      expect(await GarmentService().cachedClosetAnalysis(4242), isNotNull);
+      expect(
+        await GarmentService().cachedClosetAnalysis(4242, locale: 'en'),
+        isNotNull,
+      );
 
       await runWithProfile(() async {
         useTallSurface(tester);
@@ -111,7 +114,10 @@ void main() {
         while (tester.takeException() != null) {}
       });
 
-      expect(await GarmentService().cachedClosetAnalysis(4242), isNull);
+      expect(
+        await GarmentService().cachedClosetAnalysis(4242, locale: 'en'),
+        isNull,
+      );
     },
   );
 

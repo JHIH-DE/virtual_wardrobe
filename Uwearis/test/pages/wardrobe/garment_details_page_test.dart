@@ -1622,7 +1622,7 @@ void main() {
 
       await openAnalysisSheet(tester);
 
-      expect(find.text('Outfit 1'), findsOneWidget);
+      expect(find.text('Idea'), findsOneWidget);
       expect(find.text('Try It On'), findsNothing);
     }, () => client);
   });
@@ -1951,7 +1951,10 @@ void main() {
           ),
           findsOneWidget,
         );
-        final persisted = await GarmentService().cachedClosetAnalysis(7703);
+        final persisted = await GarmentService().cachedClosetAnalysis(
+          7703,
+          locale: 'en',
+        );
         expect(persisted!.outfitIdeas.single.garments.single.imageUrl, fresh);
       }, () => client);
     });
@@ -2180,8 +2183,7 @@ void main() {
 
         await openAnalysisSheet(tester);
 
-        // Ideas are titled by number, not by the backend's own idea title.
-        expect(find.text('Rugged Workwear Layering'), findsNothing);
+        expect(find.text('Rugged Workwear Layering'), findsOneWidget);
         final thumbFinder = find.byWidgetPredicate(
           (w) => w is GarmentImage && w.garmentId == 109,
         );
@@ -2197,8 +2199,8 @@ void main() {
   );
 
   testWidgets(
-    'edit mode: each outfit idea gets its own card titled Outfit 1, Outfit 2, '
-    '… with a "+" between its garments',
+    'edit mode: each outfit idea gets its own card titled with the idea\'s '
+    'title (Outfit N when blank), with a "+" between its garments',
     (tester) async {
       final client = MockClient((request) async {
         if (request.method == 'POST' &&
@@ -2227,7 +2229,7 @@ void main() {
                   ],
                 },
                 {
-                  'title': 'Clean Casual',
+                  'title': '  ',
                   'garments': [
                     {
                       'garment_id': 205,
@@ -2263,10 +2265,8 @@ void main() {
 
         await openAnalysisSheet(tester);
 
-        // Numbered titles, not the backend's own idea titles.
-        expect(find.text('Rugged Workwear Layering'), findsNothing);
-        expect(find.text('Clean Casual'), findsNothing);
-        expect(find.text('Outfit 1'), findsOneWidget);
+        expect(find.text('Rugged Workwear Layering'), findsOneWidget);
+        expect(find.text('Outfit 1'), findsNothing);
         expect(find.text('Outfit 2'), findsOneWidget);
         expect(
           find.descendant(
@@ -2300,7 +2300,8 @@ void main() {
         );
         expect((thumbFrame.decoration! as BoxDecoration).border, isNull);
 
-        // One "+" — between Outfit 1's two garments; Outfit 2 has just one.
+        // One "+" — between the first idea's two garments; the second has
+        // just one.
         expect(
           find.descendant(
             of: find.byType(BottomSheet),
@@ -2408,10 +2409,10 @@ void main() {
       expect(frameBorder(501)!.top.color, AppColors.borderStrong);
       expect(frameBorder(109), isNull);
 
-      // The button sits level with its card's "Outfit 1" title.
+      // The button sits level with its card's title.
       expect(
         tester.getCenter(find.text('Try It On')).dy,
-        tester.getCenter(find.text('Outfit 1')).dy,
+        tester.getCenter(find.text('Idea')).dy,
       );
 
       await tester.tap(find.text('Try It On'));
@@ -2694,7 +2695,10 @@ void main() {
         expect(find.text('8/10'), findsNothing);
         expect(find.text('Limited'), findsOneWidget);
 
-        final cached = await GarmentService().cachedClosetAnalysis(502);
+        final cached = await GarmentService().cachedClosetAnalysis(
+          502,
+          locale: 'en',
+        );
         expect(cached!.versatility.level, 3);
       }, () => client);
     },
@@ -2762,7 +2766,10 @@ void main() {
         );
         expect(find.byIcon(Icons.refresh), findsOneWidget);
 
-        final cached = await GarmentService().cachedClosetAnalysis(503);
+        final cached = await GarmentService().cachedClosetAnalysis(
+          503,
+          locale: 'en',
+        );
         expect(cached!.versatility.level, 8);
       }, () => client);
     },

@@ -9,6 +9,7 @@ import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/providers/garment_outfits_provider.dart';
 import '../../../core/providers/garments_provider.dart';
+import '../../../core/providers/locale_provider.dart';
 import '../../../core/providers/trip_detail_provider.dart';
 import '../../../core/providers/sub_category_provider.dart';
 import '../../../core/services/auth_handler.dart';
@@ -1165,7 +1166,10 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
             width: 18,
             height: 18,
             decoration: BoxDecoration(
-              color: selected?.color ?? Colors.transparent,
+              color: selected?.gradient != null
+                  ? null
+                  : selected?.color ?? Colors.transparent,
+              gradient: selected?.gradient,
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.borderSubtle, width: 1.2),
             ),
@@ -1669,6 +1673,9 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
           replaced;
       _imageSwaps++;
       garments.updateGarment(updated);
+      if (updated.id case final id?) {
+        GarmentService.announceGarmentImageChange(id);
+      }
       // Trip collections hold their own copies of the garment.
       container.invalidate(tripDetailProvider);
       if (!mounted) return false;
@@ -1705,9 +1712,11 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     _closetAnalysisError.value = null;
     try {
       final id = _id;
+      final locale = await _ensureAnalysisLocale();
       final result = await GarmentService().closetAnalysis(
         id,
-        id == null ? _closetAnalysisPreviewFields() : null,
+        fields: id == null ? _closetAnalysisPreviewFields() : null,
+        locale: locale,
       );
       if (!mounted) return;
       _closetAnalysis.value = result;
@@ -1732,10 +1741,25 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     }
   }
 
+  /// The backend locale for the displayed app language.
+  String get _analysisLocale =>
+      LocaleNotifier.apiLocaleFor(Localizations.localeOf(context));
+
+  /// Closet Match titles are written in the account's backend locale, so it
+  /// is brought in line with the app's before an analysis.
+  Future<String> _ensureAnalysisLocale() async {
+    final locale = _analysisLocale;
+    await ref.read(localeProvider.notifier).ensureBackendLocale(locale);
+    return locale;
+  }
+
   Future<void> _loadCachedClosetAnalysis() async {
     final id = _id;
-    if (id == null) return;
-    final cached = await GarmentService().cachedClosetAnalysis(id);
+    if (id == null || !mounted) return;
+    final cached = await GarmentService().cachedClosetAnalysis(
+      id,
+      locale: _analysisLocale,
+    );
     if (!mounted) return;
     if (cached != null) _closetAnalysis.value = cached;
     _isAnalyzingCloset.value = false;
@@ -1757,7 +1781,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     if (analysis == null || id == null) return;
     final updated = _withRefreshedGarmentImage(analysis, garmentId, freshUrl);
     _closetAnalysis.value = updated;
-    GarmentService().cacheClosetAnalysis(id, updated);
+    GarmentService().cacheClosetAnalysis(id, updated, locale: _analysisLocale);
   }
 
   ClosetAnalysis _withRefreshedGarmentImage(
@@ -1799,9 +1823,11 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     _isRefreshingAnalysis.value = true;
     try {
       final id = _id;
+      final locale = await _ensureAnalysisLocale();
       final result = await GarmentService().closetAnalysis(
         id,
-        id == null ? _closetAnalysisPreviewFields() : null,
+        fields: id == null ? _closetAnalysisPreviewFields() : null,
+        locale: locale,
       );
       if (!mounted) return;
       _closetAnalysis.value = result;
@@ -2030,7 +2056,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: c.color,
+          color: c.gradient == null ? c.color : null,
+          gradient: c.gradient,
           shape: BoxShape.circle,
           border: Border.all(
             color: isSelected ? AppColors.primary : AppColors.borderSubtle,
@@ -2190,6 +2217,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         await GarmentService().cacheClosetAnalysis(
           result.id!,
           _retargetClosetAnalysis(previewAnalysis, result),
+          locale: _analysisLocale,
         );
         if (!mounted) return;
       }

@@ -19,6 +19,7 @@ import '../../widgets/garment/garment_card.dart';
 import '../../widgets/garment/garment_grid.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
 import 'garment_details_page.dart';
+import 'wardrobe_insights_page.dart';
 
 class ClosetPage extends ConsumerStatefulWidget {
   const ClosetPage({super.key});
@@ -129,6 +130,7 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
           label: l10n.color,
           options: availableColors,
           swatchOf: (c) => GarmentColorX.tryParse(c)?.color,
+          swatchGradientOf: (c) => GarmentColorX.tryParse(c)?.gradient,
           selected: () => _selectedColors,
           onChanged: (next) => setState(() => _selectedColors = next),
         ),
@@ -161,15 +163,14 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
       centerTitle: false,
       showBackButton: false,
       actions: [
-        // Placeholder: closet insights aren't built yet.
         ActionDiscButton(
-          tooltip: _l10n.closetInsights,
+          tooltip: _l10n.wardrobeInsights,
           icon: const Icon(
             Icons.bar_chart,
             size: ActionDisc.iconSize,
             color: AppColors.icon,
           ),
-          onPressed: () {},
+          onPressed: () => WardrobeInsightsPage.open(context),
         ),
         ActionDiscButton(
           tooltip: _showHidden

@@ -20,6 +20,9 @@ class FilterGroup {
 
   /// A colour dot shown before an option's label; none when null.
   final Color? Function(String option)? swatchOf;
+
+  /// Paints an option's dot instead of [swatchOf] when non-null.
+  final Gradient? Function(String option)? swatchGradientOf;
   final Set<String> Function() selected;
   final void Function(String option) onToggle;
   final String? emptyMessage;
@@ -35,6 +38,7 @@ class FilterGroup {
     required this.onToggle,
     this.labelOf,
     this.swatchOf,
+    this.swatchGradientOf,
     this.emptyMessage,
     this.leadingAll = false,
   });
@@ -48,6 +52,7 @@ class FilterGroup {
     required void Function(Set<String> next) onChanged,
     String Function(String option)? labelOf,
     Color? Function(String option)? swatchOf,
+    Gradient? Function(String option)? swatchGradientOf,
     String? emptyMessage,
   }) {
     return FilterGroup(
@@ -55,6 +60,7 @@ class FilterGroup {
       options: options,
       labelOf: labelOf,
       swatchOf: swatchOf,
+      swatchGradientOf: swatchGradientOf,
       selected: selected,
       onToggle: (option) =>
           onChanged(FilterButton.toggleWithAll(selected(), option)),
@@ -218,10 +224,16 @@ class _ChipGroup extends StatelessWidget {
 
   static const _chipPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
 
-  Widget _buildChip(String option, String label, {Color? swatch}) {
+  Widget _buildChip(
+    String option,
+    String label, {
+    Color? swatch,
+    Gradient? swatchGradient,
+  }) {
     return SelectableChip(
       label: label,
       swatch: swatch,
+      swatchGradient: swatchGradient,
       selected: group.selected().contains(option),
       padding: _chipPadding,
       onTap: () {
@@ -263,7 +275,12 @@ class _ChipGroup extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   for (final o in rest)
-                    _buildChip(o, labelOf(o), swatch: group.swatchOf?.call(o)),
+                    _buildChip(
+                      o,
+                      labelOf(o),
+                      swatch: group.swatchOf?.call(o),
+                      swatchGradient: group.swatchGradientOf?.call(o),
+                    ),
                 ],
               ),
       ],

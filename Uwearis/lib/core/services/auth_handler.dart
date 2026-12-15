@@ -21,6 +21,8 @@ import '../providers/style_taste_provider.dart';
 import '../providers/trip_detail_provider.dart';
 import '../providers/trip_suggestion_provider.dart';
 import '../providers/trips_provider.dart';
+import '../providers/unstyled_garments_provider.dart';
+import '../providers/wardrobe_insights_provider.dart';
 import '../providers/weather_provider.dart';
 import '../utils/analytics.dart';
 import '../utils/crash_handler.dart';
@@ -87,6 +89,8 @@ void invalidateSignedInProviders(BuildContext context) {
   container.invalidate(styleProfileProvider);
   container.invalidate(styleTasteProfileProvider);
   container.invalidate(weatherProvider);
+  container.invalidate(wardrobeInsightsProvider);
+  container.invalidate(unstyledGarmentsProvider);
   container.invalidate(magazineHomeProvider);
   container.invalidate(magazineStoryProvider);
 }
