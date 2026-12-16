@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
+import '../../../../app/theme/app_glass.dart';
 
 /// Glass-disc icon button for in-page round icon actions. The tap target is
 /// padded to at least [AppDimens.minTouchTarget]; [discAlignment] places
@@ -49,16 +50,7 @@ class CircleIconButton extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                // Fade to clear *white*: Colors.transparent is clear black
-                // and would grey the blend.
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.iconButtonFillCenter,
-                    AppColors.iconButtonFillCenter.withValues(alpha: 0),
-                    AppColors.iconButtonFillEdge,
-                  ],
-                  stops: const [0, 0.7, 1],
-                ),
+                gradient: AppGlass.iconDiscFill,
                 // Outer-only, so it doesn't grey the translucent fill.
                 boxShadow: const [
                   BoxShadow(
@@ -76,18 +68,10 @@ class CircleIconButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.iconButtonRim,
+                    color: AppColors.glassIconDiscRim,
                     width: 0.5,
                   ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      AppColors.iconButtonSheen,
-                      AppColors.iconButtonSheen.withValues(alpha: 0),
-                    ],
-                    stops: const [0, 0.45],
-                  ),
+                  gradient: AppGlass.iconDiscSheen,
                 ),
                 child: Material(
                   type: MaterialType.transparency,

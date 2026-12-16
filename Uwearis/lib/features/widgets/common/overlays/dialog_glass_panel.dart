@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
-import '../../../../app/theme/app_effects.dart';
+import '../../../../app/theme/app_glass.dart';
 
 /// The translucent frosted-glass surface behind [AppDialog],
 /// [showFeedbackOverlay] and [LoadingOverlay]'s action.
@@ -20,15 +20,15 @@ class DialogGlassPanel extends StatelessWidget {
     return ClipRRect(
       borderRadius: borderRadius,
       child: BackdropFilter(
-        filter: AppEffects.dialogGlassBlur,
+        filter: AppGlass.panelBlur,
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: borderRadius,
-            gradient: AppEffects.dialogGlass,
+            gradient: AppGlass.panelFill,
             border: Border.all(color: AppColors.borderSubtle),
           ),
           child: DecoratedBox(
-            decoration: BoxDecoration(gradient: AppEffects.glassSheen),
+            decoration: BoxDecoration(gradient: AppGlass.sheen),
             child: child,
           ),
         ),

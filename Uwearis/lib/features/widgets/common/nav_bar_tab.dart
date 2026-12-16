@@ -1,11 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../app/theme/app_colors.dart';
-import '../../../app/theme/app_effects.dart';
+import '../../../app/theme/app_glass.dart';
 
 /// A nav bar tab's glyph pair: Icons8 SF Symbols-style Regular (inactive) /
 /// Regular Filled (active) SVGs in `assets/icons/nav/`,
@@ -348,17 +347,11 @@ class NavBarGlass extends StatelessWidget {
       child: ClipPath(
         clipper: clipper,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          filter: AppGlass.barBlur,
           child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [AppColors.navBarGlassTop, AppColors.navBarGlassBottom],
-              ),
-            ),
+            decoration: const BoxDecoration(gradient: AppGlass.barFill),
             child: DecoratedBox(
-              decoration: BoxDecoration(gradient: AppEffects.glassSheen),
+              decoration: BoxDecoration(gradient: AppGlass.sheen),
               child: Material(type: MaterialType.transparency, child: child),
             ),
           ),
@@ -426,8 +419,8 @@ class _NavBarGlassRimPainter extends CustomPainter {
         outline,
         innerEdge(
           [
-            AppColors.navBarGlassHighlight,
-            AppColors.navBarGlassHighlight.withValues(alpha: 0),
+            AppColors.glassEdgeHighlight,
+            AppColors.glassEdgeHighlight.withValues(alpha: 0),
           ],
           const [0, 0.5],
         ),
@@ -436,8 +429,8 @@ class _NavBarGlassRimPainter extends CustomPainter {
         outline,
         innerEdge(
           [
-            AppColors.navBarGlassShade.withValues(alpha: 0),
-            AppColors.navBarGlassShade,
+            AppColors.glassEdgeShade.withValues(alpha: 0),
+            AppColors.glassEdgeShade,
           ],
           const [0.5, 1],
         ),

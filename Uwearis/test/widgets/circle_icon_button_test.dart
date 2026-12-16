@@ -62,8 +62,8 @@ void main() {
         .map((b) => (b.decoration as BoxDecoration).gradient)
         .whereType<RadialGradient>();
     final colors = gradients.single.colors;
-    expect(colors.first, AppColors.iconButtonFillCenter);
-    expect(colors.last, AppColors.iconButtonFillEdge);
+    expect(colors.first, AppColors.glassIconDiscCenter);
+    expect(colors.last, AppColors.glassIconDiscEdge);
   });
 
   testWidgets('tooltip wraps the button and labels it', (tester) async {

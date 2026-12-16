@@ -15,13 +15,6 @@ class AppColors {
   ); // empty photo/avatar wells
   static const Color toolbarBackground = Color(0xFFEFECEB);
   static const Color interactiveArea = Color(0xFFF8F7F4);
-  // CircleIconButton's glass disc: a lighter centre and darker edge so it
-  // reads on both cream and white (a lighten-only fill vanishes on white).
-  static const Color iconButtonFillCenter = Color(0x99FFFFFF); // white @60%
-  static const Color iconButtonFillEdge = Color(0x143C3C43); // grey @8%
-  static const Color iconButtonRim = Color(0x383C3C43); // grey @22%
-  static const Color iconButtonSheen = Color(0xB3FFFFFF); // white @70%
-
   // Pressed-state fill (e.g. DialogOptionCard). #C6C0AB @ 36%.
   static const Color pressedOverlay = Color(0x5CC6C0AB);
 
@@ -135,27 +128,34 @@ class AppColors {
   static const Color scrimFrost = Color(
     0x99FFFFFF,
   ); // white @60%, a frosted LoadingOverlay's wash over a photo
-  // Nav bar frosted glass: a warm-grey sheen fading down over the blurred
-  // page, tinted so it stays distinct from white cards under it.
-  static const Color navBarGlassTop = Color(0xBFF7F5F2); // warm white @75%
-  static const Color navBarGlassBottom = Color(0xA6E9E5DF); // warm grey @65%
-  static const Color navBarGlassSheen = Color(0x73FFFFFF); // white @45%
-  static const Color navBarGlassHighlight = Color(0xE6FFFFFF); // white @90%
-  static const Color navBarGlassShade = Color(0x14000000); // black @8%
-  // AppDialog's glass: neutral white so the dimmed barrier behind it doesn't
-  // turn the nav bar's warm tint beige.
-  static const Color dialogGlassTop = Color(0xBFFFFFFF); // white @75%
-  static const Color dialogGlassBottom = Color(0xA6FFFFFF); // white @65%
-  // Toolbar action disc, modelled on iOS 26's glass bar buttons.
-  static const Color actionDiscFillCenter = Color(0x80FFFFFF); // white @50%
-  static const Color actionDiscFillEdge = Color(0x10FFFFFF); // white @6%
-  static const Color actionDiscRim = Color(
-    0x4A3C3C43,
-  ); // iOS separator grey @29%
   static const Color borderOnDark = Color(
     0x8AFFFFFF,
   ); // subtle border on dark buttons/dialogs, white @54%
   static const Color trueBlack = Color(
     0xFF000000,
   ); // pure opaque black — Material shadowColor, camera viewfinder backdrop/mask base
+
+  // Glass — composed into fills/blurs by AppGlass.
+  // Bar (nav bars): warm-grey tint so it stays distinct from white cards.
+  static const Color glassBarTop = Color(0xBFF7F5F2); // warm white @75%
+  static const Color glassBarBottom = Color(0xA6E9E5DF); // warm grey @65%
+  // Panel (dialogs): neutral white so the dimmed barrier doesn't turn it beige.
+  static const Color glassPanelTop = Color(0xBFFFFFFF); // white @75%
+  static const Color glassPanelBottom = Color(0xA6FFFFFF); // white @65%
+  // Shared by bar and panel.
+  static const Color glassSheen = Color(0x73FFFFFF); // white @45%
+  static const Color glassEdgeHighlight = Color(0xE6FFFFFF); // white @90%
+  static const Color glassEdgeShade = Color(0x14000000); // black @8%
+  // Icon disc (CircleIconButton): lighter centre, darker edge so it reads on
+  // both cream and white (a lighten-only fill vanishes on white).
+  static const Color glassIconDiscCenter = Color(0x99FFFFFF); // white @60%
+  static const Color glassIconDiscEdge = Color(0x143C3C43); // grey @8%
+  static const Color glassIconDiscRim = Color(0x383C3C43); // grey @22%
+  static const Color glassIconDiscSheen = Color(0xB3FFFFFF); // white @70%
+  // Action disc (toolbar), modelled on iOS 26's glass bar buttons.
+  static const Color glassActionDiscCenter = Color(0x80FFFFFF); // white @50%
+  static const Color glassActionDiscEdge = Color(0x10FFFFFF); // white @6%
+  static const Color glassActionDiscRim = Color(
+    0x4A3C3C43,
+  ); // iOS separator grey @29%
 }

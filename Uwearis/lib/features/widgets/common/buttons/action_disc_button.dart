@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
+import '../../../../app/theme/app_glass.dart';
 
 /// The translucent disc behind a toolbar / page-sheet header action glyph.
 /// Visual only — [ActionDiscButton] adds the tap target. Size the [child]
@@ -34,13 +35,8 @@ class ActionDisc extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           borderRadius: _radius,
-          gradient: const RadialGradient(
-            colors: [
-              AppColors.actionDiscFillCenter,
-              AppColors.actionDiscFillEdge,
-            ],
-          ),
-          border: Border.all(color: AppColors.actionDiscRim, width: 0.5),
+          gradient: AppGlass.actionDiscFill,
+          border: Border.all(color: AppColors.glassActionDiscRim, width: 0.5),
         ),
         child: Stack(
           alignment: Alignment.center,
