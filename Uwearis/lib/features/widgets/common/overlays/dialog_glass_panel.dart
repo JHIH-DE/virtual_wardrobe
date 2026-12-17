@@ -17,6 +17,7 @@ class DialogGlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final highContrast = MediaQuery.highContrastOf(context);
     return ClipRRect(
       borderRadius: borderRadius,
       child: BackdropFilter(
@@ -24,11 +25,19 @@ class DialogGlassPanel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: borderRadius,
-            gradient: AppGlass.panelFill,
-            border: Border.all(color: AppColors.borderSubtle),
+            gradient: highContrast
+                ? AppGlass.panelFillHighContrast
+                : AppGlass.panelFill,
+            border: Border.all(
+              color: highContrast
+                  ? AppColors.glassRimHighContrast
+                  : AppColors.borderSubtle,
+            ),
           ),
           child: DecoratedBox(
-            decoration: BoxDecoration(gradient: AppGlass.sheen),
+            decoration: highContrast
+                ? const BoxDecoration()
+                : BoxDecoration(gradient: AppGlass.sheen),
             child: child,
           ),
         ),

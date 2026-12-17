@@ -16,7 +16,7 @@ import '../../../core/utils/debug_log.dart';
 import '../../../data/profile_data.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_tool_bar.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
 import '../../widgets/common/cards/generated_image_card.dart';
 import '../../widgets/common/fields/number_stepper.dart';
@@ -247,9 +247,21 @@ class _MyOutfitProfilePageState extends ConsumerState<MyOutfitProfilePage>
   Widget _buildVirtualModelCard() {
     final profile = ref.watch(profileProvider);
     final data = profile.value;
+    final showsEdit =
+        data != null &&
+        (data.hasBodyReference ||
+            ProfileData.isRealPhotoUrl(data.baseModelUrl));
     return AppCardShell(
       title: _l10n.virtualModelSectionTitle,
       subtitle: _l10n.virtualModelSectionSubtitle,
+      titleAction: showsEdit
+          ? TextAction(
+              icon: Icons.edit_outlined,
+              label: _l10n.edit,
+              onPressed: _openReferencePhotos,
+            )
+          : null,
+      titleActionKey: const ValueKey('editPhotosAction'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -290,6 +302,7 @@ class _MyOutfitProfilePageState extends ConsumerState<MyOutfitProfilePage>
           : () => _openReferencePhotos(isAdding: true),
       generateEnabled: !hasBodyRef || !baseModelBusy,
       generateMessage: _generateMessage(data),
+      generateIcon: hasBodyRef ? Icons.auto_awesome : Icons.add,
       generateLabel: hasBodyRef
           ? baseModelGenerateLabel(
               _l10n,
@@ -297,13 +310,6 @@ class _MyOutfitProfilePageState extends ConsumerState<MyOutfitProfilePage>
               fallback: _l10n.virtualModelGenerateAction,
             )
           : _l10n.add,
-      cornerAction: hasBodyRef || baseModelUrl != null
-          ? AccentPillButton(
-              key: const ValueKey('editPhotosAction'),
-              label: _l10n.edit,
-              onPressed: _openReferencePhotos,
-            )
-          : null,
     );
   }
 

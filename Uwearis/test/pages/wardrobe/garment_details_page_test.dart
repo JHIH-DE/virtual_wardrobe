@@ -30,7 +30,7 @@ import 'package:uwearis/features/widgets/common/app_divider.dart';
 import 'package:uwearis/features/widgets/common/fields/app_text_field.dart';
 import 'package:uwearis/features/widgets/common/fields/picker_field.dart';
 import 'package:uwearis/features/widgets/common/fields/labeled_field.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart';
 import 'package:uwearis/features/widgets/common/images/refreshable_network_image.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
@@ -133,7 +133,7 @@ void main() {
       final image = tester.getRect(find.byType(GarmentImage));
       final pill = tester.getRect(
         find.descendant(
-          of: find.widgetWithText(AccentPillButton, 'View Match'),
+          of: find.widgetWithText(PillButton, 'View Match'),
           matching: find.byType(TextButton),
         ),
       );
@@ -2006,7 +2006,7 @@ void main() {
         expect(find.byTooltip('Hide'), findsOneWidget);
         CardCornerBadge widget() => tester.widget<CardCornerBadge>(badge);
         expect(find.byIcon(Icons.visibility), findsOneWidget);
-        expect(widget().iconColor, AppColors.hintText);
+        expect(widget().iconColor, AppColors.iconSubtle);
 
         await tester.tap(badge);
         await tester.pump();

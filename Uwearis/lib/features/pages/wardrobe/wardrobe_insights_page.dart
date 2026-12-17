@@ -31,6 +31,7 @@ import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/overlays/app_snack_bar.dart';
 import '../../widgets/common/overlays/empty_state_placeholder.dart';
 import '../../widgets/common/overlays/error_state_widget.dart';
+import '../../widgets/common/swatch_dot.dart';
 import '../../widgets/garment/garment_image.dart';
 import '../../widgets/garment/garment_list_card.dart';
 import 'garment_details_page.dart';
@@ -351,7 +352,9 @@ class _WardrobeOverviewCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             l10n.wardrobeUtilizationHint,
-            style: AppTextStyle.regular12.copyWith(color: AppColors.hintText),
+            style: AppTextStyle.regular12.copyWith(
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       ),
@@ -662,17 +665,24 @@ class ColorSwatchDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _SwatchDotPainter(color),
+    final color = this.color;
+    if (color == null) {
+      return CustomPaint(
+        size: Size.square(size),
+        painter: const _UnidentifiedDotPainter(),
+      );
+    }
+    return SwatchDot(
+      color: color.color,
+      gradient: color.gradient,
+      size: size,
+      borderColor: AppColors.borderStrong,
     );
   }
 }
 
-class _SwatchDotPainter extends CustomPainter {
-  final GarmentColor? color;
-
-  const _SwatchDotPainter(this.color);
+class _UnidentifiedDotPainter extends CustomPainter {
+  const _UnidentifiedDotPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -680,7 +690,7 @@ class _SwatchDotPainter extends CustomPainter {
     final circle = Path()..addOval(rect);
     canvas.save();
     canvas.clipPath(circle);
-    _paintColor(canvas, rect, color, sweep: true);
+    _paintColor(canvas, rect, null, sweep: true);
     canvas.restore();
     canvas.drawPath(
       circle,
@@ -692,7 +702,7 @@ class _SwatchDotPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SwatchDotPainter old) => old.color != color;
+  bool shouldRepaint(_UnidentifiedDotPainter old) => false;
 }
 
 /// Every colour's share as one bar, in [colors]' order and in exact

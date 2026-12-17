@@ -23,7 +23,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/adaptive_side_layout.dart';
 import '../../widgets/common/app_tool_bar.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
 import '../../widgets/common/images/app_image.dart';
@@ -419,13 +419,14 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
     );
   }
 
-  /// Only the [actionLabel] pill is tappable, so a stray tap on the photo
+  /// Only the action is tappable, so a stray tap on the photo
   /// doesn't open the picker; a null [onTap] disables it.
   Widget _buildReferenceCard({
     required String title,
     required Widget photo,
     required String subtitle,
     required String actionLabel,
+    required IconData actionIcon,
     required VoidCallback? onTap,
     Key? actionKey,
   }) {
@@ -449,11 +450,16 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
               ),
             ),
             const SizedBox(height: 8),
-            AccentPillButton(
-              key: actionKey,
-              label: actionLabel,
-              enabled: onTap != null,
-              onPressed: onTap,
+            Transform.translate(
+              offset: const Offset(-TextActionButton.labelPadding, 0),
+              child: TextActionButton(
+                TextAction(
+                  icon: actionIcon,
+                  label: actionLabel,
+                  onPressed: onTap,
+                ),
+                key: actionKey,
+              ),
             ),
           ],
         ),
@@ -548,6 +554,9 @@ class _ReferencePhotosPageState extends ConsumerState<ReferencePhotosPage>
       actionLabel: failed
           ? _l10n.reuploadPhotoAction
           : (url != null ? _l10n.edit : _l10n.add),
+      actionIcon: failed
+          ? Icons.refresh
+          : (url != null ? Icons.edit_outlined : Icons.add),
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
+import '../swatch_dot.dart';
 
 /// Rounded pill: filled [selectedColor] when [selected], outlined otherwise.
 /// A [swatch] adds a colour dot before the label ([swatchGradient] paints
@@ -71,19 +72,13 @@ class SelectableChip extends StatelessWidget {
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: _swatchSize,
-                  height: _swatchSize,
-                  decoration: BoxDecoration(
-                    color: swatchGradient == null ? swatch : null,
-                    gradient: swatchGradient,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected
-                          ? selectedTextColor
-                          : unselectedBorderColor,
-                    ),
-                  ),
+                SwatchDot(
+                  color: swatch,
+                  gradient: swatchGradient,
+                  size: _swatchSize,
+                  borderColor: selected
+                      ? selectedTextColor
+                      : unselectedBorderColor,
                 ),
                 const SizedBox(width: 8),
                 Flexible(child: text),

@@ -36,6 +36,7 @@ class CircleIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = enabled ? AppColors.icon : AppColors.hintText;
+    final highContrast = MediaQuery.highContrastOf(context);
     final button = Opacity(
       opacity: enabled ? 1 : 0.6,
       child: GestureDetector(
@@ -50,7 +51,8 @@ class CircleIconButton extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: AppGlass.iconDiscFill,
+                color: highContrast ? AppColors.glassDiscHighContrast : null,
+                gradient: highContrast ? null : AppGlass.iconDiscFill,
                 // Outer-only, so it doesn't grey the translucent fill.
                 boxShadow: const [
                   BoxShadow(
@@ -68,10 +70,12 @@ class CircleIconButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.glassIconDiscRim,
+                    color: highContrast
+                        ? AppColors.glassRimHighContrast
+                        : AppColors.glassIconDiscRim,
                     width: 0.5,
                   ),
-                  gradient: AppGlass.iconDiscSheen,
+                  gradient: highContrast ? null : AppGlass.iconDiscSheen,
                 ),
                 child: Material(
                   type: MaterialType.transparency,

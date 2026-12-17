@@ -77,7 +77,7 @@ class OutfitShareCard extends StatelessWidget {
           const SizedBox(height: 4),
           shareCardShrinkLine(
             seasonLine,
-            AppTextStyle.regular12.copyWith(color: AppColors.hintText),
+            AppTextStyle.regular12.copyWith(color: AppColors.textSecondary),
           ),
         ],
         if (thumbs.isNotEmpty) ...[

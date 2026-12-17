@@ -19,7 +19,7 @@ import 'package:uwearis/data/user_profile.dart';
 import 'package:uwearis/features/pages/settings/my_outfit_profile_page.dart';
 import 'package:uwearis/features/pages/settings/reference_photos_page.dart';
 import 'package:uwearis/features/widgets/common/app_tool_bar.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/cards/generated_image_card.dart';
 import 'package:uwearis/features/widgets/common/fields/number_stepper.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
@@ -57,7 +57,7 @@ class _FailingProfileNotifier extends ProfileNotifier {
 
 final _generatePill = find.ancestor(
   of: find.text(_l10n.virtualModelGenerateFreeAction),
-  matching: find.byType(AccentPillButton),
+  matching: find.byType(PillButton),
 );
 
 final _editPhotosPill = find.byKey(const ValueKey('editPhotosAction'));
@@ -155,9 +155,9 @@ void main() {
           );
           final add = find.ancestor(
             of: find.text(_l10n.add),
-            matching: find.byType(AccentPillButton),
+            matching: find.byType(PillButton),
           );
-          expect(tester.widget<AccentPillButton>(add).enabled, isTrue);
+          expect(tester.widget<PillButton>(add).enabled, isTrue);
           final preview = tester.getRect(find.byType(GeneratedImageCard));
           expect(hint.center.dx, closeTo(preview.center.dx, 1));
           expect(tester.getCenter(add).dx, closeTo(preview.center.dx, 1));
@@ -217,7 +217,7 @@ void main() {
         container.read(profileProvider).value!.bodyRefUrl,
         'https://example.com/body-new.jpg',
       );
-      expect(tester.widget<AccentPillButton>(_generatePill).enabled, isTrue);
+      expect(tester.widget<PillButton>(_generatePill).enabled, isTrue);
     });
 
     testWidgets('a failed profile load shows a retryable error in the model '
@@ -493,7 +493,7 @@ void main() {
     );
     final pointsPill = find.ancestor(
       of: find.text(_l10n.virtualModelGeneratePointsAction(20)),
-      matching: find.byType(AccentPillButton),
+      matching: find.byType(PillButton),
     );
 
     testWidgets('after the free generation the pill offers points; '
@@ -692,22 +692,22 @@ void main() {
             expect(warmer.dy, closeTo(minus.dy, 2));
           }
           expect(isTruncated(tester, find.text(l10n.edit)), false);
-          // Edit sits in the preview's bottom-right corner, and in
-          // the empty state never overlaps the Generate content.
-          final preview = find.byType(GeneratedImageCard);
-          final card = tester.getRect(preview);
+          // Edit sits on the card title's line, above the subtitle.
           final edit = tester.getRect(_editPhotosPill);
-          expectWithin(tester, _editPhotosPill, preview);
-          expect(card.right - edit.right, lessThanOrEqualTo(16));
-          expect(card.bottom - edit.bottom, lessThanOrEqualTo(8));
+          final title = tester.getRect(
+            find.text(l10n.virtualModelSectionTitle),
+          );
+          final subtitle = tester.getRect(
+            find.text(l10n.virtualModelSectionSubtitle),
+          );
+          expectWithin(tester, _editPhotosPill, page);
+          expect(edit.left, greaterThan(title.right));
+          expect(title.center.dy, inInclusiveRange(edit.top, edit.bottom));
+          expect(edit.overlaps(title), isFalse);
+          expect(subtitle.top - title.bottom, greaterThanOrEqualTo(10 - 0.01));
           if (withModel) {
+            final card = tester.getRect(find.byType(GeneratedImageCard));
             expect(card.height, closeTo(card.width * 4 / 3, 1));
-          } else {
-            final generate = find.ancestor(
-              of: find.text(l10n.virtualModelGenerateFreeAction),
-              matching: find.byType(AccentPillButton),
-            );
-            expect(tester.getRect(generate).overlaps(edit), isFalse);
           }
         });
       }

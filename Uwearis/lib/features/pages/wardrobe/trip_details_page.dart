@@ -611,6 +611,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
                   title: _l10n.letUwearisPlanOutfits,
                   message: _l10n.letUwearisPlanOutfitsHint,
                   actionLabel: _l10n.planTripOutfits,
+                  actionIcon: Icons.auto_awesome,
                   // _generateOutfits guards re-entry itself.
                   onAction: () => _generateOutfits(TripOutfitGenerateMode.plan),
                   padding: const EdgeInsets.symmetric(vertical: 24),
@@ -620,6 +621,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
                   title: _l10n.tripOutfitsEmptyTitle,
                   message: _l10n.tripOutfitsEmptyHint,
                   actionLabel: _l10n.openSuitcase,
+                  actionIcon: Icons.luggage_outlined,
                   onAction: _openSuitcase,
                   padding: const EdgeInsets.symmetric(vertical: 24),
                 ),

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/circle_icon_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/text_action_bar.dart';
 import 'package:uwearis/features/widgets/common/cards/app_card_shell.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
 
@@ -28,7 +29,8 @@ void main() {
                 return AppCardShell(
                   title: l10n.finishOutfit,
                   subtitle: l10n.finishOutfitDescription,
-                  trailing: AccentPillButton(
+                  trailing: PillButton(
+                    icon: Icons.auto_awesome,
                     label: l10n.finishWithAi,
                     onPressed: () {},
                   ),
@@ -43,7 +45,7 @@ void main() {
       final card = find.byType(AppCardShell);
       final title = find.text(l10n.finishOutfit);
       final subtitle = find.text(l10n.finishOutfitDescription);
-      final pill = find.byType(AccentPillButton);
+      final pill = find.byType(PillButton);
       final body = find.byKey(const Key('body'));
       for (final f in [title, subtitle, pill, body]) {
         expectWithin(tester, f, card);
@@ -151,6 +153,91 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.info_outline));
       expect(taps, 1);
+    });
+  }
+
+  testWidgets('a title action sits 4 from the card\'s top and right edges, '
+      'on the title line, above the subtitle', (tester) async {
+    var taps = 0;
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: AppCardShell(
+            title: 'Title',
+            subtitle: 'Subtitle',
+            titleAction: TextAction(
+              icon: Icons.edit,
+              label: 'Edit',
+              onPressed: () => taps++,
+            ),
+            child: const Text('Body'),
+          ),
+        ),
+      ),
+    );
+    final card = tester.getRect(find.byType(AppCardShell));
+    final action = tester.getRect(find.byType(TextActionButton));
+    final title = tester.getRect(find.text('Title'));
+    final subtitle = tester.getRect(find.text('Subtitle'));
+    expect(action.top - card.top, 4);
+    expect(card.right - action.right, 4);
+    expect(title.left - card.left, 14);
+    expect(title.center.dy, closeTo(action.center.dy, 1));
+    expect(title.right, lessThan(action.left));
+    expect(subtitle.top - title.bottom, 10);
+    expect(subtitle.left - card.left, 14);
+    await tester.tap(find.text('Edit'));
+    expect(taps, 1);
+  });
+
+  for (final c in layoutCases) {
+    testWidgets('${describeCase(c)}: a title action never pulls the title '
+        'into the card\'s padding', (tester) async {
+      applyLayoutCase(tester, c);
+      late AppLocalizations l10n;
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Builder(
+              builder: (context) {
+                l10n = AppLocalizations.of(context);
+                return AppCardShell(
+                  title: l10n.virtualModelSectionTitle,
+                  subtitle: l10n.virtualModelSectionSubtitle,
+                  titleAction: TextAction(
+                    icon: Icons.edit_outlined,
+                    label: l10n.edit,
+                    onPressed: () {},
+                  ),
+                  child: const SizedBox(height: 40),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      final card = tester.getRect(find.byType(AppCardShell));
+      final title = tester.getRect(find.text(l10n.virtualModelSectionTitle));
+      final subtitle = tester.getRect(
+        find.text(l10n.virtualModelSectionSubtitle),
+      );
+      final action = tester.getRect(find.byType(TextActionButton));
+      expect(title.top - card.top, greaterThanOrEqualTo(14));
+      expect(title.left - card.left, 14);
+      expect(card.right - title.right, greaterThanOrEqualTo(14));
+      expect(title.overlaps(action), isFalse);
+      expect(card.right - action.right, 4);
+      expect(subtitle.top - title.bottom, greaterThanOrEqualTo(10 - 0.01));
+      expectWithin(
+        tester,
+        find.byType(TextActionButton),
+        find.byType(AppCardShell),
+      );
+      expectNoBrokenWords(tester, find.text(l10n.virtualModelSectionTitle));
     });
   }
 }

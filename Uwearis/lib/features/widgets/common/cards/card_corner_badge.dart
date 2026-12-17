@@ -36,10 +36,31 @@ class CardCornerBadge extends StatelessWidget {
     this.boxShadow,
   });
 
+  /// A badge floating on a photo: translucent white, a hairline rim, no
+  /// shadow, a 36 disc with a 20 glyph in the top-right of its tap target.
+  /// The resting [iconColor] is [AppColors.iconSubtle]; an active state
+  /// passes its own.
+  const CardCornerBadge.photoOverlay({
+    super.key,
+    required this.icon,
+    this.iconColor = AppColors.iconSubtle,
+    this.onTap,
+    this.discAlignment = Alignment.topRight,
+  }) : backgroundColor = AppColors.surfaceTranslucent,
+       size = 36,
+       iconSize = 20,
+       hitTargetSize = null,
+       border = const Border.fromBorderSide(
+         BorderSide(color: AppColors.borderSubtle),
+       ),
+       boxShadow = const [];
+
   @override
   Widget build(BuildContext context) {
     final target =
         hitTargetSize ?? Size.square(math.max(size, AppDimens.minTouchTarget));
+    // Increase Contrast: a translucent badge over a photo turns opaque.
+    final highContrast = MediaQuery.highContrastOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -51,9 +72,13 @@ class CardCornerBadge extends StatelessWidget {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              color: backgroundColor,
+              color: highContrast && backgroundColor.a < 1
+                  ? backgroundColor.withValues(alpha: 1)
+                  : backgroundColor,
               shape: BoxShape.circle,
-              border: border,
+              border: highContrast && border != null
+                  ? Border.all(color: AppColors.glassRimHighContrast)
+                  : border,
               boxShadow:
                   boxShadow ??
                   [BoxShadow(color: AppColors.shadowSoft, blurRadius: 4)],

@@ -582,6 +582,7 @@ class _TripSuitcasePageState extends ConsumerState<TripSuitcasePage> {
       title: _l10n.startPackingTripTitle,
       message: _l10n.startPackingTripHint,
       actionLabel: _l10n.addGarmentsButton,
+      actionIcon: Icons.add,
       onAction: () => _handleAddGarment(closetGarments),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       fillAvailableSpace: true,

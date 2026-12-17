@@ -26,7 +26,7 @@ import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
 import 'package:uwearis/features/widgets/garment/garment_detail_dialog.dart';
 import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/circle_icon_button.dart';
 import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
 import 'package:uwearis/features/widgets/common/carousel_dots_indicator.dart';
@@ -222,7 +222,7 @@ void main() {
         expect(dots(tester)!.currentIndex, 2, reason: 'stays on version 3');
         expect(find.byKey(clearFilterPill), findsNothing);
         expect(
-          find.widgetWithText(AccentPillButton, 'Add Version'),
+          find.widgetWithText(PillButton, 'Add Version'),
           findsOneWidget,
         );
       }, failingClient);
@@ -796,7 +796,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expect(find.byType(AccentPillButton), findsNothing);
+        expect(find.byType(PillButton), findsNothing);
         final photoBottom = tester.getBottomLeft(find.byType(PageView)).dy;
         final dividerTop = tester.getTopLeft(find.byType(LabeledDivider)).dy;
         expect(dividerTop - photoBottom, greaterThanOrEqualTo(16));
@@ -957,7 +957,7 @@ void main() {
         await tester.pump();
 
         expect(
-          find.widgetWithText(AccentPillButton, 'Add Version'),
+          find.widgetWithText(PillButton, 'Add Version'),
           findsOneWidget,
         );
         expect(find.widgetWithIcon(CircleIconButton, Icons.add), findsNothing);
@@ -972,7 +972,7 @@ void main() {
         final photo = tester.getRect(find.byType(PageView));
         final pill = tester.getRect(
           find.descendant(
-            of: find.byType(AccentPillButton),
+            of: find.byType(PillButton),
             matching: find.byType(TextButton),
           ),
         );
@@ -1019,7 +1019,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.byType(AccentPillButton), findsNothing);
+      expect(find.byType(PillButton), findsNothing);
       expect(find.byType(CarouselDotsIndicator), findsOneWidget);
       expect(find.text('1 / 2'), findsOneWidget);
     }, () => client);
@@ -1060,8 +1060,8 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        final pill = find.widgetWithText(AccentPillButton, 'Add Version');
-        expect(tester.widget<AccentPillButton>(pill).enabled, isFalse);
+        final pill = find.widgetWithText(PillButton, 'Add Version');
+        expect(tester.widget<PillButton>(pill).enabled, isFalse);
 
         await tester.tap(pill, warnIfMissed: false);
         await tester.pump();
@@ -1085,7 +1085,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        await tester.tap(find.widgetWithText(AccentPillButton, 'Add Version'));
+        await tester.tap(find.widgetWithText(PillButton, 'Add Version'));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
 
@@ -1167,7 +1167,7 @@ void main() {
         expect(find.text('1 / 3'), findsOneWidget);
         expect(find.text('Garment 751'), findsOneWidget);
 
-        await tester.tap(find.widgetWithText(AccentPillButton, 'Add Version'));
+        await tester.tap(find.widgetWithText(PillButton, 'Add Version'));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         Navigator.of(tester.element(find.byType(CreateOutfitPage))).pop(

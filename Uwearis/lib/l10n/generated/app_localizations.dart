@@ -4260,7 +4260,7 @@ abstract class AppLocalizations {
   /// No description provided for @missingGarmentsDeletedHint.
   ///
   /// In en, this message translates to:
-  /// **'A garment was deleted from your closet — edit this outfit to replace it.'**
+  /// **'Some garments were deleted from your closet'**
   String get missingGarmentsDeletedHint;
 
   /// No description provided for @tripOutfitAlreadyAdded.
@@ -4314,7 +4314,7 @@ abstract class AppLocalizations {
   /// No description provided for @tripOutfitMissingGarmentsTryOn.
   ///
   /// In en, this message translates to:
-  /// **'Pack its missing garments or edit this outfit before trying it on.'**
+  /// **'Complete the missing garments to try it on'**
   String get tripOutfitMissingGarmentsTryOn;
 
   /// No description provided for @failedToAddTripOutfit.

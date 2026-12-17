@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/features/pages/common/camera_capture_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 
 import '../../helpers/widget_harness.dart';
 
@@ -22,10 +22,10 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text("Couldn't open the camera"), findsOneWidget);
-    expect(find.widgetWithText(AccentPillButton, 'Retry'), findsOneWidget);
+    expect(find.widgetWithText(PillButton, 'Retry'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(AccentPillButton, 'Retry'));
+    await tester.tap(find.widgetWithText(PillButton, 'Retry'));
     await tester.pump();
     await settlePlatformCall();
     expect(find.text("Couldn't open the camera"), findsOneWidget);

@@ -6,7 +6,7 @@ import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/buttons/pill_button.dart';
 
 /// The cutout shape. Only a framing guide — the capture is always
 /// full-frame and gets cropped later in the image editor.
@@ -209,7 +209,8 @@ class _CameraCapturePageState extends State<CameraCapturePage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  AccentPillButton(
+                  PillButton(
+                    icon: Icons.refresh,
                     label: l10n.retry,
                     onPressed: _initializeCamera,
                   ),

@@ -6,8 +6,8 @@ import '../../../../app/theme/app_text_styles.dart';
 enum CategoryTagVariant {
   standard,
 
-  /// Metadata under a page title (Outfit Details / Today's Outfit's tag
-  /// line), colored like Home's header pills.
+  /// Metadata under a page title: Home's weather and location, Outfit
+  /// Details / Today's Outfit's tag line.
   header,
 }
 

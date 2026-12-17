@@ -7,7 +7,6 @@ import '../../../data/garment.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_tool_bar.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
 import '../../widgets/common/buttons/action_button.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/buttons/pill_button.dart';
@@ -167,30 +166,42 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
 
   List<Widget> _buildHugButtons() {
     return [
-      const _SectionHeader('AccentPillButton — hugs its content'),
+      const _SectionHeader('PillButton — hugs its content'),
       const _Spec('inline · normal, beside a section title (on surface)'),
       // Mirrors Create Outfit's AI Styling header.
       AppCardShell(
         title: _l10n.finishOutfit,
         subtitle: _l10n.finishOutfitDescription,
-        trailing: AccentPillButton(label: _l10n.finishWithAi, onPressed: () {}),
+        trailing: PillButton(
+          icon: Icons.auto_awesome,
+          label: _l10n.finishWithAi,
+          onPressed: () {},
+        ),
       ),
       const _Spec('inline · normal / disabled (on pageBackground)'),
       Wrap(
         spacing: 12,
         children: [
-          AccentPillButton(label: _l10n.addVersionButton, onPressed: () {}),
-          AccentPillButton(label: _l10n.addVersionButton, enabled: false),
+          PillButton(
+            icon: Icons.auto_awesome,
+            label: _l10n.addVersionButton,
+            onPressed: () {},
+          ),
+          PillButton(
+            icon: Icons.auto_awesome,
+            label: _l10n.addVersionButton,
+            enabled: false,
+          ),
         ],
       ),
       const _Spec('inline · disabled + disabledMessage'),
-      AccentPillButton(
+      PillButton(
+        icon: Icons.auto_awesome,
         label: _l10n.planTripOutfits,
         enabled: false,
         disabledMessage: _l10n.dayOutfitMissingCoreItemsMessage,
       ),
-      const _SectionHeader('PillButton — white pill on a photo'),
-      const _Spec('inline · normal / disabled (on scrimBackdrop)'),
+      const _Spec('on a photo · normal / disabled (on scrimBackdrop)'),
       ColoredBox(
         color: AppColors.scrimBackdrop,
         child: Padding(
@@ -198,8 +209,16 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
           child: Wrap(
             spacing: 12,
             children: [
-              PillButton(label: _l10n.exploreRead, onPressed: () {}),
-              PillButton(label: _l10n.exploreRead, enabled: false),
+              PillButton(
+                icon: Icons.auto_stories_outlined,
+                label: _l10n.exploreRead,
+                onPressed: () {},
+              ),
+              PillButton(
+                icon: Icons.auto_stories_outlined,
+                label: _l10n.exploreRead,
+                enabled: false,
+              ),
             ],
           ),
         ),
@@ -240,7 +259,11 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
       const _Spec('in-page trigger while in flight → enabled: false'),
       Align(
         alignment: Alignment.centerLeft,
-        child: AccentPillButton(label: _l10n.finishWithAi, enabled: false),
+        child: PillButton(
+          icon: Icons.auto_awesome,
+          label: _l10n.finishWithAi,
+          enabled: false,
+        ),
       ),
       const _Spec('AppSpinner (brief in-place fetch)'),
       const Center(child: AppSpinner()),
@@ -367,6 +390,7 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
         title: _l10n.startPackingTripTitle,
         message: _l10n.startPackingTripHint,
         actionLabel: _l10n.addGarmentsButton,
+        actionIcon: Icons.add,
         onAction: () {},
       ),
       const _Spec('ErrorStateWidget'),

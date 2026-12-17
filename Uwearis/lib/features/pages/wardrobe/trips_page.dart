@@ -366,6 +366,7 @@ class _TripsPageState extends ConsumerState<TripsPage> {
       title: l10n.noTripsPlannedYet,
       message: l10n.tripsEmptyHint,
       actionLabel: l10n.newTrip,
+      actionIcon: Icons.add,
       onAction: () => handleCreateTrip(context, ref),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       fillAvailableSpace: true,

@@ -30,7 +30,8 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_divider.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/buttons/pill_button.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/fields/app_text_field.dart';
@@ -62,6 +63,7 @@ import '../../widgets/garment/garment_share_sheet.dart';
 import 'create_outfit_page.dart';
 import 'garment_outfits_page.dart';
 import '../../widgets/common/app_svg_icon.dart';
+import '../../widgets/common/swatch_dot.dart';
 
 enum _GarmentMenuAction { rename, viewOriginalPhoto, reanalyze, share, delete }
 
@@ -1162,17 +1164,11 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       child: TappableFieldDecorator(
         onTap: _openColorPickerSheet,
         children: [
-          Container(
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              color: selected?.gradient != null
-                  ? null
-                  : selected?.color ?? Colors.transparent,
-              gradient: selected?.gradient,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.borderSubtle, width: 1.2),
-            ),
+          SwatchDot(
+            color: selected?.color,
+            gradient: selected?.gradient,
+            size: 18,
+            borderWidth: 1.2,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1999,19 +1995,17 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         children: [
           PickerSheetHeader(
             _l10n.color,
-            trailing: TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-                if (_selectedColor == null) return;
-                setState(() => _selectedColor = null);
-                _onEdited();
-              },
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            trailing: TextActionButton(
+              TextAction(
+                icon: Icons.format_color_reset_outlined,
+                label: _l10n.clear,
+                onPressed: () {
+                  Navigator.pop(context);
+                  if (_selectedColor == null) return;
+                  setState(() => _selectedColor = null);
+                  _onEdited();
+                },
               ),
-              child: Text(_l10n.clear),
             ),
           ),
           const SizedBox(height: 16),
@@ -2052,18 +2046,12 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         setState(() => _selectedColor = c);
         _onEdited();
       },
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: c.gradient == null ? c.color : null,
-          gradient: c.gradient,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.borderSubtle,
-            width: isSelected ? 2.5 : 1,
-          ),
-        ),
+      child: SwatchDot(
+        color: c.color,
+        gradient: c.gradient,
+        size: 44,
+        borderColor: isSelected ? AppColors.primary : AppColors.borderSubtle,
+        borderWidth: isSelected ? 2.5 : 1,
         child: isSelected
             ? Icon(Icons.check, size: 20, color: c.preferredCheckColor)
             : null,
@@ -2117,7 +2105,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         Positioned(
           right: 12,
           bottom: 8,
-          child: AccentPillButton(
+          child: PillButton(
+            icon: Icons.extension_outlined,
             label: _l10n.viewMatch,
             onPressed: _openClosetAnalysisSheet,
           ),
@@ -2140,15 +2129,11 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       child: Semantics(
         button: true,
         toggled: _isHidden,
-        child: CardCornerBadge(
+        child: CardCornerBadge.photoOverlay(
           icon: _isHidden ? Icons.visibility_off : Icons.visibility,
-          backgroundColor: AppColors.surfaceTranslucent,
-          iconColor: _isHidden ? AppColors.primary : AppColors.hintText,
-          border: Border.all(color: AppColors.borderSubtle),
-          boxShadow: const [],
-          size: 36,
-          iconSize: 20,
+          iconColor: _isHidden ? AppColors.primary : AppColors.iconSubtle,
           onTap: _isTogglingHidden ? null : _toggleHidden,
+          discAlignment: Alignment.center,
         ),
       ),
     );

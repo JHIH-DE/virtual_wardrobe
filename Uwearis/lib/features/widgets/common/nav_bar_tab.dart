@@ -96,7 +96,11 @@ class NavBarTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? AppColors.icon : AppColors.navBarInactive;
+    final color = isActive
+        ? AppColors.icon
+        : MediaQuery.highContrastOf(context)
+        ? AppColors.textSecondary
+        : AppColors.navBarInactive;
     final radius = BorderRadius.circular(highlightRadiusFor(context));
     return Semantics(
       selected: isActive,
@@ -341,17 +345,27 @@ class NavBarGlass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final highContrast = MediaQuery.highContrastOf(context);
     return CustomPaint(
       painter: _NavBarGlassShadowPainter(clipper),
-      foregroundPainter: _NavBarGlassRimPainter(clipper),
+      foregroundPainter: _NavBarGlassRimPainter(
+        clipper,
+        highContrast: highContrast,
+      ),
       child: ClipPath(
         clipper: clipper,
         child: BackdropFilter(
           filter: AppGlass.barBlur,
           child: DecoratedBox(
-            decoration: const BoxDecoration(gradient: AppGlass.barFill),
+            decoration: BoxDecoration(
+              gradient: highContrast
+                  ? AppGlass.barFillHighContrast
+                  : AppGlass.barFill,
+            ),
             child: DecoratedBox(
-              decoration: BoxDecoration(gradient: AppGlass.sheen),
+              decoration: highContrast
+                  ? const BoxDecoration()
+                  : BoxDecoration(gradient: AppGlass.sheen),
               child: Material(type: MaterialType.transparency, child: child),
             ),
           ),
@@ -396,7 +410,9 @@ class _NavBarGlassShadowPainter extends CustomPainter {
 class _NavBarGlassRimPainter extends CustomPainter {
   final CustomClipper<Path> clipper;
 
-  const _NavBarGlassRimPainter(this.clipper);
+  final bool highContrast;
+
+  const _NavBarGlassRimPainter(this.clipper, {required this.highContrast});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -441,11 +457,14 @@ class _NavBarGlassRimPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1
-          ..color = AppColors.borderSubtle,
+          ..color = highContrast
+              ? AppColors.glassRimHighContrast
+              : AppColors.borderSubtle,
       );
   }
 
   @override
   bool shouldRepaint(_NavBarGlassRimPainter oldDelegate) =>
-      oldDelegate.clipper != clipper;
+      oldDelegate.clipper != clipper ||
+      oldDelegate.highContrast != highContrast;
 }

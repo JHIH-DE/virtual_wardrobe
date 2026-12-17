@@ -4,7 +4,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../app/theme/editorial_typography.dart';
-import '../common/buttons/accent_pill_button.dart';
+import '../common/buttons/pill_button.dart';
 import '../common/cards/card_corner_badge.dart';
 import 'editorial_text.dart';
 
@@ -124,15 +124,10 @@ class MagazineItemCard extends StatelessWidget {
                     child: Semantics(
                       button: true,
                       label: saveLabel,
-                      child: CardCornerBadge(
+                      child: CardCornerBadge.photoOverlay(
                         icon: Icons.favorite_border,
-                        backgroundColor: AppColors.surfaceTranslucent,
-                        iconColor: AppColors.hintText,
-                        border: Border.all(color: AppColors.borderSubtle),
-                        boxShadow: const [],
-                        size: 36,
-                        iconSize: 20,
                         onTap: onSave,
+                        discAlignment: Alignment.center,
                       ),
                     ),
                   ),
@@ -154,10 +149,11 @@ class MagazineItemCard extends StatelessWidget {
                 ],
                 if (shopLabel != null && onShop != null) ...[
                   const SizedBox(height: 10),
-                  AccentPillButton(
+                  PillButton(
+                    icon: Icons.shopping_bag_outlined,
                     label: shopLabel,
                     onPressed: onShop,
-                    variant: AccentPillButtonVariant.editorial,
+                    variant: PillButtonVariant.editorial,
                   ),
                 ],
               ],

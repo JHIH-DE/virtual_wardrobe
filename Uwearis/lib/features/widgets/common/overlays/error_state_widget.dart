@@ -5,7 +5,7 @@ import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../core/services/auth_handler.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../buttons/accent_pill_button.dart';
+import '../buttons/pill_button.dart';
 
 /// Renders nothing for [AuthExpiredException] — the page's auth-expiry
 /// listener handles that.
@@ -51,7 +51,8 @@ class ErrorStateWidget extends StatelessWidget {
           ),
           if (onRetry != null) ...[
             const SizedBox(height: 12),
-            AccentPillButton(
+            PillButton(
+              icon: Icons.refresh,
               label: retryLabel ?? AppLocalizations.of(context).retry,
               onPressed: onRetry,
             ),

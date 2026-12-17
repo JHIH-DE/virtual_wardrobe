@@ -71,11 +71,14 @@ class _LoadingOverlayState extends State<LoadingOverlay> {
       decoration: TextDecoration.none,
     );
     final hasAction = widget.actionLabel != null;
+    final frost = MediaQuery.highContrastOf(context)
+        ? AppColors.scrimFrostHighContrast
+        : AppColors.scrimFrost;
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
       child: Container(
         // Non-null color makes it a hit target, blocking taps underneath.
-        color: widget.frosted ? AppColors.scrimFrost : Colors.transparent,
+        color: widget.frosted ? frost : Colors.transparent,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(

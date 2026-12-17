@@ -10,11 +10,22 @@ import 'app_colors.dart';
 /// - panel: dialogs and overlays ([DialogGlassPanel]).
 /// - icon disc: [CircleIconButton].
 /// - action disc: toolbar [ActionDiscButton].
+///
+/// Under Increase Contrast (`MediaQuery.highContrastOf`) each material uses
+/// its `HighContrast` fill, no sheen, and [AppColors.glassRimHighContrast].
 abstract class AppGlass {
   static const LinearGradient barFill = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [AppColors.glassBarTop, AppColors.glassBarBottom],
+  );
+  static const LinearGradient barFillHighContrast = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      AppColors.glassBarTopHighContrast,
+      AppColors.glassBarBottomHighContrast,
+    ],
   );
   static final ImageFilter barBlur = ImageFilter.blur(sigmaX: 20, sigmaY: 20);
 
@@ -22,6 +33,14 @@ abstract class AppGlass {
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [AppColors.glassPanelTop, AppColors.glassPanelBottom],
+  );
+  static const LinearGradient panelFillHighContrast = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      AppColors.glassPanelTopHighContrast,
+      AppColors.glassPanelBottomHighContrast,
+    ],
   );
   static final ImageFilter panelBlur = ImageFilter.blur(sigmaX: 16, sigmaY: 16);
 

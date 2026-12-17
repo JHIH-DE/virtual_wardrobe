@@ -14,7 +14,7 @@ import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/temperature_fit.dart';
 import 'package:uwearis/features/pages/wardrobe/today_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_home_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/carousel_dots_indicator.dart';
 import 'package:uwearis/features/widgets/outfit/outfit_temperature_fit_tag.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
@@ -300,7 +300,7 @@ void main() {
         expect(find.text(title), findsOneWidget);
         expect(find.text(message), findsOneWidget);
         expect(
-          find.widgetWithText(AccentPillButton, 'Create Outfit'),
+          find.widgetWithText(PillButton, 'Create Outfit'),
           findsOneWidget,
         );
         // Not padded with another outfit.
@@ -374,7 +374,7 @@ void main() {
 
         final title = find.text(l10n.dailyOutfitNeedLighterTitle);
         expectNoBrokenWords(tester, title);
-        final button = find.widgetWithText(AccentPillButton, l10n.createOutfit);
+        final button = find.widgetWithText(PillButton, l10n.createOutfit);
         expect(button, findsOneWidget);
         expect(tester.getRect(button).right, lessThanOrEqualTo(c.width));
         expect(tester.getRect(button).left, greaterThanOrEqualTo(0));

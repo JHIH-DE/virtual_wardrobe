@@ -25,6 +25,7 @@ class ActionDisc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final highContrast = MediaQuery.highContrastOf(context);
     return CustomPaint(
       painter: const _OuterShadowPainter(),
       child: Container(
@@ -35,8 +36,14 @@ class ActionDisc extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           borderRadius: _radius,
-          gradient: AppGlass.actionDiscFill,
-          border: Border.all(color: AppColors.glassActionDiscRim, width: 0.5),
+          color: highContrast ? AppColors.glassDiscHighContrast : null,
+          gradient: highContrast ? null : AppGlass.actionDiscFill,
+          border: Border.all(
+            color: highContrast
+                ? AppColors.glassRimHighContrast
+                : AppColors.glassActionDiscRim,
+            width: 0.5,
+          ),
         ),
         child: Stack(
           alignment: Alignment.center,

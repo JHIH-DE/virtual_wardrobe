@@ -84,17 +84,7 @@ class _RemovableCardState extends State<RemovableCard> with RouteAware {
         Positioned(
           top: 8,
           right: 8,
-          child: CardCornerBadge(
-            icon: Icons.close,
-            backgroundColor: AppColors.surfaceTranslucent,
-            iconColor: AppColors.hintText,
-            border: Border.all(color: AppColors.borderSubtle),
-            boxShadow: const [],
-            size: 36,
-            iconSize: 20,
-            discAlignment: Alignment.topRight,
-            onTap: _open,
-          ),
+          child: CardCornerBadge.photoOverlay(icon: Icons.close, onTap: _open),
         ),
         if (_confirming)
           Positioned.fill(

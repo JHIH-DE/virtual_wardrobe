@@ -7,6 +7,9 @@ import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/data/trip_outfit.dart';
 import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_outfit_detail_page.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/text_action_bar.dart';
+import 'package:uwearis/features/widgets/common/labeled_divider.dart';
 import 'package:uwearis/features/widgets/common/overlays/error_state_widget.dart';
 import 'package:uwearis/features/widgets/garment/garment_detail_dialog.dart';
 import 'package:uwearis/features/widgets/garment/garment_list_card.dart';
@@ -41,6 +44,52 @@ Map<String, dynamic> _outfitJson(int id, String name) => {
 
 void main() {
   setUp(setUpFakeAuth);
+
+  testWidgets(
+    'missing garments: the notice sits above the garments divider with '
+    'Edit beside it and Add to Suitcase the only pill',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final outfit = _outfitJson(1, 'Airport Layers')
+        ..['garments'] = [
+          {'garment_id': 1, 'name': 'Item 1', 'category': 'top'},
+          {'garment_id': 2, 'name': 'Item 2', 'category': 'bottom'},
+        ];
+      await pumpApp(
+        tester,
+        const TripOutfitDetailPage(tripId: 7, tripOutfitId: 1),
+        overrides: [
+          tripDetailProvider.overrideWithBuild(
+            (_, _) => TripOutfitCollection.fromJson(_collectionJson([outfit])),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = AppLocalizationsEn();
+      final count = tester.getRect(find.text(l10n.missingGarmentsCount(1)));
+      final edit = find.widgetWithText(TextActionButton, l10n.edit);
+      expect(edit, findsOneWidget);
+      final editRect = tester.getRect(edit);
+      expect(editRect.left, greaterThan(count.right));
+      final pack = tester.getRect(
+        find.widgetWithText(PillButton, l10n.addToSuitcase),
+      );
+      expect(
+        editRect.center.dy,
+        moreOrLessEquals((count.top + pack.bottom) / 2, epsilon: 1),
+      );
+      final divider = tester.getRect(find.byType(LabeledDivider));
+      expect(count.bottom, lessThan(divider.top));
+      expect(find.text(l10n.editOutfitTitle), findsNothing);
+      expect(
+        find.widgetWithText(PillButton, l10n.addToSuitcase),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('a garment opens the same dialog as Outfit Details, with View '
       'Details', (tester) async {

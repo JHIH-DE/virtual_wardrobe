@@ -469,15 +469,8 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
       child: Semantics(
         button: true,
         label: _l10n.reset,
-        child: CardCornerBadge(
+        child: CardCornerBadge.photoOverlay(
           icon: Icons.refresh,
-          backgroundColor: AppColors.surfaceTranslucent,
-          iconColor: AppColors.hintText,
-          border: Border.all(color: AppColors.borderSubtle),
-          boxShadow: const [],
-          size: 36,
-          iconSize: 20,
-          discAlignment: Alignment.topRight,
           onTap: _resetImage,
         ),
       ),

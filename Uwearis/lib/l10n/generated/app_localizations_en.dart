@@ -2285,7 +2285,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get missingGarmentsDeletedHint =>
-      'A garment was deleted from your closet — edit this outfit to replace it.';
+      'Some garments were deleted from your closet';
 
   @override
   String get tripOutfitAlreadyAdded => 'Already added to this trip';
@@ -2320,7 +2320,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripOutfitMissingGarmentsTryOn =>
-      'Pack its missing garments or edit this outfit before trying it on.';
+      'Complete the missing garments to try it on';
 
   @override
   String get failedToAddTripOutfit =>

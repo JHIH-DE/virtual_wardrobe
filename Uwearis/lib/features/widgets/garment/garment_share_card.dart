@@ -63,7 +63,7 @@ class GarmentShareCard extends StatelessWidget {
           const SizedBox(height: 4),
           shareCardShrinkLine(
             detailLine,
-            AppTextStyle.regular12.copyWith(color: AppColors.hintText),
+            AppTextStyle.regular12.copyWith(color: AppColors.textSecondary),
           ),
         ],
       ],

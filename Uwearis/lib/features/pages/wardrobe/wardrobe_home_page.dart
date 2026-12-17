@@ -43,6 +43,7 @@ import '../../widgets/common/overlays/error_dialog.dart';
 import '../../widgets/common/overlays/error_state_widget.dart';
 import '../../widgets/common/overlays/feedback_overlay.dart';
 import '../../widgets/common/wardrobe_nav_bar.dart';
+import '../../widgets/common/cards/category_tag.dart';
 import '../../widgets/garment/garment_card.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
 import '../../widgets/outfit/outfit_garment_collage.dart';
@@ -506,7 +507,8 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
                 runSpacing: 10,
                 children: [
                   weatherAsync.when(
-                    data: (w) => _headerChip(
+                    data: (w) => CategoryTag(
+                      variant: CategoryTagVariant.header,
                       icon: Icons.thermostat_rounded,
                       label: '${w.low}°C - ${w.high}°C',
                     ),
@@ -514,7 +516,8 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
                     error: (_, _) => const SizedBox.shrink(),
                   ),
                   weatherAsync.maybeWhen(
-                    data: (w) => _headerChip(
+                    data: (w) => CategoryTag(
+                      variant: CategoryTagVariant.header,
                       icon: Icons.location_on_outlined,
                       label: w.location,
                     ),
@@ -542,29 +545,6 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
         shape: BoxShape.circle,
       ),
       child: SvgPicture.asset(weather.iconAsset, width: 46, height: 46),
-    );
-  }
-
-  Widget _headerChip({required IconData icon, required String label}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.headerChipBackground,
-        borderRadius: BorderRadius.circular(AppDimens.pillRadius),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppColors.headerChipIcon),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: AppTextStyle.bold14.copyWith(
-              color: AppColors.headerChipText,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -754,6 +734,7 @@ class _WardrobeHomePageState extends ConsumerState<WardrobeHomePage>
           title: title,
           message: message,
           actionLabel: _l10n.createOutfit,
+          actionIcon: Icons.add,
           onAction: _openAddOutfit,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
           decoration: BoxDecoration(

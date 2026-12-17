@@ -14,6 +14,7 @@ import 'package:uwearis/core/providers/adjustment_options_provider.dart';
 import 'package:uwearis/core/providers/backgrounds_provider.dart';
 import 'package:uwearis/data/background_option.dart';
 import 'package:uwearis/features/widgets/common/fields/chip_tab_row.dart';
+import 'package:uwearis/features/widgets/common/buttons/text_action_bar.dart';
 import 'package:uwearis/features/widgets/common/images/app_image.dart';
 import 'package:uwearis/features/widgets/common/images/app_spinner.dart';
 import 'package:uwearis/features/widgets/garment/outfit_garment_row.dart';
@@ -463,6 +464,12 @@ void main() {
       find.descendant(of: list, matching: find.byType(OutfitGarmentRow)),
       findsNWidgets(3),
     );
+    // The Add action's tap box sits 4 from the card's right edge.
+    final add = find.descendant(
+      of: list,
+      matching: find.byType(TextActionButton),
+    );
+    expect(tester.getRect(list).right - tester.getRect(add).right, 4);
     final dividers = find.descendant(of: list, matching: find.byType(Divider));
     // Only between rows: none under the header or after the last row.
     expect(dividers, findsNWidgets(2));

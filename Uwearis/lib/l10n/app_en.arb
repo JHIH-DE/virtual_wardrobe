@@ -845,7 +845,7 @@
   "@missingGarmentsCount": {
     "placeholders": { "count": { "type": "int" } }
   },
-  "missingGarmentsDeletedHint": "A garment was deleted from your closet — edit this outfit to replace it.",
+  "missingGarmentsDeletedHint": "Some garments were deleted from your closet",
   "tripOutfitAlreadyAdded": "Already added to this trip",
   "tripOutfitDuplicate": "This trip already has an outfit with these garments.",
   "tripOutfitIncomplete": "An outfit needs a top and bottom (or a one-piece) plus one pair of shoes.",
@@ -854,7 +854,7 @@
   "savedOutfitUnavailable": "Some garments in this outfit were deleted from your closet.",
   "tripOutfitHasNotOwned": "This outfit includes items you don't own yet, so it can't be added to a trip.",
   "notOwnedCannotBePacked": "Items you don't own yet can't be packed.",
-  "tripOutfitMissingGarmentsTryOn": "Pack its missing garments or edit this outfit before trying it on.",
+  "tripOutfitMissingGarmentsTryOn": "Complete the missing garments to try it on",
   "failedToAddTripOutfit": "Couldn't add this outfit. Please try again.",
   "failedToRemoveTripOutfit": "Couldn't remove this outfit. Please try again.",
   "addedOutfitToTrip": "Added to this trip.",

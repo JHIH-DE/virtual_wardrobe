@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../buttons/circle_icon_button.dart';
+import '../buttons/text_action_bar.dart';
 import '../section_header.dart';
+import 'card_title_line.dart';
 
 /// Shared white-card chrome (radius, padding, resting shadow), with an
 /// optional header ([title], [subtitle], [trailing]) above [child].
@@ -20,6 +22,11 @@ class AppCardShell extends StatelessWidget {
 
   /// Sits to the right of [title] / [subtitle], vertically centered.
   final Widget? trailing;
+
+  /// A text action on [title]'s line, laid out by [CardTitleLine];
+  /// [subtitle] runs below it.
+  final TextAction? titleAction;
+  final Key? titleActionKey;
 
   /// Usually an [Icon].
   final Widget? actionIcon;
@@ -50,6 +57,8 @@ class AppCardShell extends StatelessWidget {
     this.title,
     this.subtitle,
     this.trailing,
+    this.titleAction,
+    this.titleActionKey,
     this.actionIcon,
     this.onAction,
     this.actionTooltip,
@@ -65,6 +74,15 @@ class AppCardShell extends StatelessWidget {
          'A card has either an icon action or a trailing widget',
        ),
        assert(
+         titleAction == null ||
+             (title != null &&
+                 trailing == null &&
+                 actionIcon == null &&
+                 !childFullWidth),
+         'A title action needs a title, and replaces the trailing widget and '
+         'the icon action',
+       ),
+       assert(
          actionIcon == null || top == null,
          'The icon action is pinned to the card\'s top, over a top section',
        );
@@ -77,7 +95,38 @@ class AppCardShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final actionIcon = this.actionIcon;
     final Widget padded;
-    if (childFullWidth && title != null && child != null) {
+    final titleAction = this.titleAction;
+    if (titleAction != null) {
+      final insets = padding.resolve(Directionality.of(context));
+      final subtitle = this.subtitle;
+      final child = this.child;
+      padded = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardTitleLine(
+            title: title!,
+            titleStyle: SectionHeader.titleStyle,
+            action: titleAction,
+            actionKey: titleActionKey,
+            cardPadding: insets,
+            subtitle: subtitle == null
+                ? null
+                : SectionHeader.subtitleText(subtitle),
+            subtitleGap: SectionHeader.subtitleGap,
+          ),
+          Padding(
+            padding: insets.copyWith(top: 0),
+            child: child == null
+                ? null
+                : Padding(
+                    padding: EdgeInsets.only(top: headerGap),
+                    child: child,
+                  ),
+          ),
+        ],
+      );
+    } else if (childFullWidth && title != null && child != null) {
       final insets = padding.resolve(Directionality.of(context));
       padded = Column(
         mainAxisSize: MainAxisSize.min,

@@ -20,8 +20,9 @@ import 'package:uwearis/features/pages/wardrobe/select_garment_page.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_outfit_detail_page.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_suitcase_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/text_action_bar.dart';
 import 'package:uwearis/features/widgets/common/cards/app_card_shell.dart';
 import 'package:uwearis/features/widgets/common/cards/app_list_card.dart';
 import 'package:uwearis/features/widgets/common/cards/generated_image_card.dart';
@@ -611,8 +612,8 @@ void main() {
 
           await openTile(tester);
           expect(find.text('Missing 1 garment'), findsOneWidget);
-          final generate = tester.widget<AccentPillButton>(
-            find.widgetWithText(AccentPillButton, 'Generate Outfit'),
+          final generate = tester.widget<PillButton>(
+            find.widgetWithText(PillButton, 'Generate Outfit'),
           );
           expect(generate.enabled, isFalse);
 
@@ -675,17 +676,11 @@ void main() {
 
         expect(find.text('Missing 1 garment'), findsOneWidget);
         expect(
-          find.text(
-            'A garment was deleted from your closet — edit this outfit to '
-            'replace it.',
-          ),
+          find.text('Some garments were deleted from your closet'),
           findsOneWidget,
         );
         expect(find.text('Add to Suitcase'), findsNothing);
-        expect(
-          find.widgetWithText(AccentPillButton, 'Edit Outfit'),
-          findsOneWidget,
-        );
+        expect(find.widgetWithText(TextActionButton, 'Edit'), findsOneWidget);
       }, tripClient([]));
     },
   );

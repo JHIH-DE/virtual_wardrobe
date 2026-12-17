@@ -14,13 +14,14 @@ import '../../../core/utils/api_error_text.dart';
 import '../../../data/points.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/points_localization.dart';
-import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/app_divider.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
 import '../../widgets/common/cards/app_list_card.dart';
+import '../../widgets/common/cards/category_tag.dart';
 import '../../widgets/common/overlays/app_dialog.dart';
 import '../../widgets/common/overlays/error_state_widget.dart';
 import '../../widgets/common/images/app_spinner.dart';
@@ -152,24 +153,11 @@ class _PointsPageState extends ConsumerState<PointsPage> {
             _buildBalanceCard(points),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: _openActivity,
-                style: TextButton.styleFrom(foregroundColor: AppColors.accent),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _l10n.pointsViewActivity,
-                      style: AppTextStyle.semibold16.copyWith(
-                        color: AppColors.accent,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const AppSvgIcon(
-                      SettingsIcons.arrowRight,
-                      size: AppDimens.iconSmallSize,
-                    ),
-                  ],
+              child: TextActionButton(
+                TextAction(
+                  icon: Icons.history,
+                  label: _l10n.pointsViewActivity,
+                  onPressed: _openActivity,
                 ),
               ),
             ),
@@ -363,20 +351,6 @@ class _PointsPageState extends ConsumerState<PointsPage> {
     );
   }
 
-  Widget _buildBadge(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.tagBackground,
-        borderRadius: BorderRadius.circular(AppDimens.pillRadius),
-      ),
-      child: Text(
-        label,
-        style: AppTextStyle.bold12.copyWith(color: AppColors.tagText),
-      ),
-    );
-  }
-
   /// One white card: header, then [plans] as divided rows.
   Widget _buildPlanCard({
     required String title,
@@ -437,7 +411,7 @@ class _PointsPageState extends ConsumerState<PointsPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(plan.name(_l10n), style: secondary),
-                if (badge != null) _buildBadge(badge),
+                if (badge != null) CategoryTag(label: badge),
               ],
             ),
             const SizedBox(height: 2),

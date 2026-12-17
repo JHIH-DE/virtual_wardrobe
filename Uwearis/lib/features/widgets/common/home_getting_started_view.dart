@@ -191,7 +191,7 @@ class _ChecklistIcon extends StatelessWidget {
     return Icon(
       done ? Icons.check_circle : Icons.radio_button_unchecked,
       size: size,
-      color: done ? AppColors.success : AppColors.hintText,
+      color: done ? AppColors.success : AppColors.iconSubtle,
     );
   }
 }

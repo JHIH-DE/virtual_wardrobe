@@ -22,10 +22,13 @@ class AppColors {
   static const Color textPrimary = Color(0xFF262420);
   static const Color textSecondary = Color(0xFF6E6A62);
   static const Color textOnPrimary = Color(0xFFFFFFFF);
+  // Placeholders and disabled states only: below 3:1 on cream, so never for
+  // text or icons that must be read.
   static const Color hintText = Color(0xFF9C978C);
   static const Color icon = textPrimary;
-  // Unselected nav bar tab; between hintText and textSecondary.
-  static const Color navBarInactive = Color(0xFF857F76);
+  // Secondary icons (chevrons, a badge's resting icon): 3:1 on cream.
+  static const Color iconSubtle = Color(0xFF857F76);
+  static const Color navBarInactive = iconSubtle;
 
   // Borders & dividers
   static const Color borderStrong = Color(0xFFB7AFA0);
@@ -41,8 +44,8 @@ class AppColors {
 
   // For things that can't be tapped (values, charts, badges,
   // spinners); `accent` stays the tappable/selected colour.
-  static const Color emphasis = Color(0xFFFF5C20);
-  static const Color emphasisTint = Color(0x1FFF4596); // emphasis @12%
+  static const Color emphasis = Color(0xFFC63500); // 4.5:1 on cream
+  static const Color emphasisTint = Color(0x1FC63500); // emphasis @12%
 
   // E.g. a selected filter chip's background.
   static const Color accentTint = Color(0x1F9966CC); // accent @12%
@@ -51,8 +54,9 @@ class AppColors {
   static const Color accentOutline = Color(0x8C9966CC); // accent @55%
 
   // State
-  static const Color error = Color(0xFFE4483F);
-  static const Color success = Color(0xFF4CAF50); // e.g. a completed step
+  // 4.5:1 on cream, and for white text on it.
+  static const Color error = Color(0xFFCB261C);
+  static const Color success = Color(0xFF3D9140); // e.g. a completed step
 
   // Trip status dots (TripsPage's section headers)
   static const Color statusOngoing = Color(0xFF4CAF50);
@@ -125,9 +129,15 @@ class AppColors {
   static const Color surfaceTranslucentMedium = Color(
     0xA6FFFFFF,
   ); // white @65%, e.g. a badge sitting on top of a photo (slightly lighter than surfaceTranslucent)
+  // PillButton: frosted white pill (blurred behind) with a dark label.
+  static const Color pillFill = Color(0xBFFFFFFF); // white @75%
+  static const Color pillForeground = Color(0xFF45423E);
   static const Color scrimFrost = Color(
     0x99FFFFFF,
   ); // white @60%, a frosted LoadingOverlay's wash over a photo
+  static const Color scrimFrostHighContrast = Color(
+    0xF2FFFFFF,
+  ); // white @95%, the same wash under Increase Contrast
   static const Color borderOnDark = Color(
     0x8AFFFFFF,
   ); // subtle border on dark buttons/dialogs, white @54%
@@ -152,6 +162,14 @@ class AppColors {
   static const Color glassIconDiscEdge = Color(0x143C3C43); // grey @8%
   static const Color glassIconDiscRim = Color(0x383C3C43); // grey @22%
   static const Color glassIconDiscSheen = Color(0xB3FFFFFF); // white @70%
+  // Increase Contrast (MediaQuery.highContrastOf): glass turns near-opaque,
+  // drops its sheen, and its rim passes 3:1.
+  static const Color glassBarTopHighContrast = Color(0xF7F7F5F2); // @97%
+  static const Color glassBarBottomHighContrast = Color(0xF2E9E5DF); // @95%
+  static const Color glassPanelTopHighContrast = Color(0xFAFFFFFF); // @98%
+  static const Color glassPanelBottomHighContrast = Color(0xF5FFFFFF); // @96%
+  static const Color glassDiscHighContrast = Color(0xF2FFFFFF); // white @95%
+  static const Color glassRimHighContrast = iconSubtle;
   // Action disc (toolbar), modelled on iOS 26's glass bar buttons.
   static const Color glassActionDiscCenter = Color(0x80FFFFFF); // white @50%
   static const Color glassActionDiscEdge = Color(0x10FFFFFF); // white @6%

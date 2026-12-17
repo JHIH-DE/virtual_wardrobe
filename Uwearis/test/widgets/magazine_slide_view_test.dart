@@ -5,7 +5,7 @@ import 'package:uwearis/app/theme/editorial_typography.dart';
 import 'package:uwearis/data/magazine.dart';
 import 'package:uwearis/features/widgets/common/adaptive_side_layout.dart';
 import 'package:uwearis/features/widgets/common/app_divider.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/magazine/magazine_item_card.dart';
 import 'package:uwearis/features/widgets/magazine/magazine_network_photo.dart';
 import 'package:uwearis/features/widgets/magazine/magazine_slide_view.dart';
@@ -710,8 +710,8 @@ void main() {
     }
     expect(find.text('Shop'), findsOneWidget);
     expect(
-      tester.widget<AccentPillButton>(find.byType(AccentPillButton)).variant,
-      AccentPillButtonVariant.editorial,
+      tester.widget<PillButton>(find.byType(PillButton)).variant,
+      PillButtonVariant.editorial,
     );
     await tester.ensureVisible(find.text('Shop'));
     await tester.tap(find.text('Shop'));

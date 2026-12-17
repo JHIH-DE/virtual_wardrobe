@@ -84,6 +84,17 @@ class TextActionButton extends StatelessWidget {
   /// Horizontal padding between the button's edge and its icon / label.
   static const double labelPadding = 12;
 
+  /// The button's width with its label on one line.
+  static double widthFor(TextAction action, TextScaler scaler) {
+    final label = TextPainter(
+      text: TextSpan(text: action.label, style: AppTextStyle.medium14),
+      textScaler: scaler,
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    return labelPadding * 2 + _iconSize + _iconGap + label.width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final color = action.onPressed == null

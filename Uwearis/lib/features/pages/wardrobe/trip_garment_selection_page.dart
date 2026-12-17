@@ -23,7 +23,7 @@ import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/garment_color_type_filter.dart';
 import '../../widgets/common/cards/app_card_shell.dart';
 import '../../widgets/common/expandable_insight_body.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/buttons/pill_button.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/app_dialog.dart';
 import '../../widgets/common/overlays/app_snack_bar.dart';
@@ -396,7 +396,8 @@ class _TripGarmentSelectionPageState
           style: AppTextStyle.insightCardBody,
         ),
         const SizedBox(height: 12),
-        AccentPillButton(
+        PillButton(
+          icon: Icons.auto_awesome,
           label: _l10n.packingAnalysisGetAction,
           enabled: !_isAnalyzing,
           onPressed: _runAnalysis,

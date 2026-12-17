@@ -590,7 +590,11 @@ class _StoryCopy extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 12),
-                PillButton(label: ctaLabel, onPressed: onRead),
+                PillButton(
+                  icon: Icons.auto_stories_outlined,
+                  label: ctaLabel,
+                  onPressed: onRead,
+                ),
               ],
             ),
           ),

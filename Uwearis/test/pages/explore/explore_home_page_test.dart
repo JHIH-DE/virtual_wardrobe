@@ -7,7 +7,7 @@ import 'package:uwearis/features/pages/explore/editorial_story_page.dart';
 import 'package:uwearis/features/pages/explore/explore_home_page.dart';
 import 'package:uwearis/features/widgets/magazine/magazine_network_photo.dart';
 import 'package:uwearis/features/pages/explore/magazine_story_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/overlays/error_state_widget.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -131,7 +131,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ErrorStateWidget),
-        matching: find.byType(AccentPillButton),
+        matching: find.byType(PillButton),
       ),
     );
     await tester.pumpAndSettle();

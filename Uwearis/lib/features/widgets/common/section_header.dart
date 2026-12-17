@@ -11,23 +11,30 @@ class SectionHeader extends StatelessWidget {
 
   const SectionHeader({super.key, required this.title, this.subtitle});
 
+  // Trimmed line height so a card's top inset matches its sides.
+  static final TextStyle titleStyle = AppTextStyle.bold16.copyWith(height: 1);
+
+  /// For a card that lays its header out itself (`CardTitleLine`).
+  static Widget subtitleText(String subtitle) => Text(
+    subtitle,
+    style: AppTextStyle.regular14.copyWith(
+      color: AppColors.textSecondary,
+      height: 1.3,
+    ),
+  );
+
+  static const double subtitleGap = 10;
+
   @override
   Widget build(BuildContext context) {
     final subtitle = this.subtitle;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Trimmed line height so a card's top inset matches its sides.
-        SectionTitle(title, style: AppTextStyle.bold16.copyWith(height: 1)),
+        SectionTitle(title, style: titleStyle),
         if (subtitle != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            subtitle,
-            style: AppTextStyle.regular14.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.3,
-            ),
-          ),
+          const SizedBox(height: subtitleGap),
+          subtitleText(subtitle),
         ],
       ],
     );

@@ -99,7 +99,7 @@ class AppListCard extends StatelessWidget {
             const Icon(
               Icons.arrow_forward_ios_rounded,
               size: AppDimens.iconSmallSize,
-              color: AppColors.hintText,
+              color: AppColors.iconSubtle,
             ),
           ],
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],

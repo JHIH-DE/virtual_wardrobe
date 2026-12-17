@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
-import '../buttons/accent_pill_button.dart';
+import '../buttons/pill_button.dart';
 import '../images/refreshable_network_image.dart';
 import 'card_corner_badge.dart';
 
@@ -26,6 +26,8 @@ class GeneratedImageCard extends StatelessWidget {
 
   /// Required whenever [onGenerate] is non-null.
   final String? generateLabel;
+
+  final IconData generateIcon;
 
   /// False greys the [onGenerate] button out rather than hiding it.
   final bool generateEnabled;
@@ -63,10 +65,6 @@ class GeneratedImageCard extends StatelessWidget {
 
   final double aspectRatio;
 
-  /// Bottom-right action: over the image, or under the empty state's own
-  /// content.
-  final Widget? cornerAction;
-
   const GeneratedImageCard({
     super.key,
     this.imageUrl,
@@ -74,6 +72,7 @@ class GeneratedImageCard extends StatelessWidget {
     this.onRegenerate,
     this.onGenerate,
     this.generateLabel,
+    this.generateIcon = Icons.auto_awesome,
     this.generateEnabled = true,
     this.generateDisabledMessage,
     this.generateMessage,
@@ -87,7 +86,6 @@ class GeneratedImageCard extends StatelessWidget {
     this.imageFit = BoxFit.cover,
     this.imageAlignment = Alignment.topCenter,
     this.aspectRatio = 3 / 4,
-    this.cornerAction,
   });
 
   @override
@@ -131,21 +129,11 @@ class GeneratedImageCard extends StatelessWidget {
             Positioned(
               top: 12,
               right: 12,
-              child: CardCornerBadge(
+              child: CardCornerBadge.photoOverlay(
                 icon: Icons.refresh,
-                backgroundColor: AppColors.surfaceTranslucent,
-                iconColor: AppColors.hintText,
-                border: Border.all(color: AppColors.borderSubtle),
-                boxShadow: const [],
-                size: 36,
-                iconSize: 20,
-                discAlignment: Alignment.topRight,
                 onTap: onRegenerate,
               ),
             ),
-          if (cornerAction != null)
-            // The pill's tap box adds 8px under it, so the visible gap is 12.
-            Positioned(right: 12, bottom: 4, child: cornerAction!),
         ],
       ),
     );
@@ -155,27 +143,9 @@ class GeneratedImageCard extends StatelessWidget {
     final content = hasAssignment
         ? _buildNoImageView()
         : _buildNoAssignmentView();
-    final cornerAction = this.cornerAction;
-    if (cornerAction == null) {
-      return SizedBox(
-        height: _emptyHeight,
-        child: Center(child: content),
-      );
-    }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _emptyHeight),
-      child: IntrinsicHeight(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-          child: Column(
-            children: [
-              Expanded(child: Center(child: content)),
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerRight, child: cornerAction),
-            ],
-          ),
-        ),
-      ),
+    return SizedBox(
+      height: _emptyHeight,
+      child: Center(child: content),
     );
   }
 
@@ -193,7 +163,8 @@ class GeneratedImageCard extends StatelessWidget {
               ),
             );
     }
-    final button = AccentPillButton(
+    final button = PillButton(
+      icon: generateIcon,
       label: generateLabel!,
       enabled: generateEnabled,
       disabledMessage: generateDisabledMessage,

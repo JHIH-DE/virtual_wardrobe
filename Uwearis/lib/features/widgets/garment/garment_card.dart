@@ -7,6 +7,7 @@ import '../../../app/theme/app_text_styles.dart';
 import '../../../data/garment.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/cards/category_tag.dart';
+import '../common/selection_check_dot.dart';
 import 'garment_image.dart';
 
 class GarmentCard extends StatelessWidget {
@@ -101,31 +102,7 @@ class GarmentCard extends StatelessWidget {
                         Positioned(
                           top: 8,
                           right: 8,
-                          child: AnimatedContainer(
-                            duration: AppDurations.fast,
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.accent
-                                  : AppColors.surface,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.shadowResting,
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ],
-                            ),
-                            child: isSelected
-                                ? const Icon(
-                                    Icons.check,
-                                    color: AppColors.textOnPrimary,
-                                    size: 14,
-                                  )
-                                : null,
-                          ),
+                          child: SelectionCheckDot(selected: isSelected),
                         ),
                     ],
                   ),

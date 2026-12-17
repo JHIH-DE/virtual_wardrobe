@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/overlays/error_state_widget.dart';
 import 'package:uwearis/features/widgets/common/wardrobe_tab_async.dart';
 
@@ -43,7 +43,7 @@ void main() {
         ),
       );
       expect(find.byType(ErrorStateWidget), findsOneWidget);
-      await tester.tap(find.byType(AccentPillButton));
+      await tester.tap(find.byType(PillButton));
       expect(retries, 1);
     },
   );
@@ -55,7 +55,7 @@ void main() {
       bodyFor(AsyncError(AuthExpiredException(), StackTrace.empty)),
     );
     expect(find.byType(ErrorStateWidget), findsOneWidget);
-    expect(find.byType(AccentPillButton), findsNothing);
+    expect(find.byType(PillButton), findsNothing);
     expect(find.byIcon(Icons.error_outline), findsNothing);
   });
 }

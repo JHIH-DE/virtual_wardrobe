@@ -52,7 +52,11 @@ class AppSearchBar extends StatelessWidget {
       style: AppTextStyle.medium16,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: AppTextStyle.medium16.copyWith(color: AppColors.hintText),
+        hintStyle: AppTextStyle.medium16.copyWith(
+          color: MediaQuery.highContrastOf(context)
+              ? AppColors.textSecondary
+              : AppColors.hintText,
+        ),
         filled: true,
         fillColor: AppColors.surface,
         constraints: height != null
@@ -86,7 +90,7 @@ class AppSearchBar extends StatelessWidget {
                     icon: const Icon(
                       Icons.cancel,
                       size: AppDimens.iconSmallSize,
-                      color: AppColors.hintText,
+                      color: AppColors.iconSubtle,
                     ),
                     onPressed: () {
                       controller.clear();

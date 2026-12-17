@@ -7,7 +7,7 @@ import '../../../core/utils/signed_url.dart';
 import '../../../data/closet_analysis.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../common/buttons/accent_pill_button.dart';
+import '../common/buttons/pill_button.dart';
 import '../common/section_title.dart';
 import 'garment_image.dart';
 import 'garment_outfit_ideas_card.dart';
@@ -60,7 +60,8 @@ class ClosetMatchSheetContent extends StatelessWidget {
         Text(l10n.versatilityDescription, style: AppTextStyle.insightCardBody),
         const SizedBox(height: 8),
         Align(
-          child: AccentPillButton(
+          child: PillButton(
+            icon: Icons.auto_awesome,
             label: l10n.analyzeWithAi,
             onPressed: onAnalyze,
           ),
@@ -79,7 +80,8 @@ class ClosetMatchSheetContent extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Align(
-          child: AccentPillButton(
+          child: PillButton(
+            icon: Icons.refresh,
             label: l10n.analyzeAgain,
             onPressed: onAnalyze,
           ),
@@ -215,7 +217,7 @@ class ClosetMatchSheetContent extends StatelessWidget {
                 child: Icon(
                   Icons.add,
                   size: AppDimens.iconSmallSize,
-                  color: AppColors.hintText,
+                  color: AppColors.iconSubtle,
                 ),
               )
             : const SizedBox(width: 8),

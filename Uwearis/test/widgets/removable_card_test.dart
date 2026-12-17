@@ -21,7 +21,7 @@ void main() {
       );
 
       final icon = tester.widget<Icon>(find.byIcon(Icons.close));
-      expect(icon.color, AppColors.hintText);
+      expect(icon.color, AppColors.iconSubtle);
     },
   );
 }

@@ -22,9 +22,11 @@ import '../../../data/outfit.dart';
 import '../../../data/trip_outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../settings/my_outfit_profile_page.dart';
+import '../../widgets/common/adaptive_side_layout.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/buttons/pill_button.dart';
+import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/cards/generated_image_card.dart';
 import '../../widgets/common/labeled_divider.dart';
 import '../../widgets/common/overlays/app_snack_bar.dart';
@@ -402,14 +404,6 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
                       ? _l10n.tripOutfitMissingGarmentsTryOn
                       : _l10n.tripOutfitIncomplete,
                 ),
-                if (missing.isNotEmpty) ...[
-                  const SizedBox(height: AppDimens.cardSpacing),
-                  _MissingGarmentsNotice(
-                    missing: missing,
-                    onPackMissing: locked ? null : () => _packMissing(outfit),
-                    onEdit: locked ? null : () => _edit(outfit),
-                  ),
-                ],
                 if (outfit.reasoning.isNotEmpty) ...[
                   const SizedBox(height: AppDimens.sectionSpacing),
                   for (final line in outfit.reasoning)
@@ -422,6 +416,14 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
                         ),
                       ),
                     ),
+                ],
+                if (missing.isNotEmpty) ...[
+                  const SizedBox(height: AppDimens.sectionSpacing),
+                  _MissingGarmentsNotice(
+                    missing: missing,
+                    onPackMissing: locked ? null : () => _packMissing(outfit),
+                    onEdit: locked ? null : () => _edit(outfit),
+                  ),
                 ],
                 const SizedBox(height: AppDimens.sectionSpacing),
                 LabeledDivider(
@@ -578,42 +580,57 @@ class _MissingGarmentsNotice extends StatelessWidget {
     final canPack = missing.any((g) => !g.isDeleted);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppDimens.cardRadius),
         border: Border.all(color: AppColors.borderSubtle),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.missingGarmentsCount(missing.length),
-            style: AppTextStyle.semibold14.copyWith(color: AppColors.error),
+      child: AdaptiveSideLayout(
+        sideEdge: AdaptiveSide.trailing,
+        gap: 8,
+        stackedGap: 4,
+        side: TextActionButton(
+          TextAction(
+            icon: Icons.edit_outlined,
+            label: l10n.edit,
+            onPressed: onEdit,
           ),
-          if (hasDeleted) ...[
-            const SizedBox(height: 4),
-            Text(
-              l10n.missingGarmentsDeletedHint,
-              style: AppTextStyle.regular13.copyWith(
-                color: AppColors.textSecondary,
+        ),
+        content: Row(
+          children: [
+            const Icon(Icons.error, size: 26, color: AppColors.error),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.missingGarmentsCount(missing.length),
+                    style: AppTextStyle.bold16.copyWith(color: AppColors.error),
+                  ),
+                  if (hasDeleted) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.missingGarmentsDeletedHint,
+                      style: AppTextStyle.regular13.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  if (canPack) ...[
+                    const SizedBox(height: 8),
+                    PillButton(
+                      icon: Icons.luggage_outlined,
+                      label: l10n.addToSuitcase,
+                      onPressed: onPackMissing,
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (canPack)
-                AccentPillButton(
-                  label: l10n.addToSuitcase,
-                  onPressed: onPackMissing,
-                ),
-              AccentPillButton(label: l10n.editOutfitTitle, onPressed: onEdit),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }

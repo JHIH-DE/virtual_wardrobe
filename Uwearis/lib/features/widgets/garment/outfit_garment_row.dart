@@ -9,6 +9,7 @@ import '../../../data/garment.dart';
 import '../../../l10n/garment_localization.dart';
 import '../common/adaptive_side_layout.dart';
 import '../common/cards/app_card_shell.dart';
+import '../common/cards/card_title_line.dart';
 import '../common/cards/category_tag.dart';
 import '../common/cards/swipe_action_card.dart';
 import 'garment_image.dart';
@@ -316,7 +317,12 @@ class _OutfitGarmentListState extends State<OutfitGarmentList> {
             ),
       title: widget.title,
       trailing: widget.trailing,
-      padding: const EdgeInsets.fromLTRB(inset, 4, inset, 0),
+      padding: EdgeInsets.fromLTRB(
+        inset,
+        4,
+        widget.trailing == null ? inset : CardTitleLine.inset,
+        0,
+      ),
       headerGap: 0,
       childFullWidth: true,
       clipBehavior: Clip.antiAlias,

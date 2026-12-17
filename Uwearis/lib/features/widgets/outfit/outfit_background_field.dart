@@ -10,6 +10,7 @@ import '../common/images/app_image.dart';
 import '../common/images/app_spinner.dart';
 import '../common/overlays/picker_sheet.dart';
 import '../common/section_title.dart';
+import '../common/selection_check_dot.dart';
 
 /// [background]'s display name: the backend's `label` (in the account's
 /// language), else — a backend that predates it — its code as words.
@@ -90,7 +91,7 @@ class OutfitBackgroundField extends StatelessWidget {
                 const Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: AppDimens.iconSmallSize,
-                  color: AppColors.hintText,
+                  color: AppColors.iconSubtle,
                 ),
               ],
             ),
@@ -341,28 +342,7 @@ class _BackgroundCard extends StatelessWidget {
               Positioned(
                 top: 8,
                 right: 8,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppColors.accent : AppColors.surface,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.shadowResting,
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: isSelected
-                      ? const Icon(
-                          Icons.check,
-                          color: AppColors.textOnPrimary,
-                          size: 14,
-                        )
-                      : null,
-                ),
+                child: SelectionCheckDot(selected: isSelected),
               ),
             ],
           ),

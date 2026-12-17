@@ -2176,7 +2176,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get missingGarmentsDeletedHint => '有衣物已从衣柜删除，请编辑这套穿搭来替换。';
+  String get missingGarmentsDeletedHint => '部分衣物已从衣柜删除';
 
   @override
   String get tripOutfitAlreadyAdded => '已经加入这趟旅行';
@@ -2203,7 +2203,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notOwnedCannotBePacked => '還沒擁有的衣物無法放進行李箱。';
 
   @override
-  String get tripOutfitMissingGarmentsTryOn => '请先把缺少的衣物放回行李箱或编辑穿搭，再进行试穿。';
+  String get tripOutfitMissingGarmentsTryOn => '补齐衣物后即可试穿';
 
   @override
   String get failedToAddTripOutfit => '无法加入这套穿搭，请再试一次。';
@@ -4918,7 +4918,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get missingGarmentsDeletedHint => '有衣物已從衣櫃刪除，請編輯這套穿搭來替換。';
+  String get missingGarmentsDeletedHint => '部分衣物已從衣櫃刪除';
 
   @override
   String get tripOutfitAlreadyAdded => '已經加入這趟旅行';
@@ -4945,7 +4945,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get notOwnedCannotBePacked => '還沒擁有的衣物無法放進行李箱。';
 
   @override
-  String get tripOutfitMissingGarmentsTryOn => '請先把缺少的衣物放回行李箱或編輯穿搭，再進行試穿。';
+  String get tripOutfitMissingGarmentsTryOn => '補齊衣物後即可試穿';
 
   @override
   String get failedToAddTripOutfit => '無法加入這套穿搭，請再試一次。';

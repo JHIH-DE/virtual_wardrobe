@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_text_styles.dart';
-import '../buttons/accent_pill_button.dart';
+import '../buttons/pill_button.dart';
 import '../app_svg_icon.dart';
 import '../section_title.dart';
 
 /// Centered "nothing here yet" message, optionally with an icon, a [title],
-/// and an [AccentPillButton] call-to-action.
+/// and an [PillButton] call-to-action.
 class EmptyStatePlaceholder extends StatelessWidget {
   final String message;
   final IconData? icon;
@@ -22,6 +22,9 @@ class EmptyStatePlaceholder extends StatelessWidget {
   final String? title;
 
   final String? actionLabel;
+
+  /// Required with [actionLabel].
+  final IconData? actionIcon;
   final VoidCallback? onAction;
 
   /// Centers across the whole (bounded-height) area and stays
@@ -46,6 +49,7 @@ class EmptyStatePlaceholder extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.title,
     this.actionLabel,
+    this.actionIcon,
     this.onAction,
     this.fillAvailableSpace = false,
     this.pinnedTop,
@@ -54,6 +58,10 @@ class EmptyStatePlaceholder extends StatelessWidget {
        assert(
          (actionLabel == null) == (onAction == null),
          'actionLabel and onAction must be given together',
+       ),
+       assert(
+         actionLabel == null || actionIcon != null,
+         'an action needs an icon',
        ),
        assert(
          !fillAvailableSpace || (height == null && decoration == null),
@@ -102,7 +110,11 @@ class EmptyStatePlaceholder extends StatelessWidget {
             ),
             if (actionLabel != null) ...[
               const SizedBox(height: 16),
-              AccentPillButton(label: actionLabel!, onPressed: onAction),
+              PillButton(
+                icon: actionIcon!,
+                label: actionLabel!,
+                onPressed: onAction,
+              ),
             ],
           ],
         ),

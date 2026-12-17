@@ -346,7 +346,7 @@ class _LoginPageState extends State<LoginPage> {
     return Text(
       _l10n.copyrightText,
       textAlign: TextAlign.center,
-      style: AppTextStyle.regular12.copyWith(color: AppColors.hintText),
+      style: AppTextStyle.regular12.copyWith(color: AppColors.textSecondary),
     );
   }
 }

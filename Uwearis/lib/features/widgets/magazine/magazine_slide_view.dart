@@ -10,7 +10,7 @@ import '../../../data/magazine.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/adaptive_side_layout.dart';
 import '../common/app_divider.dart';
-import '../common/buttons/accent_pill_button.dart';
+import '../common/buttons/pill_button.dart';
 import 'editorial_text.dart';
 import 'magazine_credits.dart';
 import 'magazine_item_card.dart';
@@ -1537,10 +1537,11 @@ class _MatchWardrobeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: AccentPillButton(
+      child: PillButton(
+        icon: Icons.checkroom_outlined,
         label: AppLocalizations.of(context).exploreMatchYourWardrobe,
         onPressed: onPressed,
-        variant: AccentPillButtonVariant.editorial,
+        variant: PillButtonVariant.editorial,
       ),
     );
   }

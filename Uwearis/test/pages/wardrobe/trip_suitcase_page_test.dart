@@ -18,7 +18,7 @@ import 'package:uwearis/data/trip_outfit.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_picker_page.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_version_picker_page.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_suitcase_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart';
 import 'package:uwearis/features/widgets/common/images/app_spinner.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
@@ -284,7 +284,7 @@ void main() {
       expect(find.text('Start packing your trip'), findsOneWidget);
       expect(find.text('Add Garments'), findsOneWidget);
 
-      await tester.tap(find.byType(AccentPillButton));
+      await tester.tap(find.byType(PillButton));
       await tester.pumpAndSettle();
 
       expect(find.text('Select Garments'), findsOneWidget);

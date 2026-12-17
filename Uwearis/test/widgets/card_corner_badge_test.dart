@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uwearis/app/theme/app_colors.dart';
 import 'package:uwearis/app/theme/app_dimens.dart';
 import 'package:uwearis/features/widgets/common/cards/card_corner_badge.dart';
 
@@ -148,5 +149,32 @@ void main() {
       find.widgetWithIcon(Container, Icons.close),
     );
     expect(closeDisc.left - lockDisc.right, moreOrLessEquals(8, epsilon: 1));
+  });
+
+  testWidgets('photoOverlay: the photo badge style in one place', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: CardCornerBadge.photoOverlay(icon: Icons.more_horiz),
+          ),
+        ),
+      ),
+    );
+    final badge = tester.widget<CardCornerBadge>(find.byType(CardCornerBadge));
+    expect(badge.backgroundColor, AppColors.surfaceTranslucent);
+    expect(badge.iconColor, AppColors.iconSubtle);
+    expect(badge.size, 36);
+    expect(badge.iconSize, 20);
+    expect(badge.boxShadow, isEmpty);
+    expect(badge.discAlignment, Alignment.topRight);
+    expect((badge.border! as Border).top.color, AppColors.borderSubtle);
+
+    final target = tester.getRect(find.byType(CardCornerBadge));
+    final disc = tester.getRect(discOf(find.byType(CardCornerBadge)));
+    expect(disc.size, const Size.square(36));
+    expect(disc.topRight, target.topRight);
   });
 }

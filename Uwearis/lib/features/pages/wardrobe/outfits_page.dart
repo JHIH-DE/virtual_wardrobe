@@ -160,6 +160,7 @@ class _OutfitsPageState extends ConsumerState<OutfitsPage> {
           emptyTitle: AppLocalizations.of(context).noOutfitsYet,
           emptyMessage: AppLocalizations.of(context).outfitsEmptyHint,
           emptyActionLabel: AppLocalizations.of(context).createOutfit,
+          emptyActionIcon: Icons.add,
           onEmptyAction: _openAddOutfit,
           emptyBottomInset: AppDimens.navBarClearance,
           padding: const EdgeInsets.fromLTRB(

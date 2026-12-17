@@ -5,7 +5,9 @@ import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../common/buttons/action_button.dart';
 import '../common/month_calendar.dart';
+import '../common/overlays/app_dialog.dart';
 
 /// Date-range picker that disables days covered by [occupiedRanges]
 /// (e.g. another trip leg).
@@ -159,42 +161,19 @@ class _TripLegDateRangePickerDialogState
               ],
             ),
             const SizedBox(height: 20),
-            ElevatedButton(
+            ActionButton(
+              label: l10n.confirm,
               onPressed: canConfirm
                   ? () => Navigator.pop(
                       context,
                       DateTimeRange(start: _rangeStart!, end: _rangeEnd!),
                     )
                   : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                disabledBackgroundColor: AppColors.borderSubtle,
-                minimumSize: const Size(double.infinity, 54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 0,
-              ),
-              child: Text(
-                l10n.confirm,
-                style: AppTextStyle.medium14.copyWith(
-                  color: AppColors.textOnPrimary,
-                ),
-              ),
             ),
             const SizedBox(height: 12),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.textSecondary,
-                minimumSize: const Size(double.infinity, 40),
-              ),
-              child: Text(
-                l10n.cancel,
-                style: AppTextStyle.medium14.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
+            AppDialog.secondaryButton(
+              l10n.cancel,
+              () => Navigator.pop(context),
             ),
           ],
         ),

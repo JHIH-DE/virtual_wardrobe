@@ -33,7 +33,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../settings/my_outfit_profile_page.dart';
 import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
-import '../../widgets/common/buttons/accent_pill_button.dart';
+import '../../widgets/common/buttons/pill_button.dart';
 import '../../widgets/common/cards/category_tag.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
 import '../../widgets/common/cards/card_corner_badge.dart';
@@ -1048,12 +1048,14 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
                     // While filtered, the hidden versions come first: a
                     // new version is added to the whole group.
                     child: _shownIds != null
-                        ? AccentPillButton(
+                        ? PillButton(
                             key: const ValueKey('outfit-details-clear-filter'),
+                            icon: Icons.filter_alt_off_outlined,
                             label: _l10n.outfitVersionsClearFilter,
                             onPressed: _showAllVersions,
                           )
-                        : AccentPillButton(
+                        : PillButton(
+                            icon: Icons.add,
                             label: _l10n.addVersionButton,
                             enabled: !_isAddingVersion && !_atVersionLimit,
                             onPressed: _openCreateAnotherVersion,
@@ -1122,15 +1124,8 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   Widget _buildTryOnBadge() {
     return Tooltip(
       message: _tryOnLabel,
-      child: CardCornerBadge(
+      child: CardCornerBadge.photoOverlay(
         icon: _tryOnIcon,
-        backgroundColor: AppColors.surfaceTranslucent,
-        iconColor: AppColors.hintText,
-        border: Border.all(color: AppColors.borderSubtle),
-        boxShadow: const [],
-        size: 36,
-        iconSize: 20,
-        discAlignment: Alignment.topRight,
         onTap: _regenerateImage,
       ),
     );
@@ -1203,21 +1198,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
             isDestructive: true,
           ),
       ],
-      trigger: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppColors.surfaceTranslucent,
-          shape: BoxShape.circle,
-          border: Border.all(color: AppColors.borderSubtle),
-        ),
-        child: const Icon(
-          Icons.more_horiz,
-          size: 20,
-          color: AppColors.hintText,
-        ),
-      ),
+      trigger: CardCornerBadge.photoOverlay(icon: Icons.more_horiz),
     );
   }
 

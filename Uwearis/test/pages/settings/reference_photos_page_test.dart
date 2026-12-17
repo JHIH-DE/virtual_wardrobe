@@ -18,7 +18,7 @@ import 'package:uwearis/data/profile_data.dart';
 import 'package:uwearis/data/user_profile.dart';
 import 'package:uwearis/features/pages/common/image_editor_page.dart';
 import 'package:uwearis/features/pages/settings/reference_photos_page.dart';
-import 'package:uwearis/features/widgets/common/buttons/accent_pill_button.dart';
+import 'package:uwearis/features/widgets/common/buttons/text_action_bar.dart';
 import 'package:uwearis/features/widgets/common/images/app_image.dart';
 import 'package:uwearis/features/widgets/common/images/app_spinner.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
@@ -200,7 +200,7 @@ final _editorConfirm = find.descendant(
 bool _bodyActionEnabled(WidgetTester tester) {
   final pill = find.byKey(const ValueKey('updatePhotoAction-body'));
   return pill.evaluate().isNotEmpty &&
-      tester.widget<AccentPillButton>(pill).enabled;
+      tester.widget<TextActionButton>(pill).action.onPressed != null;
 }
 
 void main() {
@@ -396,10 +396,10 @@ void main() {
               expect(find.text(_l10n.photoProcessingFailed), findsOneWidget);
               expect(find.byType(ImageEditorPage), findsNothing);
 
-              final pill = tester.widget<AccentPillButton>(
+              final action = tester.widget<TextActionButton>(
                 find.byKey(const ValueKey('updatePhotoAction-body')),
               );
-              expect(pill.enabled, isTrue);
+              expect(action.action.onPressed, isNotNull);
             }, () => client);
           });
         },
@@ -798,11 +798,12 @@ void main() {
 
           expect(
             tester
-                .widget<AccentPillButton>(
+                .widget<TextActionButton>(
                   find.byKey(const ValueKey('updatePhotoAction-body')),
                 )
-                .enabled,
-            isFalse,
+                .action
+                .onPressed,
+            isNull,
           );
           expect(downloadCalls, 1);
 
