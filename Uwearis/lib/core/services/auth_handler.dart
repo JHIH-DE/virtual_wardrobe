@@ -58,6 +58,7 @@ Future<void> clearSignedInSession() async {
   GarmentService().clearGarmentCache();
   await OriginalPhotoCache.clear();
   OutfitService().clearGroupCache();
+  OutfitService().clearPendingTripCopyKeys();
   await PendingTryOnStore.clear();
   await DailyPointsNotice.clear();
   await GenerateTryOnPreference.clear();

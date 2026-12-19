@@ -203,15 +203,17 @@ class TripOutfitCollection {
     for (final g in suitcase) g.imageUrl,
   ]);
 
-  TripOutfitCollection copyWith({List<Garment>? suitcase}) =>
-      TripOutfitCollection(
-        outfits: outfits,
-        suitcase: suitcase ?? this.suitcase,
-        totalDays: totalDays,
-        suggestedMin: suggestedMin,
-        suggestedMax: suggestedMax,
-        refreshBatchSize: refreshBatchSize,
-      );
+  TripOutfitCollection copyWith({
+    List<TripOutfit>? outfits,
+    List<Garment>? suitcase,
+  }) => TripOutfitCollection(
+    outfits: outfits ?? this.outfits,
+    suitcase: suitcase ?? this.suitcase,
+    totalDays: totalDays,
+    suggestedMin: suggestedMin,
+    suggestedMax: suggestedMax,
+    refreshBatchSize: refreshBatchSize,
+  );
 
   factory TripOutfitCollection.fromJson(Map<String, dynamic> json) {
     final count = json['suggested_outfit_count'];

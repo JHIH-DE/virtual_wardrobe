@@ -92,9 +92,9 @@ class _OutfitInsightsPageState extends ConsumerState<OutfitInsightsPage> {
           24 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          _buildTemperatureCoverageCard(),
-          const SizedBox(height: AppDimens.sectionSpacing),
           ..._buildStyleSection(l10n),
+          const SizedBox(height: AppDimens.sectionSpacing),
+          _buildTemperatureCoverageCard(),
         ],
       ),
     );

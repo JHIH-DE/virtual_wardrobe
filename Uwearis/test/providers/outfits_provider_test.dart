@@ -186,6 +186,61 @@ void main() {
     });
   });
 
+  group('edits with nothing loaded', () {
+    test('after a failed load, an added group re-fetches instead of standing '
+        'in for the whole list', () {
+      var requests = 0;
+      final client = MockClient((_) async {
+        requests++;
+        if (requests == 1) return jsonResponse({'success': false}, status: 400);
+        return jsonResponse(
+          envelope({
+            'items': [_group(1, 10), _group(2, 20)],
+          }),
+        );
+      });
+      return http.runWithClient(() async {
+        final c = ProviderContainer();
+        addTearDown(c.dispose);
+        final sub = c.listen(outfitsProvider, (_, _) {});
+        addTearDown(sub.close);
+        await expectLater(c.read(outfitsProvider.future), throwsA(anything));
+        expect(c.read(outfitsProvider).hasError, isTrue);
+
+        c
+            .read(outfitsProvider.notifier)
+            .upsertOutfitGroup(OutfitGroup.fromJson(_group(2, 20)));
+        expect(c.read(outfitsProvider).hasValue, isFalse);
+        await pumpEventQueue();
+
+        expect(requests, 2);
+        expect(c.read(outfitsProvider).value!.map((g) => g.groupId), [10, 20]);
+      }, () => client);
+    });
+
+    test('during the first load, an edit is replayed onto its reply', () {
+      final client = MockClient((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        return jsonResponse(
+          envelope({
+            'items': [_group(1, 10)],
+          }),
+        );
+      });
+      return http.runWithClient(() async {
+        final c = ProviderContainer();
+        addTearDown(c.dispose);
+        final future = c.read(outfitsProvider.future);
+        c
+            .read(outfitsProvider.notifier)
+            .upsertOutfitGroup(OutfitGroup.fromJson(_group(2, 20)));
+        expect(c.read(outfitsProvider).hasValue, isFalse);
+        final groups = await future;
+        expect(groups.map((g) => g.groupId), [20, 10]);
+      }, () => client);
+    });
+  });
+
   group('isStale / refreshIfNeeded', () {
     test(
       'isStale is true when a result image URL is an expired signed URL',

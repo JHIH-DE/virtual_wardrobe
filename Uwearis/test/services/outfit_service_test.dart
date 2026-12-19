@@ -1453,6 +1453,195 @@ void main() {
       expect(requests.where((r) => r.method == 'DELETE'), isEmpty);
     });
   });
+
+  group('copyTripOutfit', () {
+    const copyUrl =
+        '${AppConfig.baseUrl}${AppConfig.apiPath}'
+        '/trip_plans/7/outfits/3/copy-to-outfits';
+
+    test(
+      'POSTs the target with the key and caches the returned group',
+      () async {
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          return _jsonResponse(
+            _envelope({
+              'group_id': 702,
+              'type': 'general',
+              'name': 'Office',
+              'cover_outfit_id': null,
+              'outfits': [
+                _outfitJson(outfitId: 9, groupId: 702),
+                _outfitJson(outfitId: 10, groupId: 702),
+              ],
+              'created_outfit_id': 10,
+            }),
+            status: 201,
+          );
+        });
+        final linkChanges = <void>[];
+        final sub = OutfitService.garmentLinkChanges.listen(linkChanges.add);
+        addTearDown(sub.cancel);
+
+        late TripOutfitCopy copy;
+        await http.runWithClient(() async {
+          copy = await OutfitService().copyTripOutfit(
+            7,
+            tripOutfitId: 3,
+            targetGroupId: 702,
+            idempotencyKey: 'key-1',
+          );
+          // Served from the reply, not fetched.
+          await _groupVersions(702);
+        }, () => client);
+        await Future<void>.delayed(Duration.zero);
+
+        final post = requests.single;
+        expect(post.method, 'POST');
+        expect(post.url.toString(), copyUrl);
+        expect(post.headers['Idempotency-Key'], 'key-1');
+        expect(jsonDecode(post.body), {'target_group_id': 702});
+        expect(copy.group.groupId, 702);
+        expect(copy.group.versions.map((o) => o.id), [9, 10]);
+        expect(copy.createdOutfitId, 10);
+        expect(linkChanges, hasLength(1));
+      },
+    );
+
+    test('a new group sends a null target', () async {
+      late http.Request post;
+      final client = MockClient((request) async {
+        post = request;
+        return _jsonResponse(
+          _envelope({
+            'group_id': 705,
+            'type': 'general',
+            'name': 'Airport Layers',
+            'outfits': [_outfitJson(outfitId: 11, groupId: 705)],
+            'created_outfit_id': 11,
+          }),
+          status: 201,
+        );
+      });
+
+      final copy = await http.runWithClient(
+        () => OutfitService().copyTripOutfit(
+          7,
+          tripOutfitId: 3,
+          targetGroupId: null,
+          idempotencyKey: 'key-2',
+        ),
+        () => client,
+      );
+
+      expect(jsonDecode(post.body), {'target_group_id': null});
+      expect(copy.group.groupId, 705);
+      expect(copy.createdOutfitId, 11);
+    });
+
+    test('an unreadable 201 is an unknown outcome, not a refusal', () async {
+      final client = MockClient(
+        (_) async => _jsonResponse(_envelope({'group_id': 705}), status: 201),
+      );
+
+      final error = await http.runWithClient(
+        () => OutfitService()
+            .copyTripOutfit(
+              7,
+              tripOutfitId: 3,
+              targetGroupId: null,
+              idempotencyKey: 'key-4',
+            )
+            .then<Object?>((_) => null, onError: (Object e) => e),
+        () => client,
+      );
+
+      expect(error, isA<ApiException>());
+      expect(OutfitService.isRequestRefused(error! as ApiException), isFalse);
+    });
+
+    test('isRequestRefused: only a 4xx or a business-coded 5xx', () {
+      ApiException e(int status, [String? code]) =>
+          ApiException(statusCode: status, errorCode: code, message: '');
+      expect(OutfitService.isRequestRefused(e(201)), isFalse);
+      expect(OutfitService.isRequestRefused(e(404)), isTrue);
+      expect(OutfitService.isRequestRefused(e(502)), isFalse);
+      expect(OutfitService.isRequestRefused(e(500, 'X')), isTrue);
+      expect(
+        OutfitService.isRequestRefused(e(500, 'INTERNAL_SERVER_ERROR')),
+        isFalse,
+        reason: 'the catch-all may follow the commit',
+      );
+    });
+
+    test('a pending key is reused only for the same target and content, '
+        'until forgotten or too old', () {
+      final service = OutfitService()..clearPendingTripCopyKeys();
+      var clock = DateTime(2026, 12, 20, 10);
+      service.now = () => clock;
+      addTearDown(() {
+        service.now = DateTime.now;
+        service.clearPendingTripCopyKeys();
+      });
+      String key(int? target, [String content = '1-2|5|/a.jpg']) =>
+          service.tripCopyKey(
+            7,
+            tripOutfitId: 3,
+            targetGroupId: target,
+            content: content,
+          );
+
+      final first = key(null);
+      expect(key(null), first);
+      expect(key(702), isNot(first));
+      expect(key(null, '1-3|5|/a.jpg'), isNot(first), reason: 'edited');
+
+      clock = clock.add(const Duration(minutes: 29));
+      expect(key(null), first);
+      clock = clock.add(const Duration(minutes: 2));
+      final renewed = key(null);
+      expect(renewed, isNot(first), reason: 'older than 30 min');
+
+      service.forgetTripCopyKey(
+        7,
+        tripOutfitId: 3,
+        targetGroupId: null,
+        content: '1-2|5|/a.jpg',
+      );
+      expect(key(null), isNot(renewed));
+    });
+
+    test('a refusal surfaces its error code', () async {
+      final client = MockClient(
+        (_) async => _jsonResponse({
+          'success': false,
+          'message': 'nope',
+          'data': null,
+          'error_code': 'TRIP_OUTFIT_GARMENTS_DELETED',
+        }, status: 400),
+      );
+
+      await http.runWithClient(
+        () => expectLater(
+          OutfitService().copyTripOutfit(
+            7,
+            tripOutfitId: 3,
+            targetGroupId: null,
+            idempotencyKey: 'key-3',
+          ),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.errorCode,
+              'errorCode',
+              'TRIP_OUTFIT_GARMENTS_DELETED',
+            ),
+          ),
+        ),
+        () => client,
+      );
+    });
+  });
 }
 
 /// A group's versions as the pages hold them.

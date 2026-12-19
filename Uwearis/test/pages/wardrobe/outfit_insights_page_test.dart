@@ -238,8 +238,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('one list, no Style / Temperature switch: Outfits by '
-        'Temperature first, then Style Profile and Style Distribution', (
+    testWidgets('one list, no Style / Temperature switch: Style Profile and '
+        'Style Distribution first, then Outfits by Temperature', (
       tester,
     ) async {
       await pumpPage(tester, size: const Size(390, 2400));
@@ -252,11 +252,11 @@ void main() {
       final distribution = tester
           .getTopLeft(find.text(_l10n.styleProfileCardTitle))
           .dy;
-      expect(temperature, lessThan(radar));
       expect(radar, lessThan(distribution));
+      expect(distribution, lessThan(temperature));
     });
 
-    testWidgets('the style section loads in place under the temperature '
+    testWidgets('the style section loads in place above the temperature '
         'card', (tester) async {
       await pumpApp(
         tester,
@@ -276,10 +276,8 @@ void main() {
       expect(find.text(_l10n.temperatureCoverageCardTitle), findsOneWidget);
       expect(find.byType(LoadingOverlay), findsOneWidget);
       expect(
-        tester.getTopLeft(find.byType(LoadingOverlay)).dy,
-        greaterThan(
-          tester.getBottomLeft(find.byType(TemperatureCoverageCard)).dy,
-        ),
+        tester.getBottomLeft(find.byType(LoadingOverlay)).dy,
+        lessThan(tester.getTopLeft(find.byType(TemperatureCoverageCard)).dy),
       );
       expect(find.text('Style Profile'), findsNothing);
     });
@@ -368,9 +366,6 @@ void main() {
         await tester.pumpAndSettle();
         final isEn = c.locale.languageCode == 'en';
         expect(tester.takeException(), isNull);
-        final range = find.text(isEn ? '15–20°C' : '15~20°C');
-        expect(renderedLineCount(tester, range), 1);
-        expect(isTruncated(tester, find.text('Cool')), isFalse);
 
         // Radar axis titles stay whole, beside the plot or in its list.
         for (final title
@@ -404,6 +399,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(isTruncated(tester, hide), isFalse);
         expectNoBrokenWords(tester, hide);
+
+        final range = find.text(isEn ? '15–20°C' : '15~20°C');
+        await tester.scrollUntilVisible(range, 200);
+        expect(renderedLineCount(tester, range), 1);
+        expect(isTruncated(tester, find.text('Cool')), isFalse);
       });
     }
   });

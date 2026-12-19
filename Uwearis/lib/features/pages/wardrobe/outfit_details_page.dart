@@ -50,7 +50,7 @@ import '../../widgets/common/overlays/save_changes_dialog.dart';
 import '../../widgets/common/overlays/text_input_dialog.dart';
 import '../../widgets/common/overlays/try_on_dialogs.dart';
 import 'garment_details_page.dart';
-import 'move_outfit_version_page.dart';
+import 'outfit_group_picker_page.dart';
 import '../../widgets/outfit/outfit_garment_collage.dart';
 import '../../widgets/outfit/outfit_garment_section.dart';
 import '../../widgets/outfit/try_on_confirm_dialog.dart';
@@ -735,12 +735,13 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   Future<void> _pickTargetAndMove() async {
     final target = _current;
     final wasLast = _versions.length <= 1;
-    final choice = await Navigator.push<OutfitMoveTarget>(
+    final choice = await Navigator.push<OutfitGroupPick>(
       context,
       MaterialPageRoute(
-        builder: (_) => MoveOutfitVersionPage(
+        builder: (_) => OutfitGroupPickerPage(
+          purpose: OutfitGroupPickerPurpose.moveVersion,
           sourceGroupId: target.groupId,
-          canSplit: !wasLast,
+          offersNewGroup: !wasLast,
         ),
       ),
     );
@@ -775,7 +776,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       // Its session ended meanwhile; whatever ended it owns the UI now.
     } catch (e) {
       debugLog('OutfitDetailsPage._moveVersion failed: $e');
-      final refused = e is ApiException && OutfitService.isMoveRefused(e);
+      final refused = e is ApiException && OutfitService.isRequestRefused(e);
       // A refusal means the list was stale (a full or deleted target).
       // Otherwise the move may have landed: the fresh list tells.
       OutfitGroup? listed;

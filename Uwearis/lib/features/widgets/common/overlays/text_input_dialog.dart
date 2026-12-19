@@ -7,13 +7,15 @@ import 'app_dialog.dart';
 
 /// The one-field dialog behind every rename flow. Confirm stays disabled while
 /// the text is empty or unchanged, so a non-null result (trimmed) is always
-/// a real change; null means cancelled.
+/// a real change; null means cancelled. With [requireChange] false,
+/// [initialValue] is a suggested name that can be confirmed as it is.
 Future<String?> showTextInputDialog(
   BuildContext context, {
   required String title,
   required String hint,
   String initialValue = '',
   String? confirmLabel,
+  bool requireChange = true,
 }) async {
   final l10n = AppLocalizations.of(context);
   final controller = TextEditingController(text: initialValue);
@@ -23,7 +25,8 @@ Future<String?> showTextInputDialog(
       valueListenable: controller,
       builder: (context, value, _) {
         final trimmed = value.text.trim();
-        final hasChange = trimmed.isNotEmpty && trimmed != initialValue;
+        final hasChange =
+            trimmed.isNotEmpty && (!requireChange || trimmed != initialValue);
         return AppDialog(
           title: title,
           content: TextField(

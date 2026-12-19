@@ -1743,11 +1743,11 @@ abstract class AppLocalizations {
   /// **'Move to Outfit'**
   String get moveVersionTitle;
 
-  /// No description provided for @moveToNewOutfit.
+  /// No description provided for @addOutfitGroup.
   ///
   /// In en, this message translates to:
-  /// **'Move to New Outfit'**
-  String get moveToNewOutfit;
+  /// **'Add Outfit Group'**
+  String get addOutfitGroup;
 
   /// No description provided for @noOtherOutfits.
   ///
@@ -4226,6 +4226,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from Trip'**
   String get removeFromTrip;
+
+  /// No description provided for @copyToMyOutfits.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to My Outfits'**
+  String get copyToMyOutfits;
+
+  /// No description provided for @copyTripOutfitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Outfit'**
+  String get copyTripOutfitTitle;
+
+  /// No description provided for @copyTripOutfitConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add as a New Version?'**
+  String get copyTripOutfitConfirmTitle;
+
+  /// Confirm before copying a trip outfit into an outfit as a new version; {name} is the target outfit's title
+  ///
+  /// In en, this message translates to:
+  /// **'A copy of this outfit will be added to “{name}” as a new version. The trip keeps its own.'**
+  String copyTripOutfitConfirmBody(String name);
+
+  /// No description provided for @copyTripOutfitConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get copyTripOutfitConfirm;
+
+  /// Snack bar after copying a trip outfit into My Outfits; {name} is the target outfit's title
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to “{name}”'**
+  String tripOutfitCopiedTo(String name);
+
+  /// No description provided for @copyingTripOutfitEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get copyingTripOutfitEllipsis;
+
+  /// No description provided for @tripOutfitCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save this outfit to My Outfits. Please try again.'**
+  String get tripOutfitCopyFailed;
+
+  /// No description provided for @tripOutfitCopyOutcomeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t confirm whether it was saved. Check My Outfits before trying again.'**
+  String get tripOutfitCopyOutcomeUnknown;
+
+  /// No description provided for @tripOutfitChangedDuringCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit changed while it was being saved, so nothing was added. It\'s been updated — try again.'**
+  String get tripOutfitChangedDuringCopy;
+
+  /// No description provided for @copyTargetUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'That outfit is no longer available. Please pick another one.'**
+  String get copyTargetUnavailable;
+
+  /// No description provided for @tripOutfitGarmentsDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit has items deleted from your closet. Edit the outfit first.'**
+  String get tripOutfitGarmentsDeleted;
+
+  /// No description provided for @tripOutfitTryOnInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit\'s try-on is still being made. Try again when it\'s done.'**
+  String get tripOutfitTryOnInProgress;
 
   /// No description provided for @removeTripOutfitTitle.
   ///

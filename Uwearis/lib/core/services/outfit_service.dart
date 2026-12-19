@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/garment_adjustment.dart';
@@ -9,11 +10,16 @@ import '../../data/outfit_group.dart';
 import '../../data/try_on_generation.dart';
 import '../config/app_config.dart';
 import '../utils/analytics.dart';
+import '../utils/idempotency_key.dart';
 import '../utils/debug_log.dart';
 import '../utils/signed_url.dart';
 import 'api_exception.dart';
 import 'base_service.dart';
 import 'points_service.dart';
+
+/// [OutfitService.copyTripOutfit]'s reply: the target group as it is now,
+/// and which of its versions is the copy.
+typedef TripOutfitCopy = ({OutfitGroup group, int createdOutfitId});
 
 /// OutfitGroup + Outfit API. Every outfit lives in a group; `generate`
 /// creates and renders in one synchronous call. [getAllOutfitGroups] returns
@@ -23,10 +29,30 @@ import 'points_service.dart';
 class OutfitService with BaseService {
   static final OutfitService _instance = OutfitService._internal();
   static final String _baseUrl = '${AppConfig.fullApiUrl}/outfit';
+  static final String _tripPlansUrl = '${AppConfig.fullApiUrl}/trip_plans';
   factory OutfitService() => _instance;
   OutfitService._internal();
 
   final Map<int, OutfitGroup> _groupCache = {};
+
+  // Trip outfit copies whose outcome isn't known yet, by
+  // `trip:tripOutfit:target:content` → their Idempotency-Key and when it
+  // was made. Held here rather than on the page, so reopening the trip
+  // outfit still replays the same copy.
+  final Map<String, ({String key, DateTime createdAt})> _pendingTripCopyKeys =
+      {};
+
+  /// How long an unknown copy's key is replayed. The backend replays a key
+  /// forever and returns wherever that copy is now, so an old key must not
+  /// stand in for a copy made much later.
+  static const tripCopyKeyMaxAge = Duration(minutes: 30);
+
+  // Above the backend's worst case: up to 30s of text analysis for an outfit
+  // with nothing to copy a name/style from, then the image copy and save.
+  static const _tripCopyTimeout = Duration(seconds: 60);
+
+  @visibleForTesting
+  DateTime Function() now = DateTime.now;
 
   static final StreamController<void> _garmentLinkChanges =
       StreamController<void>.broadcast();
@@ -581,7 +607,7 @@ class OutfitService with BaseService {
   /// [moveOutfits] into a new group named [name]. It is named before the
   /// move, which only names a target that has no name. Once the move is
   /// sent, the group is dropped again only when the backend refused it
-  /// ([isMoveRefused]): after a lost reply or a gateway 5xx the outfit may
+  /// ([isRequestRefused]): after a lost reply or a gateway 5xx the outfit may
   /// already be in it, and deleting the group would delete the outfit.
   Future<OutfitGroup> moveOutfitsToNewGroup(
     List<int> outfitIds, {
@@ -603,16 +629,113 @@ class OutfitService with BaseService {
     try {
       return await moveOutfits(groupId, outfitIds: outfitIds);
     } on ApiException catch (e) {
-      if (isMoveRefused(e)) unawaited(_deleteGroupQuietly(groupId));
+      if (isRequestRefused(e)) unawaited(_deleteGroupQuietly(groupId));
       rethrow;
     }
   }
 
-  /// A move the backend definitely didn't apply: a 4xx, or a 5xx from the
-  /// backend itself (its own error_code; the move is one transaction). A
-  /// bare 5xx may come from a gateway after the move landed.
-  static bool isMoveRefused(ApiException e) =>
-      e.statusCode < 500 || e.errorCode != null;
+  /// Copies a trip outfit into the user's outfits: a new group when
+  /// [targetGroupId] is null, else a new version of that `general` group.
+  /// Free; the trip outfit stays as it is. Resending [idempotencyKey] after a
+  /// lost reply returns the same copy instead of making a second one.
+  Future<TripOutfitCopy> copyTripOutfit(
+    int tripId, {
+    required int tripOutfitId,
+    required int? targetGroupId,
+    required String idempotencyKey,
+  }) async {
+    debugLog(
+      '--- copyTripOutfit: tripId=$tripId tripOutfitId=$tripOutfitId '
+      'target=$targetGroupId ---',
+    );
+    final uri = Uri.parse(
+      '$_tripPlansUrl/$tripId/outfits/$tripOutfitId/copy-to-outfits',
+    );
+    final Map<String, dynamic> envelope;
+    try {
+      final res = await withAuth(
+        (token) => http
+            .post(
+              uri,
+              headers: _withIdempotencyKey(authHeaders(token), idempotencyKey),
+              body: jsonEncode({'target_group_id': targetGroupId}),
+            )
+            .timeout(_tripCopyTimeout),
+      );
+      envelope = decodeMap(res, op: 'copyTripOutfit');
+    } finally {
+      // Also after a lost reply: the copy may have landed.
+      if (targetGroupId != null) _groupCache.remove(targetGroupId);
+      _garmentLinkChanges.add(null);
+    }
+    final data = envelope['data'];
+    final createdId = data is Map<String, dynamic>
+        ? (data['created_outfit_id'] as num?)?.toInt()
+        : null;
+    if (data is! Map<String, dynamic> ||
+        data['outfits'] is! List ||
+        createdId == null) {
+      // The copy landed; only its reply is unreadable, so the outcome is
+      // unknown rather than refused.
+      throw const ApiException(
+        statusCode: 200,
+        message: 'copyTripOutfit: response missing group or outfit id',
+      );
+    }
+    final group = OutfitGroup.fromJson(data);
+    _groupCache[group.groupId] = group;
+    return (group: group, createdOutfitId: createdId);
+  }
+
+  /// The Idempotency-Key for copying [tripOutfitId] into [targetGroupId]
+  /// (null = a new group): the pending one after an unknown outcome, else a
+  /// new one. [content] marks what the trip outfit is now (garments, image):
+  /// the backend's replay ignores content, so a changed outfit needs a new
+  /// key. [forgetTripCopyKey] once the copy lands or is refused.
+  String tripCopyKey(
+    int tripId, {
+    required int tripOutfitId,
+    required int? targetGroupId,
+    required String content,
+  }) {
+    final id = _tripCopyId(tripId, tripOutfitId, targetGroupId, content);
+    final pending = _pendingTripCopyKeys[id];
+    if (pending != null &&
+        now().difference(pending.createdAt) < tripCopyKeyMaxAge) {
+      return pending.key;
+    }
+    final key = newIdempotencyKey();
+    _pendingTripCopyKeys[id] = (key: key, createdAt: now());
+    return key;
+  }
+
+  void forgetTripCopyKey(
+    int tripId, {
+    required int tripOutfitId,
+    required int? targetGroupId,
+    required String content,
+  }) => _pendingTripCopyKeys.remove(
+    _tripCopyId(tripId, tripOutfitId, targetGroupId, content),
+  );
+
+  static String _tripCopyId(
+    int tripId,
+    int tripOutfitId,
+    int? target,
+    String content,
+  ) => '$tripId:$tripOutfitId:${target ?? 'new'}:$content';
+
+  /// A move or copy the backend definitely didn't apply: a 4xx, or a 5xx
+  /// carrying one of the backend's own business error codes. Not a bare 5xx
+  /// (a gateway may answer after it landed), not the backend's catch-all
+  /// `INTERNAL_SERVER_ERROR` (it may fail while building the reply, after
+  /// the commit), and not an unreadable 2xx reply.
+  static bool isRequestRefused(ApiException e) =>
+      e.statusCode >= 400 &&
+      (e.statusCode < 500 ||
+          (e.errorCode != null && e.errorCode != _internalServerError));
+
+  static const _internalServerError = 'INTERNAL_SERVER_ERROR';
 
   /// Cascades to every outfit (and its images) in the group.
   Future<void> deleteGroup(int groupId) async {
@@ -652,6 +775,9 @@ class OutfitService with BaseService {
   /// Session boundary only (logout / session expiry), so the next user
   /// can't see the previous user's cached groups.
   void clearGroupCache() => _groupCache.clear();
+
+  /// Session boundary only: a key belongs to the account that sent it.
+  void clearPendingTripCopyKeys() => _pendingTripCopyKeys.clear();
 
   /// Backend dedupe for generate/regenerate retries (same key = same
   /// render); unknown headers are ignored until the backend supports it.

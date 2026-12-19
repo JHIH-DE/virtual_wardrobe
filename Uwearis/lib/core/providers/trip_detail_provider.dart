@@ -95,6 +95,19 @@ class TripDetailNotifier extends AsyncNotifier<TripOutfitCollection> {
     ]);
   }
 
+  /// Drops an outfit the backend says is gone (removed elsewhere), without
+  /// waiting for a re-read.
+  void removeTripOutfit(int tripOutfitId) {
+    _mutate(
+      _current.copyWith(
+        outfits: List.unmodifiable(
+          _current.outfits.where((o) => o.id != tripOutfitId),
+        ),
+      ),
+    );
+    _collectionChanges.add(tripId);
+  }
+
   void removeSuitcaseGarment(int garmentId) {
     setSuitcase(_current.suitcase.where((g) => g.id != garmentId).toList());
   }

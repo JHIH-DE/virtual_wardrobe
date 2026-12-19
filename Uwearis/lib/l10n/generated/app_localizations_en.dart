@@ -932,7 +932,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moveVersionTitle => 'Move to Outfit';
 
   @override
-  String get moveToNewOutfit => 'Move to New Outfit';
+  String get addOutfitGroup => 'Add Outfit Group';
 
   @override
   String get noOtherOutfits => 'No other outfits yet';
@@ -2255,6 +2255,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removeFromTrip => 'Remove from Trip';
+
+  @override
+  String get copyToMyOutfits => 'Save to My Outfits';
+
+  @override
+  String get copyTripOutfitTitle => 'Save to Outfit';
+
+  @override
+  String get copyTripOutfitConfirmTitle => 'Add as a New Version?';
+
+  @override
+  String copyTripOutfitConfirmBody(String name) {
+    return 'A copy of this outfit will be added to “$name” as a new version. The trip keeps its own.';
+  }
+
+  @override
+  String get copyTripOutfitConfirm => 'Add';
+
+  @override
+  String tripOutfitCopiedTo(String name) {
+    return 'Saved to “$name”';
+  }
+
+  @override
+  String get copyingTripOutfitEllipsis => 'Saving…';
+
+  @override
+  String get tripOutfitCopyFailed =>
+      'Couldn\'t save this outfit to My Outfits. Please try again.';
+
+  @override
+  String get tripOutfitCopyOutcomeUnknown =>
+      'Couldn\'t confirm whether it was saved. Check My Outfits before trying again.';
+
+  @override
+  String get tripOutfitChangedDuringCopy =>
+      'This outfit changed while it was being saved, so nothing was added. It\'s been updated — try again.';
+
+  @override
+  String get copyTargetUnavailable =>
+      'That outfit is no longer available. Please pick another one.';
+
+  @override
+  String get tripOutfitGarmentsDeleted =>
+      'This outfit has items deleted from your closet. Edit the outfit first.';
+
+  @override
+  String get tripOutfitTryOnInProgress =>
+      'This outfit\'s try-on is still being made. Try again when it\'s done.';
 
   @override
   String get removeTripOutfitTitle => 'Remove from trip?';

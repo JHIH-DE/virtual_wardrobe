@@ -2,23 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/providers/outfits_provider.dart';
 import '../../../core/providers/points_provider.dart';
 import '../../../core/providers/trip_detail_provider.dart';
 import '../../../core/services/api_exception.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
+import '../../../core/services/outfit_service.dart';
 import '../../../core/services/pending_try_on_store.dart';
 import '../../../core/services/trip_service.dart';
+import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/image_cache_bust.dart';
 import '../../../core/utils/remaining_points.dart';
 import '../../../core/utils/try_on_request.dart';
 import '../../../data/garment.dart';
 import '../../../data/outfit.dart';
+import '../../../data/outfit_group.dart';
 import '../../../data/trip_outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../settings/my_outfit_profile_page.dart';
@@ -37,11 +42,13 @@ import '../../widgets/common/overlays/error_state_widget.dart';
 import '../../widgets/common/overlays/loading_overlay.dart';
 import '../../widgets/common/overlays/try_on_dialogs.dart';
 import '../../widgets/garment/garment_list_card.dart';
+import '../../widgets/outfit/outfit_title.dart';
 import '../../widgets/trip/trip_collection_actions.dart';
 import 'garment_details_page.dart';
 import 'outfit_edit_page.dart';
+import 'outfit_group_picker_page.dart';
 
-enum _TripOutfitMenuAction { edit, keep, unkeep, remove }
+enum _TripOutfitMenuAction { edit, keep, unkeep, copy, remove }
 
 /// One trip outfit opened from Trip Details' outfit grid: its try-on, missing
 /// garments and garments, plus edit / keep / remove / try-on. Renders from
@@ -69,6 +76,7 @@ class TripOutfitDetailPage extends ConsumerStatefulWidget {
 class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
     with TripCollectionActions {
   bool _renderingOutfit = false;
+  bool _copying = false;
   // A try-on whose outcome is unknown, by trip outfit id → its image before
   // the try-on. This endpoint takes no key, so a retry first re-reads the
   // trip, then asks before rendering (and charging) again.
@@ -196,6 +204,175 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
     final stop = await showStopWaitingDialog(context);
     if (!stop || !mounted || !_renderingOutfit) return;
     Navigator.pop(context);
+  }
+
+  /// Copies this trip outfit into My Outfits (a new outfit, or a new version
+  /// of a picked one). The trip itself doesn't change.
+  Future<void> _copyToMyOutfits(TripOutfit outfit) => runCollectionAction(
+    fallback: _l10n.tripOutfitCopyFailed,
+    request: () async {
+      if (outfit.garments.any((g) => g.isDeleted)) {
+        showErrorDialog(context, message: _l10n.tripOutfitGarmentsDeleted);
+        return null;
+      }
+      final pick = await Navigator.push<OutfitGroupPick>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OutfitGroupPickerPage(
+            purpose: OutfitGroupPickerPurpose.copyTripOutfit,
+            // Not the local "Outfit N" fallback: the backend's own name for
+            // an unnamed outfit beats it.
+            suggestedName: outfit.name?.trim(),
+          ),
+        ),
+      );
+      if (pick == null || !mounted) return null;
+
+      // Read before the await: the page may be gone when it lands.
+      final outfits = ref.read(outfitsProvider.notifier);
+      final detailNotifier = ref.read(tripDetailProvider(tripId).notifier);
+      final overlay = Overlay.of(context, rootOverlay: true);
+      final l10n = _l10n;
+      final targetGroupId = pick.group?.groupId;
+      final service = OutfitService();
+      final content = _copyContent(outfit);
+      void forgetKey() => service.forgetTripCopyKey(
+        tripId,
+        tripOutfitId: outfit.id,
+        targetGroupId: targetGroupId,
+        content: content,
+      );
+      final key = service.tripCopyKey(
+        tripId,
+        tripOutfitId: outfit.id,
+        targetGroupId: targetGroupId,
+        content: content,
+      );
+      setState(() => _copying = true);
+      try {
+        final copy = await service.copyTripOutfit(
+          tripId,
+          tripOutfitId: outfit.id,
+          targetGroupId: targetGroupId,
+          idempotencyKey: key,
+        );
+        forgetKey();
+        // Only a group this copy just made: a replayed key returns wherever
+        // an earlier copy is now, which may be another group of the user's.
+        final isNewGroup =
+            targetGroupId == null &&
+            copy.group.versions.length == 1 &&
+            copy.group.versions.single.id == copy.createdOutfitId;
+        final group = isNewGroup
+            ? await _nameNewGroup(copy.group, pick.newName)
+            : copy.group;
+        outfits.upsertOutfitGroup(group);
+        showAppSnackBarOn(
+          overlay,
+          l10n.tripOutfitCopiedTo(outfitGroupTitle(l10n, group)),
+        );
+      } on ApiException catch (e) {
+        if (!OutfitService.isRequestRefused(e)) {
+          _showCopyOutcomeUnknown(outfits);
+          return null;
+        }
+        forgetKey();
+        if (_isTripGone(e)) {
+          TripDetailNotifier.announceCollectionChanged(tripId);
+          _popOnce(message: l10n.tripNoLongerExists);
+          return null;
+        }
+        if (e.statusCode == 404 && e.errorCode == 'TRIP_OUTFIT_NOT_FOUND') {
+          // Removed elsewhere: leave now, whether or not a re-read works;
+          // the re-read only catches up the rest of the trip.
+          detailNotifier.removeTripOutfit(outfit.id);
+          _popOnce(message: l10n.tripOutfitNoLongerInTrip);
+          unawaited(_reloadDetailQuietly(detailNotifier));
+          return null;
+        }
+        if (e.errorCode == 'TRIP_OUTFIT_CHANGED_DURING_COPY') {
+          // Nothing was created; the next tap copies what the re-read shows.
+          unawaited(_reloadDetailQuietly(detailNotifier));
+          if (mounted) {
+            showErrorDialog(context, message: l10n.tripOutfitChangedDuringCopy);
+          }
+          return null;
+        }
+        final message = switch (e.errorCode) {
+          outfitGroupVersionLimitErrorCode => l10n.outfitVersionLimitReached(
+            OutfitGroup.maxVersions,
+          ),
+          'OUTFIT_GROUP_NOT_FOUND' ||
+          'TARGET_GROUP_NOT_GENERAL' => l10n.copyTargetUnavailable,
+          _ => null,
+        };
+        if (message == null) rethrow;
+        // The picker listed it from a stale list.
+        unawaited(_refreshOutfitsQuietly(outfits));
+        if (mounted) showErrorDialog(context, message: message);
+      } on TimeoutException {
+        _showCopyOutcomeUnknown(outfits);
+      } on http.ClientException {
+        _showCopyOutcomeUnknown(outfits);
+      } finally {
+        if (mounted) setState(() => _copying = false);
+      }
+      return null;
+    },
+  );
+
+  /// The backend names a new group after the trip outfit; a different
+  /// name picked in the dialog is set afterwards. If that fails the copy
+  /// still stands, under the backend's name (which the snack bar shows).
+  Future<OutfitGroup> _nameNewGroup(OutfitGroup group, String? name) async {
+    if (name == null || name == group.name) return group;
+    try {
+      await OutfitService().updateGroup(group.groupId, name: name);
+      return group.copyWith(name: name);
+    } on AuthExpiredException {
+      rethrow;
+    } on SessionChangedException {
+      rethrow;
+    } catch (e) {
+      debugLog('Failed to name the copied outfit: $e');
+      return group;
+    }
+  }
+
+  /// What the copy would carry: its garments and the image it shows.
+  static String _copyContent(TripOutfit outfit) {
+    final ids = [for (final g in outfit.garments) ?g.id]..sort();
+    return '${ids.join('-')}|${tripOutfitImageMarker(outfit)}';
+  }
+
+  String _displayName(TripOutfit outfit, TripOutfitCollection detail) =>
+      (outfit.name?.trim().isNotEmpty ?? false)
+      ? outfit.name!
+      : _l10n.tripOutfitFallbackName(detail.outfits.indexOf(outfit) + 1);
+
+  /// The copy may have landed: the list shows it if so, and the kept key
+  /// makes a retry return it rather than copy again.
+  void _showCopyOutcomeUnknown(OutfitsNotifier outfits) {
+    unawaited(_refreshOutfitsQuietly(outfits));
+    if (mounted) {
+      showErrorDialog(context, message: _l10n.tripOutfitCopyOutcomeUnknown);
+    }
+  }
+
+  Future<void> _reloadDetailQuietly(TripDetailNotifier notifier) async {
+    try {
+      await notifier.reloadTripDetail();
+    } catch (e) {
+      debugLog('Failed to re-read the trip after a copy: $e');
+    }
+  }
+
+  Future<void> _refreshOutfitsQuietly(OutfitsNotifier outfits) async {
+    try {
+      await outfits.refresh();
+    } catch (e) {
+      debugLog('Failed to refresh outfits after a copy: $e');
+    }
   }
 
   /// Picks from the packed, still-existing garments only.
@@ -356,9 +533,7 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
       );
       return const Scaffold(backgroundColor: AppColors.pageBackground);
     }
-    final name = (outfit.name?.trim().isNotEmpty ?? false)
-        ? outfit.name!
-        : _l10n.tripOutfitFallbackName(detail.outfits.indexOf(outfit) + 1);
+    final name = _displayName(outfit, detail);
     final missing = outfit.missingGarments(detail.suitcaseIds);
     final missingIds = {for (final g in missing) g.id};
     final canTryOn = missing.isEmpty && outfit.isComplete;
@@ -444,6 +619,10 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
               ],
             ),
           ),
+          if (_copying)
+            Positioned.fill(
+              child: LoadingOverlay(label: _l10n.copyingTripOutfitEllipsis),
+            ),
           if (_renderingOutfit)
             Positioned.fill(
               child: LoadingOverlay(
@@ -520,6 +699,7 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
         _TripOutfitMenuAction.edit => _edit(outfit),
         _TripOutfitMenuAction.keep ||
         _TripOutfitMenuAction.unkeep => _togglePin(outfit),
+        _TripOutfitMenuAction.copy => _copyToMyOutfits(outfit),
         _TripOutfitMenuAction.remove => _remove(outfit),
       },
       items: [
@@ -544,6 +724,22 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
               color: AppColors.icon,
             ),
             label: outfit.isPinned ? _l10n.unkeepOutfit : _l10n.keepOutfit,
+            enabled: !locked,
+          ),
+        // An unedited saved outfit is already in My Outfits, unless the
+        // trip rendered its own try-on.
+        if (outfit.source != TripOutfitSource.savedOutfit ||
+            outfit.isManuallyEdited ||
+            outfit.sourceOutfitId == null ||
+            outfit.outfitId != null)
+          AppPopupMenu.item(
+            value: _TripOutfitMenuAction.copy,
+            icon: const Icon(
+              Icons.bookmark_add_outlined,
+              size: 20,
+              color: AppColors.icon,
+            ),
+            label: _l10n.copyToMyOutfits,
             enabled: !locked,
           ),
         AppPopupMenu.item(

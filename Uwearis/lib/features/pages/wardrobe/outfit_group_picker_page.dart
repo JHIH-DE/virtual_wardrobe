@@ -18,31 +18,50 @@ import '../../widgets/common/overlays/text_input_dialog.dart';
 import '../../widgets/outfit/outfit_grid.dart';
 import '../../widgets/outfit/outfit_title.dart';
 
-/// Where a version goes: an existing [group], or a new group named
+/// The picked outfit group: an existing [group], or a new group named
 /// [newName] when [group] is null.
-typedef OutfitMoveTarget = ({OutfitGroup? group, String? newName});
+typedef OutfitGroupPick = ({OutfitGroup? group, String? newName});
 
-/// Picks the outfit group a version of [sourceGroupId] moves to; pops with
-/// an [OutfitMoveTarget], or null. The move itself is the caller's.
-class MoveOutfitVersionPage extends ConsumerStatefulWidget {
-  final int sourceGroupId;
+/// What the picked group receives; sets the page's wording.
+enum OutfitGroupPickerPurpose {
+  /// A version of another group moves in.
+  moveVersion,
 
-  /// Offers a group of its own; pointless for a group's only version.
-  final bool canSplit;
+  /// A copy of a trip outfit is added.
+  copyTripOutfit,
+}
 
-  const MoveOutfitVersionPage({
+/// Picks one of the user's `general` outfit groups; pops with an
+/// [OutfitGroupPick], or null. The move or copy itself is the caller's.
+class OutfitGroupPickerPage extends ConsumerStatefulWidget {
+  final OutfitGroupPickerPurpose purpose;
+
+  /// The group the version comes from, left off the list.
+  final int? sourceGroupId;
+
+  /// Shows the toolbar's ＋ for a new group.
+  final bool offersNewGroup;
+
+  /// Pre-filled in the new group's name dialog, confirmable unchanged.
+  final String? suggestedName;
+
+  const OutfitGroupPickerPage({
     super.key,
-    required this.sourceGroupId,
-    required this.canSplit,
+    required this.purpose,
+    this.sourceGroupId,
+    this.offersNewGroup = true,
+    this.suggestedName,
   });
 
   @override
-  ConsumerState<MoveOutfitVersionPage> createState() =>
-      _MoveOutfitVersionPageState();
+  ConsumerState<OutfitGroupPickerPage> createState() =>
+      _OutfitGroupPickerPageState();
 }
 
-class _MoveOutfitVersionPageState extends ConsumerState<MoveOutfitVersionPage> {
+class _OutfitGroupPickerPageState extends ConsumerState<OutfitGroupPickerPage> {
   AppLocalizations get _l10n => AppLocalizations.of(context);
+
+  bool get _isCopy => widget.purpose == OutfitGroupPickerPurpose.copyTripOutfit;
 
   @override
   void initState() {
@@ -73,17 +92,17 @@ class _MoveOutfitVersionPageState extends ConsumerState<MoveOutfitVersionPage> {
     return Scaffold(
       backgroundColor: AppColors.pageBackground,
       appBar: AppToolBar(
-        title: _l10n.moveVersionTitle,
+        title: _isCopy ? _l10n.copyTripOutfitTitle : _l10n.moveVersionTitle,
         actions: [
-          if (widget.canSplit)
+          if (widget.offersNewGroup)
             ActionDiscButton(
-              tooltip: _l10n.moveToNewOutfit,
+              tooltip: _l10n.addOutfitGroup,
               icon: const Icon(
                 Icons.add,
                 size: ActionDisc.iconSize,
                 color: AppColors.icon,
               ),
-              onPressed: _showMoveToNewOutfitDialog,
+              onPressed: _showNewOutfitDialog,
             ),
         ],
       ),
@@ -98,7 +117,7 @@ class _MoveOutfitVersionPageState extends ConsumerState<MoveOutfitVersionPage> {
             outfits: [for (final g in groups) g.cover!],
             groupNameOf: (o) => groupOf(o, groups)?.name,
             onRefresh: () => ref.read(outfitsProvider.notifier).refresh(),
-            emptyMessage: _l10n.noOtherOutfits,
+            emptyMessage: _isCopy ? _l10n.noOutfitsYet : _l10n.noOtherOutfits,
             padding: AppDimens.pageGridPadding.copyWith(
               bottom:
                   AppDimens.pageGridPadding.bottom +
@@ -122,25 +141,37 @@ class _MoveOutfitVersionPageState extends ConsumerState<MoveOutfitVersionPage> {
       );
       return;
     }
+    final title = outfitGroupTitle(_l10n, group);
     final ok = await showConfirmDialog(
       context,
-      title: _l10n.moveVersionConfirmTitle,
-      body: _l10n.moveVersionConfirmBody(outfitGroupTitle(_l10n, group)),
-      confirmLabel: _l10n.moveVersionConfirm,
+      title: _isCopy
+          ? _l10n.copyTripOutfitConfirmTitle
+          : _l10n.moveVersionConfirmTitle,
+      body: _isCopy
+          ? _l10n.copyTripOutfitConfirmBody(title)
+          : _l10n.moveVersionConfirmBody(title),
+      confirmLabel: _isCopy
+          ? _l10n.copyTripOutfitConfirm
+          : _l10n.moveVersionConfirm,
     );
     if (ok && mounted) {
-      Navigator.pop<OutfitMoveTarget>(context, (group: group, newName: null));
+      Navigator.pop<OutfitGroupPick>(context, (group: group, newName: null));
     }
   }
 
-  Future<void> _showMoveToNewOutfitDialog() async {
+  Future<void> _showNewOutfitDialog() async {
+    final suggested = widget.suggestedName?.trim() ?? '';
     final name = await showTextInputDialog(
       context,
-      title: _l10n.moveToNewOutfit,
+      title: _l10n.addOutfitGroup,
       hint: _l10n.outfitNameLabel,
-      confirmLabel: _l10n.moveVersionConfirm,
+      initialValue: suggested,
+      requireChange: suggested.isEmpty,
+      confirmLabel: _isCopy
+          ? _l10n.copyTripOutfitConfirm
+          : _l10n.moveVersionConfirm,
     );
     if (name == null || !mounted) return;
-    Navigator.pop<OutfitMoveTarget>(context, (group: null, newName: name));
+    Navigator.pop<OutfitGroupPick>(context, (group: null, newName: name));
   }
 }

@@ -873,7 +873,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moveVersionTitle => '移到穿搭';
 
   @override
-  String get moveToNewOutfit => '移到新穿搭';
+  String get addOutfitGroup => '新增穿搭组合';
 
   @override
   String get noOtherOutfits => '还没有其他穿搭';
@@ -905,7 +905,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String outfitVersionLimitReached(int max) {
-    return '这套穿搭已有 $max 个版本，无法再移入。';
+    return '这套穿搭已有 $max 个版本，无法再加入。';
   }
 
   @override
@@ -2155,6 +2155,50 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get removeFromTrip => '从旅行移除';
+
+  @override
+  String get copyToMyOutfits => '加入我的穿搭';
+
+  @override
+  String get copyTripOutfitTitle => '加入穿搭';
+
+  @override
+  String get copyTripOutfitConfirmTitle => '加成新版本？';
+
+  @override
+  String copyTripOutfitConfirmBody(String name) {
+    return '这套穿搭会复制一份加到「$name」成为新版本，行程里的不受影响。';
+  }
+
+  @override
+  String get copyTripOutfitConfirm => '加入';
+
+  @override
+  String tripOutfitCopiedTo(String name) {
+    return '已加入「$name」';
+  }
+
+  @override
+  String get copyingTripOutfitEllipsis => '加入中…';
+
+  @override
+  String get tripOutfitCopyFailed => '无法加入我的穿搭，请再试一次。';
+
+  @override
+  String get tripOutfitCopyOutcomeUnknown => '无法确认是否已加入，请先到穿搭列表确认再试一次。';
+
+  @override
+  String get tripOutfitChangedDuringCopy =>
+      '这套穿搭在加入时有变动，所以没有加入。已更新为最新内容，请再试一次。';
+
+  @override
+  String get copyTargetUnavailable => '这套穿搭已不存在，请选择其他穿搭。';
+
+  @override
+  String get tripOutfitGarmentsDeleted => '这套穿搭含有已从衣橱删除的衣物，请先编辑穿搭。';
+
+  @override
+  String get tripOutfitTryOnInProgress => '这套穿搭的试穿图还在生成中，完成后再试一次。';
 
   @override
   String get removeTripOutfitTitle => '要从旅行移除吗？';
@@ -3615,7 +3659,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get moveVersionTitle => '移到穿搭';
 
   @override
-  String get moveToNewOutfit => '移到新穿搭';
+  String get addOutfitGroup => '新增穿搭組合';
 
   @override
   String get noOtherOutfits => '還沒有其他穿搭';
@@ -3647,7 +3691,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String outfitVersionLimitReached(int max) {
-    return '這套穿搭已有 $max 個版本，無法再移入。';
+    return '這套穿搭已有 $max 個版本，無法再加入。';
   }
 
   @override
@@ -4897,6 +4941,50 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get removeFromTrip => '從旅行移除';
+
+  @override
+  String get copyToMyOutfits => '加入我的穿搭';
+
+  @override
+  String get copyTripOutfitTitle => '加入穿搭';
+
+  @override
+  String get copyTripOutfitConfirmTitle => '加成新版本？';
+
+  @override
+  String copyTripOutfitConfirmBody(String name) {
+    return '這套穿搭會複製一份加到「$name」成為新版本，行程裡的不受影響。';
+  }
+
+  @override
+  String get copyTripOutfitConfirm => '加入';
+
+  @override
+  String tripOutfitCopiedTo(String name) {
+    return '已加入「$name」';
+  }
+
+  @override
+  String get copyingTripOutfitEllipsis => '加入中…';
+
+  @override
+  String get tripOutfitCopyFailed => '無法加入我的穿搭，請再試一次。';
+
+  @override
+  String get tripOutfitCopyOutcomeUnknown => '無法確認是否已加入，請先到穿搭清單確認再試一次。';
+
+  @override
+  String get tripOutfitChangedDuringCopy =>
+      '這套穿搭在加入時有變動，所以沒有加入。已更新為最新內容，請再試一次。';
+
+  @override
+  String get copyTargetUnavailable => '這套穿搭已不存在，請選擇其他穿搭。';
+
+  @override
+  String get tripOutfitGarmentsDeleted => '這套穿搭含有已從衣櫃刪除的衣物，請先編輯穿搭。';
+
+  @override
+  String get tripOutfitTryOnInProgress => '這套穿搭的試穿圖還在生成中，完成後再試一次。';
 
   @override
   String get removeTripOutfitTitle => '要從旅行移除嗎？';

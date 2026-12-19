@@ -16,6 +16,8 @@ String tripOutfitErrorMessage(
       'TRIP_OUTFIT_INCOMPLETE' => l10n.tripOutfitIncomplete,
       'TRIP_OUTFIT_GARMENT_NOT_IN_SUITCASE' => l10n.tripOutfitGarmentNotPacked,
       'TRIP_OUTFIT_GARMENTS_MISSING' => l10n.tripOutfitMissingGarmentsTryOn,
+      'TRIP_OUTFIT_GARMENTS_DELETED' => l10n.tripOutfitGarmentsDeleted,
+      'TRIP_OUTFIT_TRY_ON_IN_PROGRESS' => l10n.tripOutfitTryOnInProgress,
       'TRIP_AI_RATE_LIMITED' => l10n.tripAiRateLimited,
       'TRIP_OUTFIT_GENERATION_IN_PROGRESS' =>
         l10n.tripOutfitGenerationInProgress,

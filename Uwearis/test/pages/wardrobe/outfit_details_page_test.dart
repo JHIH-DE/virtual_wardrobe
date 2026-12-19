@@ -221,10 +221,7 @@ void main() {
         expect(dots(tester)!.count, 3);
         expect(dots(tester)!.currentIndex, 2, reason: 'stays on version 3');
         expect(find.byKey(clearFilterPill), findsNothing);
-        expect(
-          find.widgetWithText(PillButton, 'Add Version'),
-          findsOneWidget,
-        );
+        expect(find.widgetWithText(PillButton, 'Add Version'), findsOneWidget);
       }, failingClient);
     });
 
@@ -956,10 +953,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expect(
-          find.widgetWithText(PillButton, 'Add Version'),
-          findsOneWidget,
-        );
+        expect(find.widgetWithText(PillButton, 'Add Version'), findsOneWidget);
         expect(find.widgetWithIcon(CircleIconButton, Icons.add), findsNothing);
         expect(find.text('1 / 2'), findsOneWidget);
         final dots = tester.widget<CarouselDotsIndicator>(

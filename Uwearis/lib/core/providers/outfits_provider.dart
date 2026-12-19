@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -111,8 +113,17 @@ class OutfitsNotifier extends AsyncNotifier<List<OutfitGroup>> {
 
   Future<void> refresh() => _guard.refresh(_fetch, (s) => state = s);
 
+  /// With nothing loaded, an edit on an empty list would pass for the whole
+  /// list (and `refreshIfNeeded` would keep it): a fetch in flight replays
+  /// the edit instead, and a failed load re-fetches.
   void _edit(List<OutfitGroup> Function(List<OutfitGroup>) edit) {
-    state = AsyncData(_guard.edit(state.value ?? [], edit));
+    if (state.hasValue) {
+      state = AsyncData(_guard.edit(state.value!, edit));
+    } else if (state.isLoading) {
+      _guard.edit(const [], edit);
+    } else {
+      unawaited(refresh());
+    }
   }
 
   void removeGroup(int groupId) =>
@@ -147,6 +158,14 @@ class OutfitsNotifier extends AsyncNotifier<List<OutfitGroup>> {
           ),
     ];
     if (!next.any((g) => g.groupId == target.groupId)) next.insert(0, target);
+    return next;
+  });
+
+  /// [group] as a reply returned it: replaces the listed copy, or goes
+  /// first when new (the newest group).
+  void upsertOutfitGroup(OutfitGroup group) => _edit((list) {
+    final next = [for (final g in list) g.groupId == group.groupId ? group : g];
+    if (!next.any((g) => g.groupId == group.groupId)) next.insert(0, group);
     return next;
   });
 
