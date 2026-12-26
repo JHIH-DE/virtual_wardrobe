@@ -11,9 +11,13 @@ class AppConfig {
   static const bool enableDebugTools = false;
   static const bool enableExplore = true;
 
-  /// The assistant's chat field and mic: debug builds only until chat and
-  /// voice input exist, so a release never shows controls that do nothing.
-  static const bool enableAssistantChatPreview = kDebugMode;
+  /// The assistant's conversation (backend on staging since 2026-12-26); the
+  /// backend's `assistant.enabled` flag can still pause it.
+  static const bool enableAssistantChat = true;
+
+  /// The assistant's mic: debug builds only until voice input exists, so a
+  /// release never shows a control that does nothing.
+  static const bool enableAssistantVoicePreview = kDebugMode;
 
   // Live, and the mailbox receives mail. TODO(launch): the two pages still
   // show interim "under review" copy until the final text goes up.

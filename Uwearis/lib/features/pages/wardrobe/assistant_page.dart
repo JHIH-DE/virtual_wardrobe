@@ -51,7 +51,7 @@ import 'wardrobe_insights_page.dart';
 /// conversation it shows shortcuts into the app's main flows and its
 /// insights pages; once there are messages, the conversation
 /// ([assistantChatProvider]). The chat parts show only while
-/// [AppConfig.enableAssistantChatPreview] is on.
+/// [AppConfig.enableAssistantChat] is on.
 class AssistantPage extends ConsumerStatefulWidget {
   /// Switches the shell's tab, for a card that opens one; null hides those.
   final ValueChanged<WardrobeTab>? onSelectTab;
@@ -83,7 +83,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
 
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
-  bool get _chatEnabled => AppConfig.enableAssistantChatPreview;
+  bool get _chatEnabled => AppConfig.enableAssistantChat;
 
   @override
   void initState() {
@@ -175,8 +175,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
               onSend: _sendMessage,
               onStop: () =>
                   ref.read(assistantChatProvider.notifier).stopReply(),
-              onVoice: () =>
-                  showAppSnackBar(context, _l10n.assistantVoiceComingSoon),
+              onVoice: AppConfig.enableAssistantVoicePreview
+                  ? () =>
+                        showAppSnackBar(context, _l10n.assistantVoiceComingSoon)
+                  : null,
             ),
         ],
       ),

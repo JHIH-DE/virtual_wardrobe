@@ -15,6 +15,7 @@ import 'package:uwearis/data/temperature_coverage.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_page.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_insights_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_insights_page.dart';
+import 'package:uwearis/features/widgets/agent/assistant_input_bar.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -129,8 +130,28 @@ void main() {
     }, () => _backend);
   });
 
-  testWidgets('send shows only once there is text; the mic is always there '
-      'and says voice input is coming soon', (tester) async {
+  testWidgets('without a voice handler (release builds) the bar has no mic', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: AssistantInputBar(
+          controller: controller,
+          onSend: () {},
+          onStop: () {},
+          maxLength: 2000,
+        ),
+      ),
+    );
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byTooltip('Voice input'), findsNothing);
+  });
+
+  testWidgets('send shows only once there is text; the mic (debug builds) is '
+      'always there and says voice input is coming soon', (tester) async {
     await http.runWithClient(() async {
       await pumpAssistant(tester, const []);
       expect(find.byTooltip('Voice input'), findsOneWidget);

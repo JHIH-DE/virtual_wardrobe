@@ -12,7 +12,9 @@ import '../../../l10n/generated/app_localizations.dart';
 class AssistantInputBar extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onSend;
-  final VoidCallback onVoice;
+
+  /// Null hides the mic.
+  final VoidCallback? onVoice;
   final VoidCallback onStop;
 
   /// A reply is streaming: Stop replaces Send.
@@ -31,7 +33,7 @@ class AssistantInputBar extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onSend,
-    required this.onVoice,
+    this.onVoice,
     required this.onStop,
     this.replying = false,
     this.enabled = true,
@@ -99,18 +101,19 @@ class AssistantInputBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  SizedBox.square(
-                    dimension: AppDimens.minTouchTarget,
-                    child: IconButton(
-                      tooltip: l10n.assistantVoiceInput,
-                      onPressed: enabled ? onVoice : null,
-                      icon: const Icon(
-                        LucideIcons400.mic,
-                        size: AppDimens.iconMediumSize,
-                        color: AppColors.iconSubtle,
+                  if (onVoice != null)
+                    SizedBox.square(
+                      dimension: AppDimens.minTouchTarget,
+                      child: IconButton(
+                        tooltip: l10n.assistantVoiceInput,
+                        onPressed: enabled ? onVoice : null,
+                        icon: const Icon(
+                          LucideIcons400.mic,
+                          size: AppDimens.iconMediumSize,
+                          color: AppColors.iconSubtle,
+                        ),
                       ),
                     ),
-                  ),
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: controller,
                     builder: (context, value, _) {
