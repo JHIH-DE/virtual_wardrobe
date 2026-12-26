@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/profile_data.dart';
 import '../../data/user_profile.dart';
+import '../services/auth_handler.dart';
+import '../services/base_service.dart';
 import '../services/profile_service.dart';
 import 'retry_policy.dart';
 
@@ -33,12 +35,42 @@ class ProfileNotifier extends AsyncNotifier<ProfileData> {
     if (generation == _generation) state = next;
   }
 
+  /// A re-read that keeps the screen as it is: no loading state, and a
+  /// failure leaves the current value (null is returned). An expired or
+  /// ended session still propagates.
+  Future<ProfileData?> reloadQuietly() async {
+    final generation = _generation;
+    try {
+      final next = await _fetch();
+      if (generation != _generation) return null;
+      state = AsyncData(next);
+      return next;
+    } on AuthExpiredException {
+      rethrow;
+    } on SessionChangedException {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Applies an [ProfileService.updateMyProfile] result; photo URLs are
-  /// unaffected by that call.
+  /// unaffected by that call. Changed measurements leave the base model
+  /// inputs version unknown until the next read.
   void setProfile(UserProfile profile) {
     final current = state.value;
     if (current == null) return;
-    state = AsyncData(current.copyWith(profile: profile));
+    final old = current.profile;
+    final measurementsChanged =
+        old.height != profile.height ||
+        old.weight != profile.weight ||
+        old.unitSystem != profile.unitSystem;
+    state = AsyncData(
+      current.copyWith(
+        profile: profile,
+        clearBaseModelInputsVersion: measurementsChanged,
+      ),
+    );
   }
 
   /// Uses the URL from the upload's `/complete` response rather than a
@@ -51,6 +83,7 @@ class ProfileNotifier extends AsyncNotifier<ProfileData> {
         bodyRefUrl: url,
         bodyRefCacheKey: cacheKey,
         clearBodyRefCacheKey: cacheKey == null,
+        clearBaseModelInputsVersion: true,
       ),
     );
   }
@@ -63,6 +96,7 @@ class ProfileNotifier extends AsyncNotifier<ProfileData> {
         faceRefUrl: url,
         faceRefCacheKey: cacheKey,
         clearFaceRefCacheKey: cacheKey == null,
+        clearBaseModelInputsVersion: true,
       ),
     );
   }

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/providers/points_provider.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/core/services/api_exception.dart';
+import 'package:uwearis/core/services/profile_service.dart';
 import 'package:uwearis/core/utils/api_error_text.dart';
 import 'package:uwearis/data/points.dart';
 import 'package:uwearis/core/utils/base_model_generation_mixin.dart';
@@ -48,6 +49,39 @@ class _FakeProfileNotifier extends ProfileNotifier {
 
   @override
   Future<ProfileData> build() async => data;
+
+  /// The backend still has [data].
+  @override
+  Future<ProfileData?> reloadQuietly() async => data;
+}
+
+/// Serves [before]; a refresh serves [after], the backend's state by then.
+class _ReloadingProfileNotifier extends ProfileNotifier {
+  _ReloadingProfileNotifier({required this.before, required this.after});
+
+  final ProfileData before;
+  final ProfileData after;
+
+  @override
+  Future<ProfileData> build() async => before;
+
+  @override
+  Future<ProfileData?> reloadQuietly() async {
+    state = AsyncData(after);
+    return after;
+  }
+}
+
+/// Inputs version unknown, and the re-read fails.
+class _UnreadableInputsProfileNotifier extends ProfileNotifier {
+  @override
+  Future<ProfileData> build() async => const ProfileData(
+    profile: UserProfile(name: 'Test User'),
+    bodyRefUrl: 'https://example.com/body.jpg',
+  );
+
+  @override
+  Future<ProfileData?> reloadQuietly() async => null;
 }
 
 class _FailingProfileNotifier extends ProfileNotifier {
@@ -78,13 +112,13 @@ class _FakePointsNotifier extends PointsNotifier {
   Future<PointsSummary> build() async => summary;
 }
 
-PointsSummary _points({required int balance}) => PointsSummary(
+PointsSummary _points({required int balance, int cost = 20}) => PointsSummary(
   balance: balance,
   cap: 30000,
   dailyGrant: 0,
   claimedToday: false,
   nextClaimAt: DateTime(2026, 12, 1),
-  costs: const {'base_model': 20},
+  costs: {'base_model': cost},
 );
 
 Future<void> _pumpPage(
@@ -92,6 +126,7 @@ Future<void> _pumpPage(
   ProfileNotifier? notifier,
   GenerateBaseModel? generate,
   PointsSummary? points,
+  Future<void> Function()? forgetPending,
 }) {
   return pumpApp(
     tester,
@@ -101,7 +136,10 @@ Future<void> _pumpPage(
       if (points != null)
         pointsProvider.overrideWith(() => _FakePointsNotifier(points)),
       generateBaseModelProvider.overrideWithValue(
-        generate ?? (_) async => fail('generate must not be called'),
+        generate ?? (_, _) async => fail('generate must not be called'),
+      ),
+      forgetPendingBaseModelProvider.overrideWithValue(
+        forgetPending ?? () async {},
       ),
     ],
     retry: (_, _) => null,
@@ -248,7 +286,7 @@ void main() {
             tester,
             // '' not a real URL: a real fetch needs a sqflite factory the
             // harness lacks.
-            generate: (_) async {
+            generate: (_, _) async {
               calls++;
               return const GeneratedBaseModel(image: UploadedImage(url: ''));
             },
@@ -282,7 +320,10 @@ void main() {
 
     testWidgets('a failed generation shows an error dialog', (tester) async {
       _useTallSurface(tester);
-      await _pumpPage(tester, generate: (_) async => throw Exception('boom'));
+      await _pumpPage(
+        tester,
+        generate: (_, _) async => throw Exception('boom'),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(_generatePill);
@@ -293,13 +334,64 @@ void main() {
       expect(find.text(_l10n.virtualModelGenerateFailed), findsOneWidget);
     });
 
+    for (final landed in [true, false]) {
+      testWidgets('an unknown outcome re-reads the profile and '
+          '${landed ? 'drops' : 'keeps'} the kept key when the model '
+          '${landed ? 'changed' : 'is the same'}', (tester) async {
+        _useTallSurface(tester);
+        ProfileData withModel(String key) => ProfileData(
+          profile: const UserProfile(name: 'Test User'),
+          bodyRefUrl: 'https://example.com/body.jpg',
+          baseModelCacheKey: key,
+          baseModelInputsVersion: 'inputs-1',
+        );
+        var forgotten = 0;
+        await _pumpPage(
+          tester,
+          notifier: _ReloadingProfileNotifier(
+            before: withModel('model-1'),
+            after: withModel(landed ? 'model-2' : 'model-1'),
+          ),
+          generate: (_, _) async => throw const BaseModelOutcomeUnknown(),
+          forgetPending: () async => forgotten++,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(_generatePill);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(_l10n.virtualModelGenerateFreeAction).last);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(_l10n.virtualModelGenerateOutcomeUnknown),
+          findsOneWidget,
+        );
+        expect(forgotten, landed ? 1 : 0);
+      });
+    }
+
+    testWidgets('an unknown inputs version that can\'t be re-read stops '
+        'with an error, keeps the page, and sends nothing', (tester) async {
+      _useTallSurface(tester);
+      await _pumpPage(tester, notifier: _UnreadableInputsProfileNotifier());
+      await tester.pumpAndSettle();
+
+      await tester.tap(_generatePill);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_l10n.virtualModelGenerateFreeAction).last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(_l10n.virtualModelGenerateFailed), findsOneWidget);
+      expect(_generatePill, findsOneWidget);
+    });
+
     testWidgets('each successful generation bumps the image cache key, so a '
         "regenerate can't keep showing the stale cached bytes", (tester) async {
       _useTallSurface(tester);
       var calls = 0;
       await _pumpPage(
         tester,
-        generate: (_) async {
+        generate: (_, _) async {
           calls++;
           return const GeneratedBaseModel(image: UploadedImage(url: ''));
         },
@@ -504,7 +596,7 @@ void main() {
         tester,
         notifier: _FakeProfileNotifier(data: cooling),
         points: _points(balance: 50),
-        generate: (mode) async {
+        generate: (mode, _) async {
           modes.add(mode);
           return const GeneratedBaseModel(image: UploadedImage(url: ''));
         },
@@ -552,13 +644,48 @@ void main() {
       );
     });
 
+    testWidgets('a price of 0 reads as free and needs no balance', (
+      tester,
+    ) async {
+      _useTallSurface(tester);
+      final modes = <BaseModelGenerationMode>[];
+      await _pumpPage(
+        tester,
+        notifier: _FakeProfileNotifier(data: cooling),
+        points: _points(balance: 0, cost: 0),
+        generate: (mode, _) async {
+          modes.add(mode);
+          return const GeneratedBaseModel(image: UploadedImage(url: ''));
+        },
+      );
+      await tester.pumpAndSettle();
+
+      final freePill = find.ancestor(
+        of: find.text(_l10n.virtualModelGenerateFreeAction),
+        matching: find.byType(PillButton),
+      );
+      await tester.tap(freePill);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(_l10n.virtualModelGenerateFreeNowConfirmBody),
+        findsOneWidget,
+      );
+      expect(
+        find.text(_l10n.virtualModelGenerateNotEnoughPointsTitle),
+        findsNothing,
+      );
+      await tester.tap(find.text(_l10n.virtualModelGenerateFreeAction).last);
+      await tester.pumpAndSettle();
+      expect(modes, [BaseModelGenerationMode.points]);
+    });
+
     testWidgets('a free generation refused as already used (on another '
         'device) shows why', (tester) async {
       _useTallSurface(tester);
       await http.runWithClient(() async {
         await _pumpPage(
           tester,
-          generate: (_) async => throw const ApiException(
+          generate: (_, _) async => throw const ApiException(
             statusCode: 409,
             errorCode: baseModelFreeUsedErrorCode,
             message: 'free generation used',

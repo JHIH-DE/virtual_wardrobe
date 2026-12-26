@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/http.dart';
 import 'package:meta/meta.dart';
@@ -15,8 +17,12 @@ import '../../data/garment_sub_category.dart';
 import '../config/app_config.dart';
 import '../utils/analytics.dart';
 import '../utils/debug_log.dart';
+import '../utils/idempotency_key.dart';
+import '../utils/keyed_resend.dart';
 import '../utils/signed_url.dart';
+import '../utils/try_on_request.dart' show mayStillBeRunning;
 import 'api_exception.dart';
+import 'auth_storage.dart';
 import 'base_service.dart';
 import 'outfit_service.dart';
 import 'points_service.dart';
@@ -64,11 +70,31 @@ typedef FlatLayResult = ({String path, Garment? garment});
 class ClosetAnalysisException implements Exception {
   final String? errorCode;
   final String message;
-  const ClosetAnalysisException(this.errorCode, this.message);
+  final int? statusCode;
+
+  /// The backend's `params` (a 402's `required`).
+  final Map<String, dynamic>? params;
+  const ClosetAnalysisException(
+    this.errorCode,
+    this.message, {
+    this.statusCode,
+    this.params,
+  });
 
   @override
   String toString() => 'ClosetAnalysisException($errorCode, $message)';
 }
+
+/// Closet Match got no reply, a bare 5xx or an unreadable 2xx, or was still
+/// running when waiting ended: it may yet finish and be charged. Not a
+/// failure. The next analysis of the same
+/// garment with the same fields reuses its key, so the backend replays it
+/// instead of charging again.
+class ClosetAnalysisOutcomeUnknown implements Exception {
+  const ClosetAnalysisOutcomeUnknown();
+}
+
+typedef _PendingClosetAnalysis = ({String key, String body, int at});
 
 class GarmentService with BaseService {
   static final GarmentService _instance = GarmentService._internal();
@@ -89,6 +115,13 @@ class GarmentService with BaseService {
   void _announceGarmentChange(int garmentId) {
     OutfitService().clearGroupCache();
     _garmentChanges.add(garmentId);
+  }
+
+  /// A garment changed outside this service (the assistant edited it):
+  /// drops its cached copy and tells the same listeners as an edit here.
+  void announceGarmentChangedElsewhere(int garmentId) {
+    _cache.remove(garmentId);
+    _announceGarmentChange(garmentId);
   }
 
   static final StreamController<int> _garmentAdditions =
@@ -112,6 +145,32 @@ class GarmentService with BaseService {
   static const String _closetAnalysisKeyPrefix = 'closet_analysis_';
   static String _closetAnalysisKey(int garmentId) =>
       '$_closetAnalysisKeyPrefix$garmentId';
+  static const String _closetAnalysisPendingPrefix =
+      '${_closetAnalysisKeyPrefix}pending_';
+  static String _closetAnalysisPendingKey(int garmentId, String? user) =>
+      '$_closetAnalysisPendingPrefix${user ?? '-'}_$garmentId';
+
+  /// How long an analysis keeps resending, from its first request and
+  /// counting the requests' own time: past the backend's 75s lease, after
+  /// which it has finished or answers 504 `CLOSET_ANALYSIS_EXPIRED`.
+  @visibleForTesting
+  static Duration closetAnalysisWaitBudget = const Duration(seconds: 90);
+
+  static const _closetAnalysisRequestTimeout = Duration(seconds: 45);
+
+  @visibleForTesting
+  static DateTime Function() closetAnalysisNow = DateTime.now;
+  @visibleForTesting
+  static Future<void> Function(Duration) closetAnalysisSleep =
+      Future<void>.delayed;
+  @visibleForTesting
+  static Random closetAnalysisRandom = Random();
+
+  /// An unsaved garment's pending analysis: memory only, like its form, and
+  /// dropped at sign-out. A saved garment's is kept per account (across
+  /// relaunches and sign-outs) until the backend answers its key: the backend
+  /// keeps every key, so a late retry replays rather than charges.
+  _PendingClosetAnalysis? _pendingPreviewAnalysis;
 
   Future<InitUploadResult> initUpload() async {
     debugLog('--- initUpload ---');
@@ -716,12 +775,19 @@ class GarmentService with BaseService {
     try {
       body = jsonDecode(res.body) as Map<String, dynamic>;
     } catch (_) {
-      throw ClosetAnalysisException(null, '$op: invalid response');
+      throw ClosetAnalysisException(
+        null,
+        '$op: invalid response',
+        statusCode: res.statusCode,
+      );
     }
     if (res.statusCode < 200 || res.statusCode >= 300) {
+      final params = body['params'];
       throw ClosetAnalysisException(
         body['error_code'] as String?,
         (body['message'] as String?) ?? '$op failed (${res.statusCode})',
+        statusCode: res.statusCode,
+        params: params is Map<String, dynamic> ? params : null,
       );
     }
     return body;
@@ -735,39 +801,190 @@ class GarmentService with BaseService {
   /// Always hits the network; a failure leaves the cache untouched.
   /// [locale] is the backend locale the titles were asked in (the cache
   /// keeps it, see [cachedClosetAnalysis]).
+  ///
+  /// One `Idempotency-Key` per analysis: the backend charges a key once and
+  /// replays its result. While it answers 409 `CLOSET_ANALYSIS_IN_PROGRESS`
+  /// the same body is resent under the same key ([keyedResendDelay]) until
+  /// [closetAnalysisWaitBudget] has passed. A lost reply is resent only once
+  /// that 409 has shown the backend honours the key (an older one would
+  /// charge again); otherwise, and when time runs out, it throws
+  /// [ClosetAnalysisOutcomeUnknown] and keeps the key, so the next analysis
+  /// of the same garment and fields replays instead of charging again. For a
+  /// saved garment [fields] isn't sent (the backend reads the garment) but
+  /// decides whether the pending key still applies. A
+  /// saved garment's key is kept in SharedPreferences per account (it
+  /// survives a relaunch and a sign-out); a preview's only in memory. Either
+  /// stands for [keptKeyMaxAge] from when it was made.
   Future<ClosetAnalysis> closetAnalysis(
     int? garmentId, {
     Map<String, dynamic>? fields,
     required String locale,
   }) async {
     debugLog('--- closetAnalysis: $garmentId ---');
+    final ensureSession = sessionGuard();
     final uri = Uri.parse('$_baseUrl/closet-analysis');
-    final res = await PointsService.charged(
-      feature: ChargedFeature.closetAnalysis,
-      () => withAuth(
-        (token) => http
-            .post(
-              uri,
-              headers: authHeaders(token),
-              body: jsonEncode(
-                garmentId != null ? {'garment_id': garmentId} : {...?fields},
-              ),
-            )
-            .timeout(const Duration(seconds: 45)),
-      ),
+    final body = jsonEncode(
+      garmentId != null ? {'garment_id': garmentId} : {...?fields},
     );
-    final data = _decodeClosetAnalysis(res, op: 'closetAnalysis')['data'];
-    if (data is! Map<String, dynamic>) {
-      throw const ClosetAnalysisException(
-        null,
-        'closetAnalysis: response missing data',
+    final slot = garmentId == null
+        ? null
+        : _closetAnalysisPendingKey(garmentId, await AuthStorage.getUserId());
+    // A saved garment's body is only its id, so its key also follows its
+    // fields (hashed, since it's kept on disk): after an edit, a pending key
+    // would replay the analysis of the garment as it was.
+    final keyedOn = garmentId != null && fields != null
+        ? '$body#${sha256.convert(utf8.encode(jsonEncode(fields)))}'
+        : body;
+    final key = await _closetAnalysisKeyFor(slot, keyedOn);
+    final Map<String, dynamic> envelope;
+    try {
+      envelope = await PointsService.charged(
+        feature: ChargedFeature.closetAnalysis,
+        () => _sendClosetAnalysis(uri, body, key, ensureSession),
       );
+    } on ClosetAnalysisException catch (e) {
+      if (!_isClosetAnalysisAnswer(e)) {
+        // A bare 5xx (e.g. from a proxy) or an unreadable 2xx may follow the
+        // charge: unknown, and the kept key replays it.
+        throw const ClosetAnalysisOutcomeUnknown();
+      }
+      await _forgetPendingClosetAnalysis(slot);
+      rethrow;
     }
+    final data = envelope['data'];
+    // Charged but unreadable: unknown, as above.
+    if (data is! Map<String, dynamic>) {
+      throw const ClosetAnalysisOutcomeUnknown();
+    }
+    await _forgetPendingClosetAnalysis(slot);
     final result = ClosetAnalysis.fromJson(data);
     if (garmentId != null) {
       await _saveClosetAnalysisCache(garmentId, result, locale);
     }
     return result;
+  }
+
+  Future<Map<String, dynamic>> _sendClosetAnalysis(
+    Uri uri,
+    String body,
+    String key,
+    void Function() ensureSession,
+  ) => sendKeyedRequest(
+    send: (timeout) async {
+      final res = await withAuth(
+        (token) => http
+            .post(
+              uri,
+              headers: {...authHeaders(token), 'Idempotency-Key': key},
+              body: body,
+            )
+            .timeout(timeout),
+      );
+      if (res.statusCode == 402) {
+        Analytics.pointsInsufficient(ChargedFeature.closetAnalysis);
+      }
+      return _decodeClosetAnalysis(res, op: 'closetAnalysis');
+    },
+    isRunning: (e) =>
+        e is ClosetAnalysisException &&
+        e.errorCode == 'CLOSET_ANALYSIS_IN_PROGRESS',
+    isLost: _closetAnalysisReplyLost,
+    unknown: () => const ClosetAnalysisOutcomeUnknown(),
+    ensureSession: ensureSession,
+    waitBudget: closetAnalysisWaitBudget,
+    requestTimeout: _closetAnalysisRequestTimeout,
+    now: closetAnalysisNow,
+    sleep: closetAnalysisSleep,
+    random: closetAnalysisRandom,
+    op: 'closetAnalysis',
+  );
+
+  static bool _closetAnalysisReplyLost(Object e) =>
+      mayStillBeRunning(e) ||
+      (e is ClosetAnalysisException &&
+          e.errorCode == null &&
+          const {502, 503, 504}.contains(e.statusCode));
+
+  /// The backend's own answer for this key (it replays the same one), so the
+  /// next analysis needs a new key.
+  static bool _isClosetAnalysisAnswer(ClosetAnalysisException e) =>
+      isKeyedAnswer(statusCode: e.statusCode, errorCode: e.errorCode);
+
+  /// [slot] is the saved garment's SharedPreferences key; null for a preview.
+  /// [body] is what the key stands for: equal → the pending key applies.
+  Future<String> _closetAnalysisKeyFor(String? slot, String body) async {
+    final pending = await _readPendingClosetAnalysis(slot);
+    if (pending != null &&
+        pending.body == body &&
+        !isKeptKeyExpired(pending.at, closetAnalysisNow())) {
+      return pending.key;
+    }
+    final fresh = (
+      key: newIdempotencyKey(),
+      body: body,
+      at: closetAnalysisNow().millisecondsSinceEpoch,
+    );
+    await _writePendingClosetAnalysis(slot, fresh);
+    return fresh.key;
+  }
+
+  Future<_PendingClosetAnalysis?> _readPendingClosetAnalysis(
+    String? slot,
+  ) async {
+    if (slot == null) return _pendingPreviewAnalysis;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(slot);
+      if (raw == null) return null;
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      final at = json['at'];
+      // One kept before the age limit has no `at`: treated as expired.
+      return (
+        key: json['key'] as String,
+        body: json['body'] as String,
+        at: at is int ? at : 0,
+      );
+    } catch (e) {
+      debugLog('closetAnalysis: unreadable pending key: $e');
+      return null;
+    }
+  }
+
+  Future<void> _writePendingClosetAnalysis(
+    String? slot,
+    _PendingClosetAnalysis pending,
+  ) async {
+    if (slot == null) {
+      _pendingPreviewAnalysis = pending;
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        slot,
+        jsonEncode({
+          'key': pending.key,
+          'body': pending.body,
+          'at': pending.at,
+        }),
+      );
+    } catch (e) {
+      // Only a relaunch loses it; this run still sends the key.
+      debugLog('closetAnalysis: failed to keep pending key: $e');
+    }
+  }
+
+  Future<void> _forgetPendingClosetAnalysis(String? slot) async {
+    if (slot == null) {
+      _pendingPreviewAnalysis = null;
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(slot);
+    } catch (e) {
+      debugLog('closetAnalysis: failed to drop pending key: $e');
+    }
   }
 
   /// Writes a result the caller already has (a promoted Add-mode preview,
@@ -831,18 +1048,25 @@ class GarmentService with BaseService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_closetAnalysisKey(garmentId));
+      await prefs.remove(
+        _closetAnalysisPendingKey(garmentId, await AuthStorage.getUserId()),
+      );
     } catch (e) {
       debugLog('closetAnalysis: failed to remove cache for $garmentId: $e');
     }
   }
 
-  /// Called at session end: keys aren't scoped by user (there's no local
-  /// user id), so another user on the device would otherwise see these.
+  /// Called at session end: cached results aren't scoped by user, so another
+  /// user on the device would otherwise see these. Pending keys stay: each
+  /// carries its account and only that account reuses it.
   Future<void> clearClosetAnalysisCache() async {
+    _pendingPreviewAnalysis = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       final keys = prefs.getKeys().where(
-        (k) => k.startsWith(_closetAnalysisKeyPrefix),
+        (k) =>
+            k.startsWith(_closetAnalysisKeyPrefix) &&
+            !k.startsWith(_closetAnalysisPendingPrefix),
       );
       for (final key in keys) {
         await prefs.remove(key);

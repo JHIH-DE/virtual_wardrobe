@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/config/app_config.dart';
 import 'package:uwearis/core/services/api_exception.dart';
+import 'package:uwearis/core/utils/idempotency_key.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/core/services/garment_service.dart';
 import 'package:uwearis/data/bag_details.dart';
@@ -1567,6 +1570,312 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('closet-analysis Idempotency-Key', () {
+    late DateTime clock;
+    late List<http.Request> sent;
+
+    final ok = _jsonResponse(
+      _envelope({
+        'versatility': {'level': 6, 'label': 'Versatile'},
+        'outfit_ideas': <Object?>[],
+        'similar_garments': <Object?>[],
+      }),
+    );
+    http.Response error(String? code, int status) => _jsonResponse({
+      'success': false,
+      'message': 'm',
+      'data': null,
+      'error_code': code,
+    }, status: status);
+    final running = error('CLOSET_ANALYSIS_IN_PROGRESS', 409);
+
+    setUp(() {
+      clock = DateTime(2026, 12, 22, 10);
+      sent = [];
+      GarmentService.closetAnalysisNow = () => clock;
+      GarmentService.closetAnalysisSleep = (d) async => clock = clock.add(d);
+    });
+    tearDown(() async {
+      GarmentService.closetAnalysisNow = DateTime.now;
+      GarmentService.closetAnalysisSleep = Future<void>.delayed;
+      await GarmentService().clearClosetAnalysisCache();
+    });
+
+    /// Signs [userId] in, as a token whose `sub` names it.
+    void signIn(String userId) {
+      String part(Object json) =>
+          base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
+      setUpFakeAuth(
+        accessToken: '${part({'alg': 'none'})}.${part({'sub': userId})}.sig',
+      );
+    }
+
+    /// Serves [replies] in order (a thrown one is thrown), recording requests.
+    Future<T> run<T>(List<Object> replies, Future<T> Function() body) {
+      var i = 0;
+      final client = MockClient((request) async {
+        sent.add(request);
+        final reply = replies[min(i++, replies.length - 1)];
+        if (reply is Exception) throw reply;
+        return reply as http.Response;
+      });
+      return http.runWithClient(body, () => client);
+    }
+
+    String keyOf(http.Request r) => r.headers['Idempotency-Key']!;
+
+    test('a 409 IN_PROGRESS is resent with the same key and body', () async {
+      final result = await run([
+        running,
+        running,
+        ok,
+      ], () => GarmentService().closetAnalysis(9300, locale: 'en'));
+      expect(result.versatility.level, 6);
+      expect(sent, hasLength(3));
+      expect(sent.map(keyOf).toSet(), hasLength(1));
+      expect(sent.map((r) => r.body).toSet(), {'{"garment_id":9300}'});
+      // the operation ended: the next analysis is a new one
+      await run([
+        ok,
+      ], () => GarmentService().closetAnalysis(9300, locale: 'en'));
+      expect(keyOf(sent.last), isNot(keyOf(sent.first)));
+    });
+
+    test('a lost reply is not resent before the key is known to be honoured, '
+        'and the next analysis reuses its key', () async {
+      await expectLater(
+        run([
+          http.ClientException('reset'),
+        ], () => GarmentService().closetAnalysis(9301, locale: 'en')),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+      expect(sent, hasLength(1));
+      final prefs = await SharedPreferences.getInstance();
+      Iterable<String> pendingKeys() =>
+          prefs.getKeys().where((k) => k.contains('pending'));
+      expect(pendingKeys(), hasLength(1));
+
+      await run([
+        ok,
+      ], () => GarmentService().closetAnalysis(9301, locale: 'en'));
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+      expect(pendingKeys(), isEmpty);
+    });
+
+    test('a lost reply after a 409 is resent under the same key', () async {
+      final result = await run([
+        running,
+        TimeoutException('slow'),
+        error(null, 503),
+        ok,
+      ], () => GarmentService().closetAnalysis(9302, locale: 'en'));
+      expect(result.versatility.level, 6);
+      expect(sent, hasLength(4));
+      expect(sent.map(keyOf).toSet(), hasLength(1));
+    });
+
+    test('a bare gateway 503 counts as a lost reply', () async {
+      await expectLater(
+        run([
+          error(null, 503),
+        ], () => GarmentService().closetAnalysis(9303, locale: 'en')),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+    });
+
+    for (final (name, reply) in [
+      ('a bare 500 (no error_code)', http.Response('<html>oops</html>', 500)),
+      ('the catch-all 500', error('INTERNAL_SERVER_ERROR', 500)),
+      ('an unreadable 2xx', http.Response('not json', 200)),
+      ('a 2xx without data', _jsonResponse(_envelope(null))),
+    ]) {
+      test(
+        '$name may follow the charge: unknown, and the key is kept',
+        () async {
+          await expectLater(
+            run([
+              reply,
+            ], () => GarmentService().closetAnalysis(9309, locale: 'en')),
+            throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+          );
+          expect(sent, hasLength(1));
+          await run([
+            ok,
+          ], () => GarmentService().closetAnalysis(9309, locale: 'en'));
+          expect(keyOf(sent[1]), keyOf(sent[0]));
+        },
+      );
+    }
+
+    for (final (code, status) in [
+      ('AI_GENERATION_FAILED', 500),
+      ('CLOSET_ANALYSIS_TIMED_OUT', 504),
+      ('CLOSET_ANALYSIS_EXPIRED', 504),
+      ('IDEMPOTENCY_KEY_REUSED', 409),
+      ('INSUFFICIENT_POINTS', 402),
+    ]) {
+      test(
+        '$code is final: thrown once, and the next analysis gets a new key',
+        () async {
+          await expectLater(
+            run([
+              error(code, status),
+            ], () => GarmentService().closetAnalysis(9304, locale: 'en')),
+            throwsA(
+              isA<ClosetAnalysisException>()
+                  .having((e) => e.errorCode, 'errorCode', code)
+                  .having((e) => e.statusCode, 'statusCode', status),
+            ),
+          );
+          expect(sent, hasLength(1));
+          await run([
+            ok,
+          ], () => GarmentService().closetAnalysis(9304, locale: 'en'));
+          expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
+        },
+      );
+    }
+
+    test('still running when the wait budget ends: unknown, nothing sent '
+        'after the deadline, key kept', () async {
+      await expectLater(
+        run([
+          running,
+        ], () => GarmentService().closetAnalysis(9305, locale: 'en')),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+      final started = DateTime(2026, 12, 22, 10);
+      expect(
+        clock.difference(started),
+        lessThanOrEqualTo(GarmentService.closetAnalysisWaitBudget),
+      );
+      expect(sent.length, inInclusiveRange(8, 15));
+      expect(sent.map(keyOf).toSet(), hasLength(1));
+      await run([
+        ok,
+      ], () => GarmentService().closetAnalysis(9305, locale: 'en'));
+      expect(keyOf(sent.last), keyOf(sent.first));
+    });
+
+    test('a kept key stands for keptKeyMaxAge: a retry within it replays, '
+        'one after it is a new analysis', () async {
+      Future<void> lose() => expectLater(
+        run([
+          http.ClientException('reset'),
+        ], () => GarmentService().closetAnalysis(9306, locale: 'en')),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+      await lose();
+      clock = clock.add(keptKeyMaxAge - const Duration(minutes: 1));
+      await lose();
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+      clock = clock.add(const Duration(minutes: 1));
+      await run([
+        ok,
+      ], () => GarmentService().closetAnalysis(9306, locale: 'en'));
+      expect(keyOf(sent[2]), isNot(keyOf(sent[0])));
+    });
+
+    test('a preview\'s kept key expires too', () async {
+      Future<void> preview() => GarmentService().closetAnalysis(
+        null,
+        fields: {'category': 'Top'},
+        locale: 'en',
+      );
+      await expectLater(
+        run([http.ClientException('x')], preview),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+      clock = clock.add(keptKeyMaxAge);
+      await run([ok], preview);
+      expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
+    });
+
+    test(
+      'a preview keeps its key only for the same fields, in memory',
+      () async {
+        Future<void> preview(Map<String, dynamic> fields) =>
+            GarmentService().closetAnalysis(null, fields: fields, locale: 'en');
+        await expectLater(
+          run([http.ClientException('x')], () => preview({'category': 'Top'})),
+          throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+        );
+        await expectLater(
+          run([http.ClientException('x')], () => preview({'category': 'Top'})),
+          throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+        );
+        expect(keyOf(sent[1]), keyOf(sent[0]));
+        await run([ok], () => preview({'category': 'Bottom'}));
+        expect(keyOf(sent[2]), isNot(keyOf(sent[0])));
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getKeys().where((k) => k.contains('pending')), isEmpty);
+      },
+    );
+
+    test('a saved garment keeps its key only while its fields are unchanged, '
+        'and the fields are never sent', () async {
+      Future<void> analyze(Map<String, dynamic> fields) =>
+          GarmentService().closetAnalysis(9308, fields: fields, locale: 'en');
+      await expectLater(
+        run([http.ClientException('x')], () => analyze({'color': 'Black'})),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+      await expectLater(
+        run([http.ClientException('x')], () => analyze({'color': 'Black'})),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+      await run([ok], () => analyze({'color': 'Navy'}));
+      expect(keyOf(sent[2]), isNot(keyOf(sent[0])));
+      expect(sent.map((r) => r.body).toSet(), {'{"garment_id":9308}'});
+    });
+
+    test('a sign-out keeps a saved garment\'s key for its own account only: '
+        'the same account replays it, another never sees it', () async {
+      signIn('41');
+      await expectLater(
+        run([
+          http.ClientException('x'),
+        ], () => GarmentService().closetAnalysis(9307, locale: 'en')),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+      await GarmentService().clearClosetAnalysisCache();
+
+      signIn('42');
+      await run([error('GARMENT_NOT_FOUND', 404), ok], () async {
+        await expectLater(
+          GarmentService().closetAnalysis(9307, locale: 'en'),
+          throwsA(isA<ClosetAnalysisException>()),
+        );
+      });
+      expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
+      await GarmentService().clearClosetAnalysisCache();
+
+      signIn('41');
+      await run([
+        ok,
+      ], () => GarmentService().closetAnalysis(9307, locale: 'en'));
+      expect(keyOf(sent[2]), keyOf(sent[0]));
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getKeys().where((k) => k.contains('pending')), isEmpty);
+    });
+
+    test('a sign-out drops an unsaved garment\'s key', () async {
+      Future<void> preview() => GarmentService().closetAnalysis(
+        null,
+        fields: {'category': 'Top'},
+        locale: 'en',
+      );
+      await expectLater(
+        run([http.ClientException('x')], preview),
+        throwsA(isA<ClosetAnalysisOutcomeUnknown>()),
+      );
+      await GarmentService().clearClosetAnalysisCache();
+      await run([ok], preview);
+      expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
     });
   });
 

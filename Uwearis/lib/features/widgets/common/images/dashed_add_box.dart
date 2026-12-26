@@ -5,7 +5,7 @@ import '../../../../app/theme/app_dimens.dart';
 import 'dashed_border_painter.dart';
 
 /// A dashed rounded box with a "+" in the middle: the "add" placeholder
-/// (Add Garment rows, an empty day in Outfit Calendar). Fills its parent.
+/// (Add Garment rows, an empty day in Outfit Schedule). Fills its parent.
 class DashedAddBox extends StatelessWidget {
   final bool enabled;
   final double radius;

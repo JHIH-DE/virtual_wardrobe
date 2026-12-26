@@ -124,6 +124,15 @@ class _RetryLaterStyleTasteNotifier extends StyleTasteProfileNotifier {
   );
 }
 
+class _DisabledStyleTasteNotifier extends StyleTasteProfileNotifier {
+  @override
+  Future<StyleTasteProfile> build() async => throw ApiException(
+    statusCode: 503,
+    errorCode: 'FEATURE_DISABLED',
+    message: '',
+  );
+}
+
 class _EmptyStyleProfileNotifier extends StyleProfileNotifier {
   @override
   Future<List<StyleProfileItem>> build() async => const [];
@@ -213,6 +222,26 @@ void main() {
     expect(find.text(_l10n.outfitInsightsRetryLater), findsOneWidget);
     expect(find.text(_l10n.failedToLoad), findsNothing);
     // Retrying now would hit the same cooldown.
+    expect(find.text(_l10n.retry), findsNothing);
+  });
+
+  testWidgets('a paused AI feature says so, with no Retry and no network '
+      'error', (tester) async {
+    await pumpApp(
+      tester,
+      const OutfitInsightsPage(),
+      overrides: [
+        styleTasteProfileProvider.overrideWith(_DisabledStyleTasteNotifier.new),
+        styleProfileProvider.overrideWith(_EmptyStyleProfileNotifier.new),
+        outfitsProvider.overrideWith(() => SeededOutfitsNotifier(const [])),
+        temperatureCoverageProvider.overrideWith((ref) async => _coverage),
+      ],
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(_l10n.featureTemporarilyDisabled), findsOneWidget);
+    expect(find.text(_l10n.failedToLoad), findsNothing);
+    expect(find.text(_l10n.errorNoConnection), findsNothing);
     expect(find.text(_l10n.retry), findsNothing);
   });
 

@@ -12,6 +12,7 @@ import '../../../core/providers/garments_provider.dart';
 import '../../../core/providers/locale_provider.dart';
 import '../../../core/providers/trip_detail_provider.dart';
 import '../../../core/providers/sub_category_provider.dart';
+import '../../../core/services/api_exception.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/services/base_service.dart';
 import '../../../core/services/garment_service.dart';
@@ -43,6 +44,7 @@ import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/images/fullscreen_image_viewer.dart';
 import '../../widgets/common/images/refreshable_network_image.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
+import '../../widgets/common/overlays/app_snack_bar.dart';
 import '../../widgets/common/overlays/confirm_dialog.dart';
 import '../../widgets/common/overlays/auto_save_prompts.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
@@ -131,6 +133,54 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
       );
     }
     return true;
+  }
+
+  /// [open] for a garment known only by id: the loaded closet's copy, or
+  /// one read by id. A deleted or missing garment calls [onUnavailable]
+  /// instead; other failures say so in a snack bar.
+  static Future<void> openById(
+    BuildContext context,
+    WidgetRef ref,
+    int garmentId, {
+    required VoidCallback onUnavailable,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final closet = ref.exists(garmentsProvider)
+          ? ref.read(garmentsProvider).value
+          : null;
+      final cached = closet
+          ?.where((g) => g.id == garmentId && !g.isDeleted)
+          .firstOrNull;
+      final garment = cached ?? await GarmentService().getGarment(garmentId);
+      if (!context.mounted) return;
+      if (garment.isDeleted) {
+        onUnavailable();
+        return;
+      }
+      await open(context, ref, garment, announceDelete: true);
+    } on AuthExpiredException {
+      if (context.mounted) await AuthExpiredHandler.handle(context);
+    } on SessionChangedException {
+      return;
+    } on ApiException catch (e) {
+      if (!context.mounted) return;
+      if (e.statusCode == 404) {
+        onUnavailable();
+      } else {
+        showAppSnackBar(
+          context,
+          apiErrorMessage(l10n, e, fallback: l10n.failedToLoadGarments),
+        );
+      }
+    } catch (e) {
+      debugLog('GarmentDetailsPage.openById: failed to load $garmentId: $e');
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        apiErrorMessage(l10n, e, fallback: l10n.failedToLoadGarments),
+      );
+    }
   }
 
   @override
@@ -719,49 +769,29 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
             items: [
               AppPopupMenu.item(
                 value: _GarmentMenuAction.rename,
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 20,
-                  color: AppColors.icon,
-                ),
+                icon: Icons.edit_outlined,
                 label: _l10n.rename,
               ),
               // Garments saved before originals were kept have none.
               if (_editingGarment?.hasOriginalPhoto ?? false)
                 AppPopupMenu.item(
                   value: _GarmentMenuAction.viewOriginalPhoto,
-                  icon: const Icon(
-                    Icons.photo_outlined,
-                    size: 20,
-                    color: AppColors.icon,
-                  ),
+                  icon: Icons.photo_outlined,
                   label: _l10n.viewOriginalPhoto,
                 ),
               AppPopupMenu.item(
                 value: _GarmentMenuAction.reanalyze,
-                icon: const Icon(
-                  Icons.auto_awesome_outlined,
-                  size: 20,
-                  color: AppColors.icon,
-                ),
+                icon: Icons.auto_awesome_outlined,
                 label: _l10n.reanalyze,
               ),
               AppPopupMenu.item(
                 value: _GarmentMenuAction.share,
-                icon: const Icon(
-                  Icons.share_outlined,
-                  size: 20,
-                  color: AppColors.icon,
-                ),
+                icon: Icons.share_outlined,
                 label: _l10n.share,
               ),
               AppPopupMenu.item(
                 value: _GarmentMenuAction.delete,
-                icon: const Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: AppColors.error,
-                ),
+                icon: Icons.delete_outline,
                 label: _l10n.deleteGarment,
                 isDestructive: true,
               ),
@@ -1534,7 +1564,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       await AuthExpiredHandler.handle(context);
     } catch (e) {
       debugLog('AI Analysis failed: $e');
-      if (mounted && isInsufficientPoints(e)) {
+      if (mounted && isRetryHopeless(e)) {
         showErrorDialog(
           context,
           message: apiErrorMessage(
@@ -1617,8 +1647,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         context,
         title: _l10n.analysisFailedTitle,
         message: apiErrorMessage(_l10n, e, fallback: _l10n.analysisFailedBody),
-        // Retrying can't help until more points arrive.
-        onRetry: isInsufficientPoints(e) ? null : _runReanalysis,
+        onRetry: isRetryHopeless(e) ? null : _runReanalysis,
       );
     } finally {
       if (mounted && run == _reanalysisRun) {
@@ -1711,7 +1740,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       final locale = await _ensureAnalysisLocale();
       final result = await GarmentService().closetAnalysis(
         id,
-        fields: id == null ? _closetAnalysisPreviewFields() : null,
+        fields: _closetAnalysisPreviewFields(),
         locale: locale,
       );
       if (!mounted) return;
@@ -1721,12 +1750,15 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       await AuthExpiredHandler.handle(context);
     } on SessionChangedException {
       // Its session ended meanwhile; whatever ended it owns the UI now.
+    } on ClosetAnalysisOutcomeUnknown {
+      if (!mounted) return;
+      _closetAnalysisError.value = _l10n.aiStylingOutcomeUnknown;
     } on ClosetAnalysisException catch (e) {
       if (!mounted) return;
       debugLog('closetAnalysis failed: ${e.errorCode}');
       _closetAnalysisError.value = e.errorCode == 'GARMENT_NOT_FOUND'
           ? _l10n.closetAnalysisGarmentNotFound
-          : sharedErrorCodeMessage(_l10n, e.errorCode) ??
+          : sharedErrorCodeMessage(_l10n, e.errorCode, params: e.params) ??
                 _l10n.closetAnalysisFailed;
     } catch (e) {
       if (!mounted) return;
@@ -1822,7 +1854,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       final locale = await _ensureAnalysisLocale();
       final result = await GarmentService().closetAnalysis(
         id,
-        fields: id == null ? _closetAnalysisPreviewFields() : null,
+        fields: _closetAnalysisPreviewFields(),
         locale: locale,
       );
       if (!mounted) return;
@@ -1832,6 +1864,9 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       await AuthExpiredHandler.handle(context);
     } on SessionChangedException {
       // Its session ended meanwhile; whatever ended it owns the UI now.
+    } on ClosetAnalysisOutcomeUnknown {
+      if (!mounted) return;
+      showErrorDialog(context, message: _l10n.aiStylingOutcomeUnknown);
     } catch (e) {
       if (!mounted) return;
       debugLog('closetAnalysis refresh failed: $e');

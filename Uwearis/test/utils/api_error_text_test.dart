@@ -176,6 +176,48 @@ void main() {
         expect(msg(error), l10n.insufficientPointsNoGrant);
       });
 
+      test('names the price the backend charged (params.required)', () {
+        const priced = ApiException(
+          statusCode: 402,
+          errorCode: 'INSUFFICIENT_POINTS',
+          message: 'not enough',
+          params: {'required': 6, 'balance': 2},
+        );
+        final points = PointsService.lastSummary = summary(nextGrant: 75);
+        expect(
+          msg(priced),
+          l10n.insufficientPointsNeeded(6, clockLabel(points.nextClaimAt)),
+        );
+        PointsService.lastSummary = summary(nextGrant: 0);
+        expect(msg(priced), l10n.insufficientPointsNeededNoGrant(6));
+        expect(
+          sharedErrorCodeMessage(
+            l10n,
+            'INSUFFICIENT_POINTS',
+            params: const {'required': 4.0},
+          ),
+          l10n.insufficientPointsNeededNoGrant(4),
+        );
+      });
+
+      test('a paused feature, like a 402, offers no Retry', () {
+        expect(isRetryHopeless(error), isTrue);
+        expect(
+          isRetryHopeless(
+            const ApiException(
+              statusCode: 503,
+              errorCode: 'FEATURE_DISABLED',
+              message: 'x',
+            ),
+          ),
+          isTrue,
+        );
+        expect(
+          isRetryHopeless(const ApiException(statusCode: 503, message: 'x')),
+          isFalse,
+        );
+      });
+
       test('is recognised only by its error code', () {
         expect(isInsufficientPoints(error), isTrue);
         expect(
@@ -200,6 +242,20 @@ void main() {
         l10n.garmentSaveFailed,
       );
       expect(msg(TimeoutException('slow')), l10n.garmentSaveFailed);
+    });
+
+    test('a paused AI feature (503 FEATURE_DISABLED) says so, not the '
+        'failure fallback or a network error', () {
+      expect(
+        msg(
+          const ApiException(
+            statusCode: 503,
+            errorCode: 'FEATURE_DISABLED',
+            message: 'x',
+          ),
+        ),
+        l10n.featureTemporarilyDisabled,
+      );
     });
 
     test('socket and client failures read as no connection', () {

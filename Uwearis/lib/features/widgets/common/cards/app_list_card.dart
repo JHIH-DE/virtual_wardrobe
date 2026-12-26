@@ -35,6 +35,12 @@ class AppListCard extends StatelessWidget {
     this.enabled = true,
   });
 
+  /// The row label's style, for a [child] that is a plain label.
+  static const TextStyle labelStyle = AppTextStyle.bold16;
+
+  /// The size of a glyph passed as [leading] (Settings, the assistant).
+  static const double leadingIconSize = AppDimens.iconSmallSize;
+
   static const double _disabledOpacity = 0.4;
   static const double _leadingGap = 18;
 

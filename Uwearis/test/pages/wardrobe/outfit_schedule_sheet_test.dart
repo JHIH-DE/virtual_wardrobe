@@ -10,10 +10,10 @@ import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/data/daily_outfit_pin.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/data/outfit_group.dart';
-import 'package:uwearis/features/pages/wardrobe/outfit_calendar_sheet.dart';
+import 'package:uwearis/features/pages/wardrobe/outfit_schedule_sheet.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_version_picker_page.dart';
-import 'package:uwearis/features/pages/wardrobe/outfits_page.dart';
+import 'package:uwearis/features/pages/wardrobe/assistant_page.dart';
 import 'package:uwearis/features/widgets/common/buttons/action_button.dart';
 import 'package:uwearis/features/widgets/common/images/dashed_add_box.dart';
 import 'package:uwearis/features/widgets/outfit/outfit_card.dart';
@@ -89,14 +89,14 @@ Outfit _version(int id) => Outfit(
 const _sheetBody = Scaffold(
   body: Padding(
     padding: EdgeInsets.symmetric(horizontal: 20),
-    child: OutfitCalendarSheetContent(),
+    child: OutfitScheduleSheetContent(),
   ),
 );
 
 void main() {
   setUp(setUpFakeAuth);
 
-  Future<void> pumpCalendar(WidgetTester tester) async {
+  Future<void> pumpSchedule(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -154,7 +154,7 @@ void main() {
   ) async {
     final backend = _backend(pins: [_pinJson(_today, 1, 'Office v1')]);
     await http.runWithClient(() async {
-      await pumpCalendar(tester);
+      await pumpSchedule(tester);
       expect(find.byType(OutfitCard), findsNothing);
 
       await tapToday(tester);
@@ -182,7 +182,7 @@ void main() {
   ) async {
     final backend = _backend();
     await http.runWithClient(() async {
-      await pumpCalendar(tester);
+      await pumpSchedule(tester);
       await tapToday(tester);
       expect(find.byType(OutfitCard), findsOneWidget);
 
@@ -195,7 +195,7 @@ void main() {
       await settle(tester);
 
       expect(backend.log, ['PUT /${dailyOutfitDateKey(_today)}/pin 2']);
-      expect(find.byType(OutfitCalendarSheetContent), findsOneWidget);
+      expect(find.byType(OutfitScheduleSheetContent), findsOneWidget);
       expect(find.byType(OutfitCard), findsNothing);
     }, () => backend.client);
   });
@@ -205,7 +205,7 @@ void main() {
   ) async {
     final backend = _backend(pins: [_pinJson(_today, 1, 'Office v1')]);
     await http.runWithClient(() async {
-      await pumpCalendar(tester);
+      await pumpSchedule(tester);
       await tapToday(tester);
       await tester.tap(find.text('View Details'));
       await settle(tester);
@@ -224,7 +224,7 @@ void main() {
   ) async {
     final backend = _backend(pins: [_pinJson(_today, 99, 'Gone')]);
     await http.runWithClient(() async {
-      await pumpCalendar(tester);
+      await pumpSchedule(tester);
       await tapToday(tester);
       await tester.tap(find.text('View Details'));
       await settle(tester);
@@ -242,7 +242,7 @@ void main() {
     final tomorrow = _today.add(const Duration(days: 1));
     final backend = _backend(pins: [_pinJson(_today, 1, 'Office v1')]);
     await http.runWithClient(() async {
-      await pumpCalendar(tester);
+      await pumpSchedule(tester);
       await tester.tap(day(_today.day));
       await settle(tester);
       expect(find.byType(Dialog), findsNothing);
@@ -261,7 +261,7 @@ void main() {
   ) async {
     final backend = _backend(pins: [_pinJson(_today, 1, 'Office v1')]);
     await http.runWithClient(() async {
-      await pumpCalendar(tester);
+      await pumpSchedule(tester);
       await tapToday(tester);
       await tester.tap(find.text('Change Outfit'));
       await settle(tester);
@@ -280,7 +280,7 @@ void main() {
   testWidgets('Remove asks, then removes the day', (tester) async {
     final backend = _backend(pins: [_pinJson(_today, 1, 'Office v1')]);
     await http.runWithClient(() async {
-      await pumpCalendar(tester);
+      await pumpSchedule(tester);
       await tapToday(tester);
       await tester.tap(find.text('Remove'));
       await settle(tester);
@@ -299,7 +299,7 @@ void main() {
   ) async {
     final backend = _backend();
     await http.runWithClient(() async {
-      await pumpCalendar(tester);
+      await pumpSchedule(tester);
       final back = tester.widget<IconButton>(
         find.ancestor(
           of: find.byIcon(Icons.chevron_left),
@@ -318,12 +318,12 @@ void main() {
     }, () => backend.client);
   });
 
-  testWidgets('Outfits opens it from the calendar button', (tester) async {
+  testWidgets('the assistant\'s Schedule an outfit opens it', (tester) async {
     final backend = _backend();
     await http.runWithClient(() async {
       await pumpApp(
         tester,
-        const OutfitsPage(),
+        const AssistantPage(),
         overrides: [
           outfitsProvider.overrideWith(
             () => SeededOutfitsNotifier([], refreshReseeds: true),
@@ -334,10 +334,10 @@ void main() {
         ],
       );
       await tester.pump();
-      await tester.tap(find.byTooltip('Outfit Calendar'));
+      await tester.tap(find.text('Schedule an outfit'));
       await settle(tester);
 
-      expect(find.byType(OutfitCalendarSheetContent), findsOneWidget);
+      expect(find.byType(OutfitScheduleSheetContent), findsOneWidget);
     }, () => backend.client);
   });
 

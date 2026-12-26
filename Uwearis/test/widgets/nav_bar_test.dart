@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uwearis/core/providers/agent_status_provider.dart';
+import 'package:uwearis/features/widgets/agent/agent_avatar.dart';
 import 'package:uwearis/features/widgets/common/explore_nav_bar.dart';
 import 'package:uwearis/features/widgets/common/nav_bar_tab.dart';
 import 'package:uwearis/features/widgets/common/wardrobe_nav_bar.dart';
@@ -113,7 +116,7 @@ Future<void> _pumpMain(
         WardrobeNavBar(
           current: current,
           onSelect: (_) {},
-          onQuickAction: (_) {},
+          onOpenAssistant: () {},
         ),
       ],
     ),
@@ -147,27 +150,161 @@ void main() {
     expect(find.bySemanticsLabel(first.label), findsOneWidget);
   });
 
-  testWidgets('only the selected tab keeps the pressed highlight', (
+  Rect inkRect(WidgetTester tester, int tab) => tester.getRect(
+    find.descendant(
+      of: find.byWidget(
+        tester.widgetList<NavBarTab>(find.byType(NavBarTab)).elementAt(tab),
+      ),
+      matching: find.byType(InkWell),
+    ),
+  );
+
+  Rect highlightRect(WidgetTester tester) =>
+      tester.getRect(find.byKey(NavBarTabRow.highlightKey));
+
+  Future<void> pumpSwitchable(
+    WidgetTester tester,
+    ValueNotifier<WardrobeTab> current, {
+    bool disableAnimations = false,
+  }) => pumpApp(
+    tester,
+    Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(disableAnimations: disableAnimations),
+        child: Scaffold(
+          body: ValueListenableBuilder<WardrobeTab>(
+            valueListenable: current,
+            builder: (_, tab, _) => Stack(
+              children: [
+                WardrobeNavBar(
+                  current: tab,
+                  onSelect: (t) => current.value = t,
+                  onOpenAssistant: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('one highlight sits exactly behind the selected tab', (
     tester,
   ) async {
     await _pumpMain(tester, current: WardrobeTab.closet);
-    final highlight = Theme.of(
-      tester.element(find.byType(NavBarTab).first),
-    ).highlightColor;
-    final fills = [
-      for (final e in find.byType(NavBarTab).evaluate())
-        ((tester
-                    .widget<Ink>(
-                      find.descendant(
-                        of: find.byWidget(e.widget),
-                        matching: find.byType(Ink),
-                      ),
-                    )
-                    .decoration
-                as BoxDecoration?)
-            ?.color),
-    ];
-    expect(fills, [null, highlight, null, null]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(NavBarTabRow.highlightKey), findsOneWidget);
+    final box = tester.widget<DecoratedBox>(
+      find.byKey(NavBarTabRow.highlightKey),
+    );
+    expect(
+      (box.decoration as BoxDecoration).color,
+      Theme.of(tester.element(find.byType(NavBarTab).first)).highlightColor,
+    );
+    expect(highlightRect(tester), inkRect(tester, 1));
+  });
+
+  testWidgets('the highlight slides to a newly selected tab', (tester) async {
+    final current = ValueNotifier(WardrobeTab.home);
+    addTearDown(current.dispose);
+    await pumpSwitchable(tester, current);
+    await tester.pumpAndSettle();
+    final from = inkRect(tester, 0);
+    expect(highlightRect(tester), from);
+
+    await tester.tap(find.byType(NavBarTab).at(3));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(NavBarTabRow.slideDuration ~/ 2);
+    final mid = highlightRect(tester);
+    final to = inkRect(tester, 3);
+    expect(mid.left, greaterThan(from.left));
+    expect(mid.left, lessThan(to.left));
+
+    await tester.pumpAndSettle();
+    expect(highlightRect(tester), to);
+  });
+
+  testWidgets('with Reduce Motion the highlight moves at once', (tester) async {
+    final current = ValueNotifier(WardrobeTab.home);
+    addTearDown(current.dispose);
+    await pumpSwitchable(tester, current, disableAnimations: true);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(NavBarTab).at(3));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(highlightRect(tester), inkRect(tester, 3));
+  });
+
+  double iconScale(WidgetTester tester, int tab) => tester
+      .widget<ScaleTransition>(
+        find.descendant(
+          of: find.byType(NavBarTab).at(tab),
+          matching: find.byType(ScaleTransition),
+        ),
+      )
+      .scale
+      .value;
+
+  testWidgets('a newly selected icon cross-fades and bounces once', (
+    tester,
+  ) async {
+    final current = ValueNotifier(WardrobeTab.home);
+    addTearDown(current.dispose);
+    await pumpSwitchable(tester, current);
+    await tester.pumpAndSettle();
+    expect(iconScale(tester, 0), 1.0);
+    expect(iconScale(tester, 2), 1.0);
+
+    await tester.tap(find.byType(NavBarTab).at(2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(iconScale(tester, 2), greaterThan(1.05));
+    expect(iconScale(tester, 0), 1.0);
+    // Both glyphs are on screen while they cross-fade.
+    expect(
+      find.descendant(
+        of: find.byType(NavBarTab).at(2),
+        matching: find.byType(SvgPicture),
+      ),
+      findsNWidgets(2),
+    );
+
+    await tester.pumpAndSettle();
+    expect(iconScale(tester, 2), 1.0);
+    expect(
+      find.descendant(
+        of: find.byType(NavBarTab).at(2),
+        matching: find.byType(SvgPicture),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('with Reduce Motion the icon neither bounces nor fades', (
+    tester,
+  ) async {
+    final current = ValueNotifier(WardrobeTab.home);
+    addTearDown(current.dispose);
+    await pumpSwitchable(tester, current, disableAnimations: true);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(NavBarTab).at(2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 140));
+    expect(iconScale(tester, 2), 1.0);
+    expect(
+      find.descendant(
+        of: find.byType(NavBarTab).at(2),
+        matching: find.byType(SvgPicture),
+      ),
+      findsOneWidget,
+    );
   });
 
   for (final locale in [const Locale('en'), const Locale('zh', 'TW')]) {
@@ -203,4 +340,78 @@ void main() {
       }
     });
   }
+
+  group('assistant button', () {
+    Future<void> pumpWithStatus(
+      WidgetTester tester,
+      AgentStatus status, {
+      VoidCallback? onOpen,
+    }) => pumpApp(
+      tester,
+      Scaffold(
+        body: Stack(
+          children: [
+            WardrobeNavBar(
+              current: WardrobeTab.closet,
+              onSelect: (_) {},
+              onOpenAssistant: onOpen ?? () {},
+              agentStatus: status,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    testWidgets('a tap opens the assistant on every tab, with no menu', (
+      tester,
+    ) async {
+      var opened = 0;
+      await pumpWithStatus(tester, AgentStatus.idle, onOpen: () => opened++);
+      await tester.tap(find.byType(AgentAvatar));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+      expect(find.byType(Dialog), findsNothing);
+    });
+
+    for (final (status, key) in [
+      (AgentStatus.newSuggestion, AgentAvatar.suggestionDotKey),
+      (AgentStatus.working, AgentAvatar.workingArcKey),
+      (AgentStatus.ready, AgentAvatar.readyBadgeKey),
+    ]) {
+      testWidgets('$status shows only its own marker', (tester) async {
+        await pumpWithStatus(tester, status);
+        await tester.pump();
+        for (final k in [
+          AgentAvatar.suggestionDotKey,
+          AgentAvatar.workingArcKey,
+          AgentAvatar.readyBadgeKey,
+        ]) {
+          expect(find.byKey(k), k == key ? findsOneWidget : findsNothing);
+        }
+      });
+    }
+
+    testWidgets('idle shows no marker and names the assistant', (tester) async {
+      await pumpWithStatus(tester, AgentStatus.idle);
+      expect(find.byKey(AgentAvatar.suggestionDotKey), findsNothing);
+      expect(find.byKey(AgentAvatar.workingArcKey), findsNothing);
+      expect(find.byKey(AgentAvatar.readyBadgeKey), findsNothing);
+      expect(find.bySemanticsLabel('Assistant'), findsOneWidget);
+    });
+
+    test('markAgentSeen clears a suggestion or result, not a running task', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(agentStatusProvider.notifier);
+      for (final (from, to) in [
+        (AgentStatus.newSuggestion, AgentStatus.idle),
+        (AgentStatus.ready, AgentStatus.idle),
+        (AgentStatus.working, AgentStatus.working),
+      ]) {
+        notifier.setAgentStatus(from);
+        notifier.markAgentSeen();
+        expect(container.read(agentStatusProvider), to);
+      }
+    });
+  });
 }

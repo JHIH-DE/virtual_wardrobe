@@ -3149,6 +3149,111 @@ void main() {
       }, () => client);
     });
 
+    testWidgets('a Match a Look whose reply was lost offers Retry, which '
+        'replays the same task instead of charging again', (tester) async {
+      useTallSurface(tester);
+      final photo = (await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('match_look');
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawRect(
+          const Rect.fromLTWH(0, 0, 4, 4),
+          Paint()..color = const Color(0xFF888888),
+        );
+        final image = await recorder.endRecording().toImage(4, 4);
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        final file = File('${dir.path}/look.png');
+        await file.writeAsBytes(png!.buffer.asUint8List());
+        return file.path;
+      }))!;
+      final sent = <http.Request>[];
+      var matchCalls = 0;
+      final client = MockClient((request) async {
+        sent.add(request);
+        final path = request.url.path;
+        if (path.endsWith('/reference/init-upload')) {
+          return jsonResponse(
+            envelope({
+              'upload_url': 'https://storage.example/look.jpg',
+              'object_name': 'look.jpg',
+            }),
+          );
+        }
+        if (path.endsWith('/look.jpg')) return http.Response('', 200);
+        if (path.endsWith('/match')) {
+          if (matchCalls++ == 0) throw http.ClientException('reset');
+          return jsonResponse(
+            envelope({
+              'reference_id': 1,
+              'roles': [
+                {
+                  'role': 'top',
+                  'match_status': 'strong_match',
+                  'selected_garment_id': polo.id,
+                },
+              ],
+              'garments': [
+                {
+                  'id': polo.id,
+                  'garment_id': polo.id,
+                  'name': polo.name,
+                  'category': 'Top',
+                  'sub_category': polo.subCategory,
+                },
+              ],
+            }),
+          );
+        }
+        return jsonResponse(envelope(<String, dynamic>{}));
+      });
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+      }
+
+      await http.runWithClient(() async {
+        await pumpApp(
+          tester,
+          CreateOutfitPage(
+            initialGarments: [tee, cardi, jeans, boots],
+            initialMatchALookImagePath: photo,
+          ),
+          overrides: closetOverride([tee, cardi, polo, jeans, boots]),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Match This Look'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await settle();
+
+        expect(
+          find.textContaining("couldn't confirm whether the AI analysis"),
+          findsOneWidget,
+        );
+        expect(find.text('Top · Polo shirt'), findsNothing);
+        await tester.tap(find.text('Retry'));
+        await tester.pump();
+        await settle();
+
+        expect(find.text('Top · Polo shirt'), findsOneWidget);
+        Iterable<http.Request> posts(String suffix) => sent.where(
+          (r) => r.method == 'POST' && r.url.path.endsWith(suffix),
+        );
+        expect(posts('/reference/init-upload'), hasLength(1));
+        expect(posts('/reference'), hasLength(1));
+        final matches = posts('/match').toList();
+        expect(matches, hasLength(2));
+        expect(
+          matches.map((r) => r.headers['Idempotency-Key']).toSet(),
+          hasLength(1),
+        );
+      }, () => client);
+    });
+
     testWidgets('a manual swap of a Match a Look pick is no longer counted '
         'as matched, and Remove Reference Look keeps it', (tester) async {
       useTallSurface(tester);

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
@@ -75,10 +76,14 @@ class FilterButton extends StatelessWidget {
   final bool isFiltered;
   final List<FilterGroup> groups;
 
+  /// Sections above the chip groups, e.g. a [FilterSwitchSection].
+  final List<Widget> leading;
+
   const FilterButton({
     super.key,
     required this.isFiltered,
     required this.groups,
+    this.leading = const [],
   });
 
   /// The "no filter" sentinel in a [FilterGroup.toggleAll] group.
@@ -104,7 +109,7 @@ class FilterButton extends StatelessWidget {
       (AppDimens.toolbarHeight - ActionDisc.iconSize) / 2 + 0.5 - _dotSize / 2;
 
   void _openFilterSheet(BuildContext context) =>
-      showChipGroupsSheet(context, groups: groups);
+      showChipGroupsSheet(context, groups: groups, leading: leading);
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +180,49 @@ Future<void> showChipGroupsSheet(
       },
     ),
   );
+}
+
+/// An on/off filter in [showChipGroupsSheet]: its label as the section
+/// title with a switch beside it. Keeps its own value while the sheet is
+/// open; [onChanged] applies it.
+class FilterSwitchSection extends StatefulWidget {
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const FilterSwitchSection({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  State<FilterSwitchSection> createState() => _FilterSwitchSectionState();
+}
+
+class _FilterSwitchSectionState extends State<FilterSwitchSection> {
+  late bool _value = widget.value;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Row(
+        children: [
+          Expanded(child: Text(widget.label, style: AppTextStyle.bold16)),
+          const SizedBox(width: 12),
+          CupertinoSwitch(
+            value: _value,
+            activeTrackColor: AppColors.accent,
+            onChanged: (next) {
+              setState(() => _value = next);
+              widget.onChanged(next);
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A section title in [showChipGroupsSheet]: bold label, optional

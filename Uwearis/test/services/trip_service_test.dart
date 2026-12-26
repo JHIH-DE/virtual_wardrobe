@@ -1,16 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/config/app_config.dart';
 import 'package:uwearis/core/services/api_exception.dart';
+import 'package:uwearis/core/utils/idempotency_key.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
+import 'package:uwearis/core/services/auth_storage.dart';
+import 'package:uwearis/core/services/base_service.dart';
+import 'package:uwearis/core/services/points_service.dart';
 import 'package:uwearis/core/services/trip_service.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/location_result.dart';
+import 'package:uwearis/data/packing_analysis.dart';
 import 'package:uwearis/data/trip.dart';
 import 'package:uwearis/data/trip_outfit.dart';
 
@@ -47,7 +54,10 @@ TripLeg _leg() => TripLeg(
 );
 
 void main() {
-  setUp(setUpFakeAuth);
+  setUp(() {
+    setUpFakeAuth();
+    SharedPreferences.setMockInitialValues({});
+  });
 
   group('createTrip', () {
     test('POSTs name/legs/activity and returns the new id', () async {
@@ -334,7 +344,7 @@ void main() {
 
     // Throwing TimeoutException from the MockClient stands in for .timeout()
     // firing.
-    test('surfaces a TimeoutException from a stalled generation', () async {
+    test('a stalled generation has an unknown outcome', () async {
       await expectLater(
         http.runWithClient(
           () => TripService().generateTripOutfits(
@@ -345,7 +355,7 @@ void main() {
             throw TimeoutException('simulated slow generation');
           }),
         ),
-        throwsA(isA<TimeoutException>()),
+        throwsA(isA<TripAiOutcomeUnknown>()),
       );
     });
 
@@ -626,5 +636,459 @@ void main() {
         throwsA(isA<http.ClientException>()),
       );
     });
+  });
+
+  group('keyed trip AI requests', () {
+    late DateTime clock;
+    late List<http.Request> sent;
+
+    http.Response error(String? code, int status) => _jsonResponse({
+      'success': false,
+      'message': 'x',
+      'data': null,
+      'error_code': code,
+    }, status: status);
+    final packingRunning = error('TRIP_PACKING_IN_PROGRESS', 409);
+    final outfitsRunning = error('TRIP_OUTFIT_GENERATION_IN_PROGRESS', 409);
+    final analysis = _jsonResponse(
+      _envelope({'overall_advice': 'Pack light.'}),
+    );
+    final generated = _jsonResponse(
+      _envelope({
+        'outfits': <Object>[],
+        'suitcase': <Object>[],
+        'ai_added_count': 1,
+        'ai_status': 'ok',
+      }),
+    );
+
+    setUp(() {
+      clock = DateTime(2026, 12, 23, 10);
+      sent = [];
+      TripService.aiNow = () => clock;
+      TripService.aiSleep = (d) async => clock = clock.add(d);
+      TripService.aiRandom = Random(1);
+    });
+    tearDown(() {
+      TripService.aiNow = DateTime.now;
+      TripService.aiSleep = Future<void>.delayed;
+      TripService.aiRandom = Random();
+    });
+
+    void signIn(String userId) {
+      String part(Object json) =>
+          base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
+      setUpFakeAuth(
+        accessToken: '${part({'alg': 'none'})}.${part({'sub': userId})}.sig',
+      );
+    }
+
+    /// Serves [replies] in order (a thrown one is thrown), recording requests.
+    Future<T> run<T>(List<Object> replies, Future<T> Function() body) {
+      var i = 0;
+      final client = MockClient((request) async {
+        sent.add(request);
+        final reply = replies[min(i++, replies.length - 1)];
+        if (reply is Exception) throw reply;
+        return reply as http.Response;
+      });
+      return http.runWithClient(body, () => client);
+    }
+
+    String? keyOf(http.Request r) => r.headers['Idempotency-Key'];
+    Future<PackingAnalysis> analyze([int trip = 9]) =>
+        TripService().analyzeTrip(trip);
+    Future<TripOutfitGenerateResult> generate({
+      int trip = 9,
+      TripOutfitGenerateMode mode = TripOutfitGenerateMode.plan,
+    }) => TripService().generateTripOutfits(trip, mode: mode);
+
+    test('every paid request carries a key', () async {
+      await run([analysis], analyze);
+      await run([generated], generate);
+      expect(sent.map(keyOf), everyElement(isNotEmpty));
+      expect(keyOf(sent[0]), isNot(keyOf(sent[1])));
+    });
+
+    test('a running packing analysis is resent with the same key', () async {
+      final result = await run([
+        packingRunning,
+        packingRunning,
+        analysis,
+      ], analyze);
+      expect(result.overallAdvice, 'Pack light.');
+      expect(sent, hasLength(3));
+      expect(sent.map(keyOf).toSet(), hasLength(1));
+    });
+
+    test(
+      'a lost reply after a running answer is resent with the same key',
+      () async {
+        await run([
+          packingRunning,
+          TimeoutException('lost'),
+          analysis,
+        ], analyze);
+        expect(sent, hasLength(3));
+        expect(sent.map(keyOf).toSet(), hasLength(1));
+      },
+    );
+
+    test(
+      'a first lost reply is not resent, and the next try reuses its key',
+      () async {
+        await expectLater(
+          run([TimeoutException('lost')], analyze),
+          throwsA(isA<TripAiOutcomeUnknown>()),
+        );
+        expect(sent, hasLength(1));
+        await run([analysis], analyze);
+        expect(keyOf(sent[1]), keyOf(sent[0]));
+        // Answered: the next analysis is a new task.
+        await run([analysis], analyze);
+        expect(keyOf(sent[2]), isNot(keyOf(sent[0])));
+      },
+    );
+
+    test('a bare gateway 502 counts as a lost reply', () async {
+      await expectLater(
+        run([error(null, 502)], generate),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      await run([generated], generate);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    test('a kept key stands for keptKeyMaxAge from when it was made', () async {
+      Future<void> lose() => expectLater(
+        run([TimeoutException('lost')], analyze),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      final made = clock;
+      await lose();
+      clock = made.add(keptKeyMaxAge - const Duration(minutes: 1));
+      await lose();
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+      clock = made.add(keptKeyMaxAge);
+      await run([analysis], analyze);
+      expect(keyOf(sent[2]), isNot(keyOf(sent[0])));
+    });
+
+    test(
+      'a key kept before the age limit (a bare string) is not reused',
+      () async {
+        await expectLater(
+          run([TimeoutException('lost')], analyze),
+          throwsA(isA<TripAiOutcomeUnknown>()),
+        );
+        final prefs = await SharedPreferences.getInstance();
+        final slot = prefs.getKeys().singleWhere(
+          (k) => k.startsWith('trip_ai_pending_'),
+        );
+        await prefs.setString(slot, keyOf(sent.single)!);
+        await run([analysis], analyze);
+        expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
+      },
+    );
+
+    test('a landed run seen by the page ends its key', () async {
+      await expectLater(
+        run([TimeoutException('lost')], analyze),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      await expectLater(
+        run([TimeoutException('lost')], generate),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      await TripService().forgetLandedPackingAnalysis(9);
+      await TripService().forgetLandedTripOutfits(
+        9,
+        TripOutfitGenerateMode.plan,
+      );
+      await run([analysis], analyze);
+      await run([generated], generate);
+      expect(keyOf(sent[2]), isNot(keyOf(sent[0])));
+      expect(keyOf(sent[3]), isNot(keyOf(sent[1])));
+    });
+
+    test('the catch-all 500 (INTERNAL_SERVER_ERROR) is unknown and keeps '
+        'the key', () async {
+      await expectLater(
+        run([error('INTERNAL_SERVER_ERROR', 500)], analyze),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      await run([analysis], analyze);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    test('a bare 500 (no error_code) is unknown and keeps the key', () async {
+      await expectLater(
+        run([http.Response('Internal Server Error', 500)], analyze),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      await run([analysis], analyze);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    test('outfit generation\'s 409 (the trip\'s soft lock) is thrown at once, '
+        'not waited on, and keeps the key', () async {
+      await expectLater(
+        run([outfitsRunning, generated], generate),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.errorCode,
+            'errorCode',
+            'TRIP_OUTFIT_GENERATION_IN_PROGRESS',
+          ),
+        ),
+      );
+      expect(sent, hasLength(1));
+      expect(clock, DateTime(2026, 12, 23, 10));
+      await run([generated], generate);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    test('outfit generation never resends a lost reply: no 409 proves '
+        'its key', () async {
+      await expectLater(
+        run([TimeoutException('lost'), generated], generate),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      expect(sent, hasLength(1));
+      await run([generated], generate);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    group('a kept outfits key answered with insufficient_points', () {
+      final noPoints = _jsonResponse(
+        _envelope({
+          'outfits': <Object>[],
+          'suitcase': <Object>[],
+          'ai_status': 'insufficient_points',
+        }),
+      );
+
+      Future<void> loseOutfits() => expectLater(
+        run([TimeoutException('lost')], generate),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+
+      test('is resent once under a new key', () async {
+        await loseOutfits();
+        final result = await run([noPoints, generated], generate);
+        expect(sent, hasLength(3));
+        expect(keyOf(sent[1]), keyOf(sent[0]));
+        expect(keyOf(sent[2]), isNot(keyOf(sent[0])));
+        expect(result.aiStatus, TripOutfitAiStatus.ok);
+        expect(result.aiAddedCount, 1);
+      });
+
+      test('is resent only once, even if short again', () async {
+        await loseOutfits();
+        final result = await run([noPoints], generate);
+        expect(sent, hasLength(3));
+        expect(result.aiStatus, TripOutfitAiStatus.insufficientPoints);
+        // The resend's own answer ends its key too.
+        await run([generated], generate);
+        expect(keyOf(sent[3]), isNot(keyOf(sent[2])));
+      });
+
+      test('counts the first answer\'s saved outfits in: it may have been '
+          'the key\'s first run', () async {
+        await loseOutfits();
+        final result = await run([
+          _jsonResponse(
+            _envelope({
+              'outfits': <Object>[],
+              'suitcase': <Object>[],
+              'saved_added_count': 2,
+              'ai_status': 'insufficient_points',
+            }),
+          ),
+          generated,
+        ], generate);
+        expect(result.savedAddedCount, 2);
+        expect(result.aiAddedCount, 1);
+        expect(result.aiStatus, TripOutfitAiStatus.ok);
+      });
+
+      test(
+        'a resend the backend refuses (402) returns the first answer',
+        () async {
+          await loseOutfits();
+          final result = await run([
+            noPoints,
+            error('INSUFFICIENT_POINTS', 402),
+          ], generate);
+          expect(sent, hasLength(3));
+          expect(result.aiStatus, TripOutfitAiStatus.insufficientPoints);
+        },
+      );
+
+      test(
+        'a resend with an unknown outcome says so, and keeps its key',
+        () async {
+          await loseOutfits();
+          await expectLater(
+            run([noPoints, TimeoutException('lost')], generate),
+            throwsA(isA<TripAiOutcomeUnknown>()),
+          );
+          await run([generated], generate);
+          expect(keyOf(sent[3]), keyOf(sent[2]));
+        },
+      );
+
+      test(
+        'a resend answered "still running" says so, and keeps its key',
+        () async {
+          await loseOutfits();
+          await expectLater(
+            run([noPoints, outfitsRunning], generate),
+            throwsA(
+              isA<ApiException>().having(
+                (e) => e.errorCode,
+                'errorCode',
+                'TRIP_OUTFIT_GENERATION_IN_PROGRESS',
+              ),
+            ),
+          );
+          await run([generated], generate);
+          expect(keyOf(sent[3]), keyOf(sent[2]));
+        },
+      );
+
+      test('a sign-in after the first answer stops the resend', () async {
+        await loseOutfits();
+        final sub = PointsService.balanceChanges.listen(
+          (_) => AuthStorage.startSession(
+            accessToken: 'access-B',
+            refreshToken: 'refresh-B',
+          ),
+        );
+        addTearDown(sub.cancel);
+        await expectLater(
+          run([noPoints, generated], generate),
+          throwsA(isA<SessionChangedException>()),
+        );
+        expect(sent, hasLength(2));
+      });
+
+      test('a fresh key\'s insufficient_points is not resent', () async {
+        final result = await run([noPoints, generated], generate);
+        expect(sent, hasLength(1));
+        expect(result.aiStatus, TripOutfitAiStatus.insufficientPoints);
+      });
+
+      test('a kept key\'s noNew (maybe charged) is not resent', () async {
+        await loseOutfits();
+        await run([
+          _jsonResponse(
+            _envelope({
+              'outfits': <Object>[],
+              'suitcase': <Object>[],
+              'ai_status': 'no_new',
+            }),
+          ),
+          generated,
+        ], generate);
+        expect(sent, hasLength(2));
+      });
+    });
+
+    test('still running when the wait ends keeps the key', () async {
+      await expectLater(
+        run([packingRunning], analyze),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      expect(
+        clock.difference(DateTime(2026, 12, 23, 10)),
+        lessThanOrEqualTo(TripService.aiWaitBudget),
+      );
+      final first = keyOf(sent.first);
+      expect(sent.length, greaterThan(1));
+      expect(sent.map(keyOf), everyElement(first));
+      sent.clear();
+      await run([analysis], analyze);
+      expect(keyOf(sent.single), first);
+    });
+
+    test(
+      'a 2xx without data may follow the charge: unknown, key kept',
+      () async {
+        await expectLater(
+          run([_jsonResponse(_envelope(null))], analyze),
+          throwsA(isA<TripAiOutcomeUnknown>()),
+        );
+        await run([analysis], analyze);
+        expect(keyOf(sent[1]), keyOf(sent[0]));
+      },
+    );
+
+    for (final (code, status) in [
+      ('AI_GENERATION_FAILED', 500),
+      ('TRIP_PACKING_EXPIRED', 504),
+      ('TRIP_CHANGED_DURING_PACKING', 409),
+      ('INSUFFICIENT_POINTS', 402),
+      (null, 400),
+    ]) {
+      test('an answer ($code $status) ends the key', () async {
+        await expectLater(
+          run([error(code, status)], analyze),
+          throwsA(isA<ApiException>()),
+        );
+        await run([analysis], analyze);
+        expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
+      });
+    }
+
+    test('keys are kept apart per account, trip and task', () async {
+      Future<void> lose(Future<Object?> Function() body) => expectLater(
+        run([TimeoutException('lost')], body),
+        throwsA(isA<TripAiOutcomeUnknown>()),
+      );
+      signIn('41');
+      await lose(analyze); // 0
+      await lose(() => analyze(10)); // 1
+      await lose(generate); // 2
+      await lose(() => generate(mode: TripOutfitGenerateMode.more)); // 3
+      signIn('42');
+      await lose(analyze); // 4
+      expect(sent.map(keyOf).toSet(), hasLength(5));
+      signIn('41');
+      await run([analysis], analyze); // 5
+      expect(keyOf(sent[5]), keyOf(sent[0]));
+      await run([generated], generate); // 6
+      expect(keyOf(sent[6]), keyOf(sent[2]));
+    });
+
+    test(
+      'a superseded key shows the stored analysis without a new charge',
+      () async {
+        final result = await run([
+          error('TRIP_PACKING_ANALYSIS_SUPERSEDED', 409),
+          _jsonResponse(_envelope({'overall_advice': 'Stored.'})),
+        ], analyze);
+        expect(result.overallAdvice, 'Stored.');
+        expect(sent.map((r) => r.method), ['POST', 'GET']);
+      },
+    );
+
+    test(
+      'a superseded key with nothing stored never charges again by itself',
+      () async {
+        await expectLater(
+          run([
+            error('TRIP_PACKING_ANALYSIS_SUPERSEDED', 409),
+            error('PACKING_ANALYSIS_NOT_FOUND', 404),
+          ], analyze),
+          throwsA(isA<PackingAnalysisCleared>()),
+        );
+        expect(sent.map((r) => r.method), ['POST', 'GET']);
+        // The old key is spent: the next (re-confirmed) run is a new task.
+        await run([analysis], analyze);
+        expect(sent.last.method, 'POST');
+        expect(keyOf(sent.last), isNot(keyOf(sent.first)));
+      },
+    );
   });
 }

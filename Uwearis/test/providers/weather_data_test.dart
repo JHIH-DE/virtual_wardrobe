@@ -96,7 +96,7 @@ void main() {
   group('fromApi', () {
     WeatherData parse(Map<String, dynamic> data) => WeatherData.fromApi(
       data,
-      unknownLocation: 'Unknown location',
+      fallbackLocation: 'Unknown location',
       locationLocale: 'zh-TW',
     );
 
@@ -134,7 +134,7 @@ void main() {
       expect(w.locationLocale, 'zh-TW');
     });
 
-    test('a null place name shows as unknown location', () {
+    test('a null place name shows the fallback name', () {
       final w = parse({
         'location_name': null,
         'current': {'temperature_c': 20, 'weather_code': 0, 'is_day': true},

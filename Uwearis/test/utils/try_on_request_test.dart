@@ -71,6 +71,23 @@ Future<T> drive<T>(WidgetTester tester, Future<T> future) async {
 }
 
 void main() {
+  test('a 503 that names a paused feature is an answer, not a lost reply', () {
+    expect(
+      mayStillBeRunning(
+        const ApiException(
+          statusCode: 503,
+          errorCode: 'FEATURE_DISABLED',
+          message: 'x',
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      mayStillBeRunning(const ApiException(statusCode: 503, message: 'x')),
+      isTrue,
+    );
+  });
+
   setUp(() {
     setUpFakeAuth();
     SharedPreferences.setMockInitialValues({});

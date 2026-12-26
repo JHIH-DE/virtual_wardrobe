@@ -2,7 +2,7 @@ name: uwearis
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.0+31
+version: 1.0.0+32
 
 environment:
   sdk: ^3.9.2
@@ -61,6 +61,7 @@ dependencies:
   firebase_analytics: ^12.6.1
   crypto: ^3.0.7
   google_mlkit_pose_detection: ^1.0.3
+  geocoding: ^5.1.0
 
 dev_dependencies:
   flutter_test:

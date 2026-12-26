@@ -12,6 +12,7 @@ import '../../../core/utils/debug_log.dart';
 import '../../../data/trip.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_tool_bar.dart';
+import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/labeled_divider.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/empty_state_placeholder.dart';
@@ -44,7 +45,7 @@ _TripStatus _tripStatus(Trip trip, DateTime today) {
 }
 
 /// The "New Trip" flow: create dialog, create call, then opens the new
-/// trip. Shared by Trips' empty state and the shell's quick actions.
+/// trip. Shared by Trips' empty state, Home and the assistant.
 Future<void> handleCreateTrip(
   BuildContext context,
   WidgetRef ref, {
@@ -286,6 +287,17 @@ class _TripsPageState extends ConsumerState<TripsPage> {
       titleCount: (tripsAsync.value ?? const []).length,
       centerTitle: false,
       showBackButton: false,
+      actions: [
+        ActionDiscButton(
+          tooltip: AppLocalizations.of(context).newTrip,
+          icon: const Icon(
+            Icons.add,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
+          ),
+          onPressed: () => handleCreateTrip(context, ref),
+        ),
+      ],
     );
   }
 

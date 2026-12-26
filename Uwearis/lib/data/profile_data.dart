@@ -23,6 +23,11 @@ class ProfileData {
   /// Only the account's first base model generation is free.
   final bool baseModelFreeAvailable;
 
+  /// The backend's `base_model_inputs_version`: changes exactly when the
+  /// reference photos or body measurements do, never with URL signing. Null
+  /// when unknown (an older backend, or a local edit not yet re-read).
+  final String? baseModelInputsVersion;
+
   const ProfileData({
     required this.profile,
     this.bodyRefUrl,
@@ -32,6 +37,7 @@ class ProfileData {
     this.faceRefCacheKey,
     this.baseModelCacheKey,
     this.baseModelFreeAvailable = true,
+    this.baseModelInputsVersion,
   });
 
   /// A fresh upload passes its cache key even when it's `null` (a backend
@@ -51,6 +57,7 @@ class ProfileData {
     bool clearFaceRefCacheKey = false,
     bool clearBaseModelCacheKey = false,
     bool? baseModelFreeAvailable,
+    bool clearBaseModelInputsVersion = false,
   }) => ProfileData(
     profile: profile ?? this.profile,
     bodyRefUrl: bodyRefUrl ?? this.bodyRefUrl,
@@ -67,6 +74,9 @@ class ProfileData {
         : (baseModelCacheKey ?? this.baseModelCacheKey),
     baseModelFreeAvailable:
         baseModelFreeAvailable ?? this.baseModelFreeAvailable,
+    baseModelInputsVersion: clearBaseModelInputsVersion
+        ? null
+        : baseModelInputsVersion,
   );
 
   /// The backend's OpenAPI example value "string" sometimes leaks through as

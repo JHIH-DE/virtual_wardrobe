@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -191,6 +192,15 @@ class _PointsPageState extends ConsumerState<PointsPage> {
                 color: AppColors.textSecondary,
               ),
             ),
+            const SizedBox(height: 4),
+            Text(
+              Platform.isIOS
+                  ? _l10n.pointsRefundNoteApple
+                  : _l10n.pointsRefundNoteGoogle,
+              style: AppTextStyle.regular14.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
             const SizedBox(height: AppDimens.sectionSpacing),
             AppListCard(
               onTap: _showHowPointsWork,
@@ -319,7 +329,10 @@ class _PointsPageState extends ConsumerState<PointsPage> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    PointsAmount(cost, style: AppTextStyle.bold16),
+                    if (cost == 0)
+                      Text(_l10n.pointsCostFree, style: AppTextStyle.bold16)
+                    else
+                      PointsAmount(cost, style: AppTextStyle.bold16),
                   ],
                 ),
               ),

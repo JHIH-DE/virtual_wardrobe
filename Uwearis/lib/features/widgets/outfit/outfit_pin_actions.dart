@@ -17,7 +17,7 @@ import '../common/overlays/confirm_dialog.dart';
 import '../common/overlays/error_dialog.dart';
 import '../common/overlays/loading_overlay.dart';
 
-// The pin flows shared by Outfit Details and the Outfit Calendar: an
+// The pin flows shared by Outfit Details and the Outfit Schedule: an
 // optional confirm, a blocking overlay while it saves, then a snack bar or
 // an error dialog. Each returns true when the day changed.
 

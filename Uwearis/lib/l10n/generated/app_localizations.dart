@@ -375,6 +375,12 @@ abstract class AppLocalizations {
   /// **'This one is free. Only your first generation is free; after that, generating uses points.'**
   String get virtualModelGenerateFreeConfirmBody;
 
+  /// Base model confirm when its points price is 0 (after the first free generation)
+  ///
+  /// In en, this message translates to:
+  /// **'Generating a virtual model is free right now.'**
+  String get virtualModelGenerateFreeNowConfirmBody;
+
   /// No description provided for @virtualModelGeneratePointsConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -453,6 +459,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t generate your virtual model. Please try again.'**
   String get virtualModelGenerateFailed;
 
+  /// No description provided for @virtualModelGenerateOutcomeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm whether your virtual model finished. Check back in a moment before trying again.'**
+  String get virtualModelGenerateOutcomeUnknown;
+
+  /// No description provided for @virtualModelSuperseded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your virtual model has since been replaced by a newer one, which is shown now.'**
+  String get virtualModelSuperseded;
+
+  /// No description provided for @virtualModelReferenceChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your photos or measurements changed while the model was being generated, so it wasn\'t saved and it was refunded. Please try again.'**
+  String get virtualModelReferenceChanged;
+
   /// No description provided for @generateTryOnImageTitle.
   ///
   /// In en, this message translates to:
@@ -513,11 +537,11 @@ abstract class AppLocalizations {
   /// **'Outfit Insights'**
   String get outfitInsights;
 
-  /// No description provided for @outfitCalendar.
+  /// No description provided for @outfitSchedule.
   ///
   /// In en, this message translates to:
-  /// **'Outfit Calendar'**
-  String get outfitCalendar;
+  /// **'Outfit Schedule'**
+  String get outfitSchedule;
 
   /// No description provided for @wardrobeInsights.
   ///
@@ -804,7 +828,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAccountConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This permanently deletes your account and all your data — outfits, garments, photos and preferences. This cannot be undone. Your points are cleared too: signing up again with the same account won\'t restore them or restart new-member points.'**
+  /// **'This permanently deletes your account and all your data — outfits, garments, photos and preferences. This cannot be undone. Your points are cleared too: signing up again with the same account won\'t restore them or restart new-member points.\n\nDeleting your account doesn\'t cancel an App Store or Google Play subscription: cancel it in the store first.'**
   String get deleteAccountConfirmBody;
 
   /// No description provided for @deletingAccountEllipsis.
@@ -1485,11 +1509,341 @@ abstract class AppLocalizations {
   /// **'Trips'**
   String get navTrips;
 
-  /// No description provided for @quickActions.
+  /// No description provided for @assistantTitle.
   ///
   /// In en, this message translates to:
-  /// **'Quick Actions'**
-  String get quickActions;
+  /// **'Assistant'**
+  String get assistantTitle;
+
+  /// No description provided for @assistantGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'How can I help?'**
+  String get assistantGreeting;
+
+  /// No description provided for @assistantStyleOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Style an outfit'**
+  String get assistantStyleOutfit;
+
+  /// No description provided for @assistantScheduleOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule an outfit'**
+  String get assistantScheduleOutfit;
+
+  /// No description provided for @assistantPrepareTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare for a trip'**
+  String get assistantPrepareTrip;
+
+  /// No description provided for @assistantAddGarment.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a garment'**
+  String get assistantAddGarment;
+
+  /// No description provided for @assistantInsights.
+  ///
+  /// In en, this message translates to:
+  /// **'Insights'**
+  String get assistantInsights;
+
+  /// No description provided for @assistantInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Uwearis...'**
+  String get assistantInputHint;
+
+  /// No description provided for @assistantSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get assistantSend;
+
+  /// No description provided for @assistantVoiceInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input'**
+  String get assistantVoiceInput;
+
+  /// No description provided for @assistantVoiceComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input is coming soon.'**
+  String get assistantVoiceComingSoon;
+
+  /// No description provided for @assistantHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get assistantHistory;
+
+  /// No description provided for @assistantNewConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'New conversation'**
+  String get assistantNewConversation;
+
+  /// No description provided for @assistantHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations yet.'**
+  String get assistantHistoryEmpty;
+
+  /// No description provided for @assistantHistoryCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Open now'**
+  String get assistantHistoryCurrent;
+
+  /// No description provided for @assistantDeleteConversationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Conversation?'**
+  String get assistantDeleteConversationTitle;
+
+  /// No description provided for @assistantDeleteConversationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation will be deleted. Free messages already used today won\'t come back.'**
+  String get assistantDeleteConversationBody;
+
+  /// No description provided for @assistantDeleteConversationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the conversation. Please try again.'**
+  String get assistantDeleteConversationFailed;
+
+  /// No description provided for @assistantHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your conversation.'**
+  String get assistantHistoryLoadFailed;
+
+  /// No description provided for @assistantStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get assistantStop;
+
+  /// No description provided for @assistantReplying.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying'**
+  String get assistantReplying;
+
+  /// No description provided for @assistantReplyInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply interrupted'**
+  String get assistantReplyInterrupted;
+
+  /// No description provided for @assistantReplyIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply incomplete'**
+  String get assistantReplyIncomplete;
+
+  /// No description provided for @assistantSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send. Please try again.'**
+  String get assistantSendFailed;
+
+  /// No description provided for @assistantReplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant couldn\'t reply. This message wasn\'t counted.'**
+  String get assistantReplyFailed;
+
+  /// No description provided for @assistantReplyTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The reply took too long. Please try again.'**
+  String get assistantReplyTimedOut;
+
+  /// No description provided for @assistantPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant is paused right now. You can still read your conversations.'**
+  String get assistantPaused;
+
+  /// No description provided for @assistantBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant is busy. Please try again shortly.'**
+  String get assistantBusy;
+
+  /// No description provided for @assistantRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many messages. Please try again later.'**
+  String get assistantRateLimited;
+
+  /// No description provided for @assistantReplyInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous reply is still being written. Please try again shortly.'**
+  String get assistantReplyInProgress;
+
+  /// No description provided for @assistantFreeMessagesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} free messages left today'**
+  String assistantFreeMessagesLeft(int count);
+
+  /// No description provided for @assistantMessageCost.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} points per message'**
+  String assistantMessageCost(int count);
+
+  /// No description provided for @assistantPointsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used {count} points'**
+  String assistantPointsUsed(int count);
+
+  /// No description provided for @assistantOpenCloset.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Closet'**
+  String get assistantOpenCloset;
+
+  /// No description provided for @assistantOpenGarment.
+  ///
+  /// In en, this message translates to:
+  /// **'View Item'**
+  String get assistantOpenGarment;
+
+  /// No description provided for @assistantOpenAddGarment.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Garment'**
+  String get assistantOpenAddGarment;
+
+  /// No description provided for @assistantOpenOutfits.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Outfits'**
+  String get assistantOpenOutfits;
+
+  /// No description provided for @assistantOpenOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'View Outfit'**
+  String get assistantOpenOutfit;
+
+  /// No description provided for @assistantOpenCreateOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Outfit'**
+  String get assistantOpenCreateOutfit;
+
+  /// No description provided for @assistantOpenDailyOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'View Today\'s Outfit'**
+  String get assistantOpenDailyOutfit;
+
+  /// No description provided for @assistantOpenTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Trips'**
+  String get assistantOpenTrips;
+
+  /// No description provided for @assistantOpenTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'View Trip'**
+  String get assistantOpenTrip;
+
+  /// No description provided for @assistantOpenMatchLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Match a Look'**
+  String get assistantOpenMatchLook;
+
+  /// No description provided for @assistantOpenWardrobeInsights.
+  ///
+  /// In en, this message translates to:
+  /// **'View Wardrobe Insights'**
+  String get assistantOpenWardrobeInsights;
+
+  /// No description provided for @assistantOpenPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'View Points'**
+  String get assistantOpenPoints;
+
+  /// No description provided for @assistantOpenProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open My Outfit Profile'**
+  String get assistantOpenProfile;
+
+  /// No description provided for @assistantOutfitUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This outfit is no longer available.'**
+  String get assistantOutfitUnavailable;
+
+  /// No description provided for @assistantActionRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Working on it…'**
+  String get assistantActionRunning;
+
+  /// No description provided for @assistantActionSucceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get assistantActionSucceeded;
+
+  /// No description provided for @assistantActionCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get assistantActionCancelled;
+
+  /// No description provided for @assistantActionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get assistantActionExpired;
+
+  /// No description provided for @assistantActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t complete this. Please try again.'**
+  String get assistantActionFailed;
+
+  /// No description provided for @assistantActionCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses {count} points'**
+  String assistantActionCost(int count);
+
+  /// No description provided for @agentStatusNewSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'New suggestion'**
+  String get agentStatusNewSuggestion;
+
+  /// No description provided for @agentStatusWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working'**
+  String get agentStatusWorking;
+
+  /// No description provided for @agentStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get agentStatusReady;
 
   /// No description provided for @quickActionAddClothing.
   ///
@@ -1556,6 +1910,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t match that photo. Please try again.'**
   String get matchALookFailed;
+
+  /// No description provided for @matchALookUploadExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo\'s earlier upload is no longer available. Starting again counts as a new Match a Look.'**
+  String get matchALookUploadExpired;
+
+  /// No description provided for @featureTemporarilyDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This feature is temporarily unavailable. Nothing was charged. Please try again later.'**
+  String get featureTemporarilyDisabled;
 
   /// No description provided for @matchALookNoPerson.
   ///
@@ -2324,12 +2690,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show Hidden Items'**
   String get showHiddenGarments;
-
-  /// No description provided for @hideHiddenGarments.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide Hidden Items'**
-  String get hideHiddenGarments;
 
   /// No description provided for @closetAnalysisFailed.
   ///
@@ -3501,6 +3861,18 @@ abstract class AppLocalizations {
   /// **'AI will suggest what to pack for this trip. It uses points. Editing the itinerary later clears the suggestions.'**
   String get packingAnalysisConfirmBodyNoBalance;
 
+  /// Packing analysis confirm when its price is 0 points
+  ///
+  /// In en, this message translates to:
+  /// **'AI will suggest what to pack for this trip. It\'s free right now. Editing the itinerary later clears the suggestions.'**
+  String get packingAnalysisConfirmBodyFree;
+
+  /// No description provided for @packingAnalysisConfirmActionFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze for Free'**
+  String get packingAnalysisConfirmActionFree;
+
   /// No description provided for @packingAnalysisConfirmAction.
   ///
   /// In en, this message translates to:
@@ -3542,6 +3914,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We couldn\'t confirm whether the packing suggestions finished. Check back in a moment before trying again.'**
   String get packingAnalysisOutcomeUnknown;
+
+  /// No description provided for @packingAnalysisTripChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The trip changed while the suggestions were being prepared. Your points have been refunded. Please try again.'**
+  String get packingAnalysisTripChanged;
+
+  /// No description provided for @packingAnalysisCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'The packing suggestions you got earlier were cleared when the itinerary changed. To get new ones, tap Get AI Suggestions again.'**
+  String get packingAnalysisCleared;
 
   /// No description provided for @recommendedSelectedCount.
   ///
@@ -3792,7 +4176,7 @@ abstract class AppLocalizations {
   /// {provider} is AppConfig.aiProviderName
   ///
   /// In en, this message translates to:
-  /// **'To analyze your clothing, create try-on images and plan outfits, Uwearis sends the photos you add (clothing, body and face reference photos, and Match a Look photos) and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently {provider}) for processing. You can delete your photos or your account in the app at any time.'**
+  /// **'To analyze your clothing, create try-on images, plan outfits and answer you in the assistant, Uwearis sends the photos you add (clothing, body and face reference photos, and Match a Look photos), the messages you send to the assistant, and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently {provider}) for processing. You can delete your photos or your account in the app at any time.'**
   String aiConsentBody(String provider);
 
   /// No description provided for @aiConsentAgree.
@@ -4052,6 +4436,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown Location'**
   String get unknownLocation;
+
+  /// No description provided for @currentLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Location'**
+  String get currentLocation;
+
+  /// Home weather card place name for a position in Tokyo's 23 special wards (the device geocoder names the ward instead).
+  ///
+  /// In en, this message translates to:
+  /// **'Tokyo'**
+  String get tokyoMetropolis;
+
+  /// No description provided for @weatherDataAttribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather data by Open-Meteo.com'**
+  String get weatherDataAttribution;
 
   /// intl DateFormat pattern for the Home header date, not display text
   ///
@@ -4371,6 +4773,18 @@ abstract class AppLocalizations {
   /// **'Uwearis is already putting outfits together for this trip.'**
   String get tripOutfitGenerationInProgress;
 
+  /// No description provided for @tripChangedDuringOutfitGeneration.
+  ///
+  /// In en, this message translates to:
+  /// **'The trip changed while outfits were being put together. Your points have been refunded. Please try again.'**
+  String get tripChangedDuringOutfitGeneration;
+
+  /// No description provided for @tripOutfitGenerateOutcomeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm whether the outfit suggestions finished. Check back in a moment before trying again.'**
+  String get tripOutfitGenerateOutcomeUnknown;
+
   /// No description provided for @savedOutfitUnavailable.
   ///
   /// In en, this message translates to:
@@ -4533,6 +4947,18 @@ abstract class AppLocalizations {
   /// **'Plus renews monthly until you cancel. Cancel anytime.'**
   String get pointsOneTimeNote;
 
+  /// No description provided for @pointsRefundNoteApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases are billed by Apple. To request a refund, contact Apple.'**
+  String get pointsRefundNoteApple;
+
+  /// No description provided for @pointsRefundNoteGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases are billed by Google Play. To request a refund, contact Google Play.'**
+  String get pointsRefundNoteGoogle;
+
   /// No description provided for @pointsHowItWorks.
   ///
   /// In en, this message translates to:
@@ -4647,6 +5073,18 @@ abstract class AppLocalizations {
   /// **'Not enough points. Uwearis Plus members get points every day.'**
   String get insufficientPointsNoGrant;
 
+  /// 402 INSUFFICIENT_POINTS with the price the backend charged (params.required); {time} is the local HH:mm of the next grant
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough points: this needs {count}. You\'ll get more at {time}.'**
+  String insufficientPointsNeeded(int count, String time);
+
+  /// 402 INSUFFICIENT_POINTS with params.required, when no points are granted tomorrow
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough points: this needs {count}. Uwearis Plus members get points every day.'**
+  String insufficientPointsNeededNoGrant(int count);
+
   /// SnackBar after a try-on: the balance now
   ///
   /// In en, this message translates to:
@@ -4676,6 +5114,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This looks like the item being worn. A flat-lay shows just this item on its own, so it looks cleaner in your closet and works better for try-on. It uses points.'**
   String get flatLayOfferBodyNoBalance;
+
+  /// Flat-lay offer when its price is 0 points
+  ///
+  /// In en, this message translates to:
+  /// **'This looks like the item being worn. A flat-lay shows just this item on its own, so it looks cleaner in your closet and works better for try-on. It\'s free right now.'**
+  String get flatLayOfferBodyFree;
+
+  /// No description provided for @flatLayCreateActionFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Create for Free'**
+  String get flatLayCreateActionFree;
 
   /// No description provided for @flatLayNotEnoughPointsBody.
   ///
@@ -4827,6 +5277,12 @@ abstract class AppLocalizations {
   /// **'First {count} free each day'**
   String pointsCostsFreePerDay(int count);
 
+  /// Points page cost list: a feature whose price is 0 points
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get pointsCostFree;
+
   /// No description provided for @pointsActionMatchLookReference.
   ///
   /// In en, this message translates to:
@@ -4850,6 +5306,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Trip packing analysis'**
   String get pointsActionTripPacking;
+
+  /// No description provided for @pointsActionAssistantMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'AI assistant message'**
+  String get pointsActionAssistantMessage;
 
   /// No description provided for @pointsActionOther.
   ///
@@ -4880,6 +5342,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Points change'**
   String get pointsKindOther;
+
+  /// No description provided for @pointsKindPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Points purchased'**
+  String get pointsKindPurchase;
+
+  /// No description provided for @pointsKindPurchaseReversal.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase refunded'**
+  String get pointsKindPurchaseReversal;
 
   /// No description provided for @pointsActivityTitle.
   ///
@@ -5289,7 +5763,7 @@ abstract class AppLocalizations {
   /// **'Change Outfit'**
   String get changeOutfit;
 
-  /// Screen-reader label of an empty day's + box in Outfit Calendar
+  /// Screen-reader label of an empty day's + box in Outfit Schedule
   ///
   /// In en, this message translates to:
   /// **'Add an outfit for {day}'**

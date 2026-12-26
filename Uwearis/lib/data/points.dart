@@ -10,7 +10,8 @@ enum PointsAction {
   matchLookReference('match_look_reference'),
   matchLookMatch('match_look_match'),
   tripOutfits('trip_outfits'),
-  tripPacking('trip_packing');
+  tripPacking('trip_packing'),
+  assistantMessage('assistant_message');
 
   final String apiValue;
   const PointsAction(this.apiValue);
@@ -30,6 +31,12 @@ enum PointsTransactionKind {
   charge('charge'),
   refund('refund'),
   adjust('adjust'),
+
+  /// A store point pack credited; `note` is the product id.
+  purchase('purchase'),
+
+  /// A refunded point pack taken back (never below 0).
+  purchaseReversal('purchase_reversal'),
   unknown('');
 
   final String apiValue;

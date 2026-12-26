@@ -151,6 +151,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get virtualModelGenerateFreeConfirmBody => '这次免费。只有第一次生成免费，之后生成需使用点数。';
 
   @override
+  String get virtualModelGenerateFreeNowConfirmBody => '生成虚拟模特儿目前免费。';
+
+  @override
   String virtualModelGeneratePointsConfirmTitle(int count) {
     return '要使用 $count 点吗？';
   }
@@ -198,6 +201,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get virtualModelGenerateFailed => '虚拟模特生成失败，请稍后再试。';
 
   @override
+  String get virtualModelGenerateOutcomeUnknown =>
+      '无法确认虚拟模特是否已生成完成。请稍后回来查看，再决定是否重试。';
+
+  @override
+  String get virtualModelSuperseded => '这个虚拟模特已被较新的生成取代，现在显示的是最新的模特。';
+
+  @override
+  String get virtualModelReferenceChanged => '生成期间照片或身形数据有变动，结果未保存，已退回，请再试一次。';
+
+  @override
   String get generateTryOnImageTitle => '生成 AI 試穿圖';
 
   @override
@@ -228,7 +241,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outfitInsights => '穿搭分析';
 
   @override
-  String get outfitCalendar => '穿搭日曆';
+  String get outfitSchedule => '穿搭排程';
 
   @override
   String get wardrobeInsights => '衣櫃洞察';
@@ -385,7 +398,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deleteAccountConfirmBody =>
-      '这将永久删除您的账号与所有数据——穿搭、衣物、照片与偏好设置，且无法恢复。点数也会全部清空，即使用同一个账号重新注册也不会恢复，新手点数也不会重新计算。';
+      '这将永久删除您的账号与所有数据——穿搭、衣物、照片与偏好设置，且无法恢复。点数也会全部清空，即使用同一个账号重新注册也不会恢复，新手点数也不会重新计算。\n\n删除账号不会取消 App Store／Google Play 的订阅，请先到商店取消。';
 
   @override
   String get deletingAccountEllipsis => '刪除帳號中…';
@@ -739,7 +752,180 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navTrips => '行程';
 
   @override
-  String get quickActions => '快速操作';
+  String get assistantTitle => '助理';
+
+  @override
+  String get assistantGreeting => '需要我幫你什麼？';
+
+  @override
+  String get assistantStyleOutfit => '搭配一套穿搭';
+
+  @override
+  String get assistantScheduleOutfit => '安排穿搭';
+
+  @override
+  String get assistantPrepareTrip => '準備旅行';
+
+  @override
+  String get assistantAddGarment => '新增衣物';
+
+  @override
+  String get assistantInsights => '分析';
+
+  @override
+  String get assistantInputHint => '問問 Uwearis…';
+
+  @override
+  String get assistantSend => '傳送';
+
+  @override
+  String get assistantVoiceInput => '語音輸入';
+
+  @override
+  String get assistantVoiceComingSoon => '語音輸入功能即將推出。';
+
+  @override
+  String get assistantHistory => '對話紀錄';
+
+  @override
+  String get assistantNewConversation => '新對話';
+
+  @override
+  String get assistantHistoryEmpty => '還沒有對話。';
+
+  @override
+  String get assistantHistoryCurrent => '目前對話';
+
+  @override
+  String get assistantDeleteConversationTitle => '刪除對話？';
+
+  @override
+  String get assistantDeleteConversationBody => '這段對話會被刪除。今天已用掉的免費次數不會恢復。';
+
+  @override
+  String get assistantDeleteConversationFailed => '無法刪除對話，請再試一次。';
+
+  @override
+  String get assistantHistoryLoadFailed => '無法載入對話。';
+
+  @override
+  String get assistantStop => '停止';
+
+  @override
+  String get assistantReplying => '回覆中';
+
+  @override
+  String get assistantReplyInterrupted => '回覆中斷';
+
+  @override
+  String get assistantReplyIncomplete => '回覆未完成';
+
+  @override
+  String get assistantSendFailed => '傳送失敗，請再試一次。';
+
+  @override
+  String get assistantReplyFailed => '助理沒有回覆，這則不計次數。';
+
+  @override
+  String get assistantReplyTimedOut => '回覆逾時，請再試一次。';
+
+  @override
+  String get assistantPaused => '助理暫停服務中，舊的對話仍可閱讀。';
+
+  @override
+  String get assistantBusy => '助理忙碌中，請稍後再試。';
+
+  @override
+  String get assistantRateLimited => '訊息太頻繁，請稍後再試。';
+
+  @override
+  String get assistantReplyInProgress => '上一則回覆還在產生中，請稍後再試。';
+
+  @override
+  String assistantFreeMessagesLeft(int count) {
+    return '今天還有 $count 則免費';
+  }
+
+  @override
+  String assistantMessageCost(int count) {
+    return '每則 $count 點';
+  }
+
+  @override
+  String assistantPointsUsed(int count) {
+    return '使用 $count 點';
+  }
+
+  @override
+  String get assistantOpenCloset => '前往衣櫃';
+
+  @override
+  String get assistantOpenGarment => '查看單品';
+
+  @override
+  String get assistantOpenAddGarment => '新增衣物';
+
+  @override
+  String get assistantOpenOutfits => '前往穿搭';
+
+  @override
+  String get assistantOpenOutfit => '查看穿搭';
+
+  @override
+  String get assistantOpenCreateOutfit => '建立造型';
+
+  @override
+  String get assistantOpenDailyOutfit => '查看今日穿搭';
+
+  @override
+  String get assistantOpenTrips => '前往行程';
+
+  @override
+  String get assistantOpenTrip => '查看行程';
+
+  @override
+  String get assistantOpenMatchLook => '比對穿搭';
+
+  @override
+  String get assistantOpenWardrobeInsights => '查看衣櫃洞察';
+
+  @override
+  String get assistantOpenPoints => '查看點數';
+
+  @override
+  String get assistantOpenProfile => '前往個人穿搭檔案';
+
+  @override
+  String get assistantOutfitUnavailable => '這套穿搭已不存在。';
+
+  @override
+  String get assistantActionRunning => '執行中…';
+
+  @override
+  String get assistantActionSucceeded => '已完成';
+
+  @override
+  String get assistantActionCancelled => '已取消';
+
+  @override
+  String get assistantActionExpired => '已過期';
+
+  @override
+  String get assistantActionFailed => '無法完成，請再試一次';
+
+  @override
+  String assistantActionCost(int count) {
+    return '將使用 $count 點';
+  }
+
+  @override
+  String get agentStatusNewSuggestion => '有新建議';
+
+  @override
+  String get agentStatusWorking => '處理中';
+
+  @override
+  String get agentStatusReady => '已完成';
 
   @override
   String get quickActionAddClothing => '新增衣物';
@@ -773,6 +959,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get matchALookFailed => '無法比對這張照片，請再試一次。';
+
+  @override
+  String get matchALookUploadExpired =>
+      '這張照片先前的上傳已失效，重新開始會算作一次新的 Match a Look。';
+
+  @override
+  String get featureTemporarilyDisabled => '此功能暫時停用，未扣除任何點數，請稍後再試。';
 
   @override
   String get matchALookNoPerson => '這張照片中找不到人物，請換一張試試。';
@@ -1170,9 +1363,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get showHiddenGarments => '显示已隐藏的单品';
-
-  @override
-  String get hideHiddenGarments => '不显示已隐藏的单品';
 
   @override
   String get closetAnalysisFailed => '分析失敗，請再試一次。';
@@ -1767,6 +1957,13 @@ class AppLocalizationsZh extends AppLocalizations {
       'AI 会依这趟旅行建议要带的衣物，会使用点数。之后修改行程，建议会被清除。';
 
   @override
+  String get packingAnalysisConfirmBodyFree =>
+      'AI 会依这趟旅行建议要带的衣物，目前免费。之后修改行程，建议会被清除。';
+
+  @override
+  String get packingAnalysisConfirmActionFree => '免费分析';
+
+  @override
   String packingAnalysisConfirmAction(int cost) {
     return '使用 $cost 点分析';
   }
@@ -1790,6 +1987,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get packingAnalysisOutcomeUnknown => '无法确认打包建议是否已完成。请稍后回来查看，再决定是否重试。';
+
+  @override
+  String get packingAnalysisTripChanged => '准备建议时行程有变动，点数已退回，请再试一次。';
+
+  @override
+  String get packingAnalysisCleared =>
+      '先前取得的打包建议已因行程变更而清除。如需新的建议，请再点一次“获取 AI 建议”。';
 
   @override
   String recommendedSelectedCount(int recommended, int selected) {
@@ -1930,7 +2134,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String aiConsentBody(String provider) {
-    return '为了分析衣物、生成试穿图和规划穿搭，Uwearis 会把你提供的照片（衣物照、身形与脸部参考照、Match a Look 参考照）以及相关数据（衣物信息、身高体重、温度偏好、行程的地点、日期与天气）发送给第三方 AI 服务供应商（目前为 $provider）处理。你可以随时在 App 里删除照片或账号。';
+    return '为了分析衣物、生成试穿图、规划穿搭和在助理中回复你，Uwearis 会把你提供的照片（衣物照、身形与脸部参考照、Match a Look 参考照）、你发给助理的消息，以及相关数据（衣物信息、身高体重、温度偏好、行程的地点、日期与天气）发送给第三方 AI 服务供应商（目前为 $provider）处理。你可以随时在 App 里删除照片或账号。';
   }
 
   @override
@@ -2064,6 +2268,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get unknownLocation => '未知地點';
+
+  @override
+  String get currentLocation => '当前位置';
+
+  @override
+  String get tokyoMetropolis => '东京都';
+
+  @override
+  String get weatherDataAttribution => '天气数据由 Open-Meteo.com 提供';
 
   @override
   String get homeHeaderDatePattern => 'M月d日 EEEE';
@@ -2238,6 +2451,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tripOutfitGenerationInProgress => 'Uwearis 正在为这趟旅行搭配穿搭，请稍候。';
 
   @override
+  String get tripChangedDuringOutfitGeneration => '搭配穿搭时行程有变动，点数已退回，请再试一次。';
+
+  @override
+  String get tripOutfitGenerateOutcomeUnknown =>
+      '无法确认穿搭建议是否已完成。请稍后回来查看，再决定是否重试。';
+
+  @override
   String get savedOutfitUnavailable => '这套穿搭有衣物已从衣柜删除。';
 
   @override
@@ -2333,6 +2553,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pointsOneTimeNote => 'Plus 每月自动续订，可随时取消。';
 
   @override
+  String get pointsRefundNoteApple => '购买由 Apple 收款，如需退款请向 Apple 申请。';
+
+  @override
+  String get pointsRefundNoteGoogle =>
+      '购买由 Google Play 收款，如需退款请向 Google Play 申请。';
+
+  @override
   String get pointsHowItWorks => '点数如何运作';
 
   @override
@@ -2401,6 +2628,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get insufficientPointsNoGrant => '点数不足。订阅 Uwearis Plus 每天都能获得点数。';
 
   @override
+  String insufficientPointsNeeded(int count, String time) {
+    return '点数不足：这次需要 $count 点，$time 会发放新的点数。';
+  }
+
+  @override
+  String insufficientPointsNeededNoGrant(int count) {
+    return '点数不足：这次需要 $count 点。订阅 Uwearis Plus 每天都能获得点数。';
+  }
+
+  @override
   String pointsRemaining(String balance) {
     return '剩余 $balance 点';
   }
@@ -2421,6 +2658,13 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get flatLayOfferBodyNoBalance =>
       '这张照片看起来是穿在身上拍的。平铺图只呈现这件单品，放在衣橱里更清楚，试穿效果也更好。需要使用点数。';
+
+  @override
+  String get flatLayOfferBodyFree =>
+      '这张照片看起来是穿在身上拍的。平铺图只呈现这件单品，放在衣橱里更清楚，试穿效果也更好。目前免费。';
+
+  @override
+  String get flatLayCreateActionFree => '免费生成';
 
   @override
   String flatLayNotEnoughPointsBody(int cost, int balance) {
@@ -2510,6 +2754,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get pointsCostFree => '免费';
+
+  @override
   String get pointsActionMatchLookReference => 'Match a Look 参考照分析';
 
   @override
@@ -2520,6 +2767,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pointsActionTripPacking => '旅行行李分析';
+
+  @override
+  String get pointsActionAssistantMessage => 'AI 助理訊息';
 
   @override
   String get pointsActionOther => 'AI 功能';
@@ -2537,6 +2787,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pointsKindOther => '点数变动';
+
+  @override
+  String get pointsKindPurchase => '购买点数';
+
+  @override
+  String get pointsKindPurchaseReversal => '购买退款扣回';
 
   @override
   String get pointsActivityTitle => '点数记录';
@@ -2937,6 +3193,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get virtualModelGenerateFreeConfirmBody => '這次免費。只有第一次生成免費，之後生成需使用點數。';
 
   @override
+  String get virtualModelGenerateFreeNowConfirmBody => '產生虛擬模特兒目前免費。';
+
+  @override
   String virtualModelGeneratePointsConfirmTitle(int count) {
     return '要使用 $count 點嗎？';
   }
@@ -2984,6 +3243,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get virtualModelGenerateFailed => '虛擬模特兒生成失敗，請稍後再試。';
 
   @override
+  String get virtualModelGenerateOutcomeUnknown =>
+      '無法確認虛擬模特兒是否已生成完成。請稍後回來查看，再決定是否重試。';
+
+  @override
+  String get virtualModelSuperseded => '這個虛擬模特兒已被較新的生成取代，現在顯示的是最新的模特兒。';
+
+  @override
+  String get virtualModelReferenceChanged => '生成期間照片或身形資料有變動，結果未保存，已退回，請再試一次。';
+
+  @override
   String get generateTryOnImageTitle => '生成 AI 試穿圖';
 
   @override
@@ -3014,7 +3283,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get outfitInsights => '穿搭分析';
 
   @override
-  String get outfitCalendar => '穿搭日曆';
+  String get outfitSchedule => '穿搭排程';
 
   @override
   String get wardrobeInsights => '衣櫃洞察';
@@ -3171,7 +3440,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get deleteAccountConfirmBody =>
-      '這將永久刪除您的帳號與所有資料——穿搭、衣物、照片與偏好設定，且無法復原。點數也會全部清空，即使用同一個帳號重新註冊也不會恢復，新手點數也不會重新計算。';
+      '這將永久刪除您的帳號與所有資料——穿搭、衣物、照片與偏好設定，且無法復原。點數也會全部清空，即使用同一個帳號重新註冊也不會恢復，新手點數也不會重新計算。\n\n刪除帳號不會取消 App Store／Google Play 的訂閱，請先到商店取消。';
 
   @override
   String get deletingAccountEllipsis => '刪除帳號中…';
@@ -3525,7 +3794,180 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get navTrips => '行程';
 
   @override
-  String get quickActions => '快速操作';
+  String get assistantTitle => '助理';
+
+  @override
+  String get assistantGreeting => '需要我幫你什麼？';
+
+  @override
+  String get assistantStyleOutfit => '搭配一套穿搭';
+
+  @override
+  String get assistantScheduleOutfit => '安排穿搭';
+
+  @override
+  String get assistantPrepareTrip => '準備旅行';
+
+  @override
+  String get assistantAddGarment => '新增衣物';
+
+  @override
+  String get assistantInsights => '分析';
+
+  @override
+  String get assistantInputHint => '問問 Uwearis…';
+
+  @override
+  String get assistantSend => '傳送';
+
+  @override
+  String get assistantVoiceInput => '語音輸入';
+
+  @override
+  String get assistantVoiceComingSoon => '語音輸入功能即將推出。';
+
+  @override
+  String get assistantHistory => '對話紀錄';
+
+  @override
+  String get assistantNewConversation => '新對話';
+
+  @override
+  String get assistantHistoryEmpty => '還沒有對話。';
+
+  @override
+  String get assistantHistoryCurrent => '目前對話';
+
+  @override
+  String get assistantDeleteConversationTitle => '刪除對話？';
+
+  @override
+  String get assistantDeleteConversationBody => '這段對話會被刪除。今天已用掉的免費次數不會恢復。';
+
+  @override
+  String get assistantDeleteConversationFailed => '無法刪除對話，請再試一次。';
+
+  @override
+  String get assistantHistoryLoadFailed => '無法載入對話。';
+
+  @override
+  String get assistantStop => '停止';
+
+  @override
+  String get assistantReplying => '回覆中';
+
+  @override
+  String get assistantReplyInterrupted => '回覆中斷';
+
+  @override
+  String get assistantReplyIncomplete => '回覆未完成';
+
+  @override
+  String get assistantSendFailed => '傳送失敗，請再試一次。';
+
+  @override
+  String get assistantReplyFailed => '助理沒有回覆，這則不計次數。';
+
+  @override
+  String get assistantReplyTimedOut => '回覆逾時，請再試一次。';
+
+  @override
+  String get assistantPaused => '助理暫停服務中，舊的對話仍可閱讀。';
+
+  @override
+  String get assistantBusy => '助理忙碌中，請稍後再試。';
+
+  @override
+  String get assistantRateLimited => '訊息太頻繁，請稍後再試。';
+
+  @override
+  String get assistantReplyInProgress => '上一則回覆還在產生中，請稍後再試。';
+
+  @override
+  String assistantFreeMessagesLeft(int count) {
+    return '今天還有 $count 則免費';
+  }
+
+  @override
+  String assistantMessageCost(int count) {
+    return '每則 $count 點';
+  }
+
+  @override
+  String assistantPointsUsed(int count) {
+    return '使用 $count 點';
+  }
+
+  @override
+  String get assistantOpenCloset => '前往衣櫃';
+
+  @override
+  String get assistantOpenGarment => '查看單品';
+
+  @override
+  String get assistantOpenAddGarment => '新增衣物';
+
+  @override
+  String get assistantOpenOutfits => '前往穿搭';
+
+  @override
+  String get assistantOpenOutfit => '查看穿搭';
+
+  @override
+  String get assistantOpenCreateOutfit => '建立造型';
+
+  @override
+  String get assistantOpenDailyOutfit => '查看今日穿搭';
+
+  @override
+  String get assistantOpenTrips => '前往行程';
+
+  @override
+  String get assistantOpenTrip => '查看行程';
+
+  @override
+  String get assistantOpenMatchLook => '比對穿搭';
+
+  @override
+  String get assistantOpenWardrobeInsights => '查看衣櫃洞察';
+
+  @override
+  String get assistantOpenPoints => '查看點數';
+
+  @override
+  String get assistantOpenProfile => '前往個人穿搭檔案';
+
+  @override
+  String get assistantOutfitUnavailable => '這套穿搭已不存在。';
+
+  @override
+  String get assistantActionRunning => '執行中…';
+
+  @override
+  String get assistantActionSucceeded => '已完成';
+
+  @override
+  String get assistantActionCancelled => '已取消';
+
+  @override
+  String get assistantActionExpired => '已過期';
+
+  @override
+  String get assistantActionFailed => '無法完成，請再試一次';
+
+  @override
+  String assistantActionCost(int count) {
+    return '將使用 $count 點';
+  }
+
+  @override
+  String get agentStatusNewSuggestion => '有新建議';
+
+  @override
+  String get agentStatusWorking => '處理中';
+
+  @override
+  String get agentStatusReady => '已完成';
 
   @override
   String get quickActionAddClothing => '新增衣物';
@@ -3559,6 +4001,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get matchALookFailed => '無法比對這張照片，請再試一次。';
+
+  @override
+  String get matchALookUploadExpired =>
+      '這張照片先前的上傳已失效，重新開始會算作一次新的 Match a Look。';
+
+  @override
+  String get featureTemporarilyDisabled => '此功能暫時停用，未扣除任何點數，請稍後再試。';
 
   @override
   String get matchALookNoPerson => '這張照片中找不到人物，請換一張試試。';
@@ -3956,9 +4405,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get showHiddenGarments => '顯示已隱藏的單品';
-
-  @override
-  String get hideHiddenGarments => '不顯示已隱藏的單品';
 
   @override
   String get closetAnalysisFailed => '分析失敗，請再試一次。';
@@ -4553,6 +4999,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
       'AI 會依這趟旅行建議要帶的衣物，會使用點數。之後修改行程，建議會被清除。';
 
   @override
+  String get packingAnalysisConfirmBodyFree =>
+      'AI 會依這趟旅行建議要帶的衣物，目前免費。之後修改行程，建議會被清除。';
+
+  @override
+  String get packingAnalysisConfirmActionFree => '免費分析';
+
+  @override
   String packingAnalysisConfirmAction(int cost) {
     return '使用 $cost 點分析';
   }
@@ -4576,6 +5029,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get packingAnalysisOutcomeUnknown => '無法確認打包建議是否已完成。請稍後回來查看，再決定是否重試。';
+
+  @override
+  String get packingAnalysisTripChanged => '準備建議時行程有變動，點數已退回，請再試一次。';
+
+  @override
+  String get packingAnalysisCleared =>
+      '先前取得的打包建議已因行程變更而清除。如需新的建議，請再點一次「取得 AI 建議」。';
 
   @override
   String recommendedSelectedCount(int recommended, int selected) {
@@ -4716,7 +5176,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String aiConsentBody(String provider) {
-    return '為了分析衣物、生成試穿圖和規劃穿搭，Uwearis 會把你提供的照片（衣物照、身形與臉部參考照、Match a Look 參考照）以及相關資料（衣物資訊、身高體重、溫度偏好、行程的地點、日期與天氣）傳送給第三方 AI 服務供應商（目前為 $provider）處理。你可以隨時在 App 裡刪除照片或帳號。';
+    return '為了分析衣物、生成試穿圖、規劃穿搭和在助理中回覆你，Uwearis 會把你提供的照片（衣物照、身形與臉部參考照、Match a Look 參考照）、你傳給助理的訊息，以及相關資料（衣物資訊、身高體重、溫度偏好、行程的地點、日期與天氣）傳送給第三方 AI 服務供應商（目前為 $provider）處理。你可以隨時在 App 裡刪除照片或帳號。';
   }
 
   @override
@@ -4850,6 +5310,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get unknownLocation => '未知地點';
+
+  @override
+  String get currentLocation => '目前位置';
+
+  @override
+  String get tokyoMetropolis => '東京都';
+
+  @override
+  String get weatherDataAttribution => '天氣資料由 Open-Meteo.com 提供';
 
   @override
   String get homeHeaderDatePattern => 'M月d日 EEEE';
@@ -5024,6 +5493,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tripOutfitGenerationInProgress => 'Uwearis 正在為這趟旅行搭配穿搭，請稍候。';
 
   @override
+  String get tripChangedDuringOutfitGeneration => '搭配穿搭時行程有變動，點數已退回，請再試一次。';
+
+  @override
+  String get tripOutfitGenerateOutcomeUnknown =>
+      '無法確認穿搭建議是否已完成。請稍後回來查看，再決定是否重試。';
+
+  @override
   String get savedOutfitUnavailable => '這套穿搭有衣物已從衣櫃刪除。';
 
   @override
@@ -5119,6 +5595,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get pointsOneTimeNote => 'Plus 每月自動續訂，可隨時取消。';
 
   @override
+  String get pointsRefundNoteApple => '購買由 Apple 收款，如需退款請向 Apple 申請。';
+
+  @override
+  String get pointsRefundNoteGoogle =>
+      '購買由 Google Play 收款，如需退款請向 Google Play 申請。';
+
+  @override
   String get pointsHowItWorks => '點數如何運作';
 
   @override
@@ -5187,6 +5670,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get insufficientPointsNoGrant => '點數不足。訂閱 Uwearis Plus 每天都能獲得點數。';
 
   @override
+  String insufficientPointsNeeded(int count, String time) {
+    return '點數不足：這次需要 $count 點，$time 會發放新的點數。';
+  }
+
+  @override
+  String insufficientPointsNeededNoGrant(int count) {
+    return '點數不足：這次需要 $count 點。訂閱 Uwearis Plus 每天都能獲得點數。';
+  }
+
+  @override
   String pointsRemaining(String balance) {
     return '剩餘 $balance 點';
   }
@@ -5207,6 +5700,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get flatLayOfferBodyNoBalance =>
       '這張照片看起來是穿在身上拍的。平放圖只呈現這件單品，放在衣櫥裡更清楚，試穿效果也更好。需要使用點數。';
+
+  @override
+  String get flatLayOfferBodyFree =>
+      '這張照片看起來是穿在身上拍的。平放圖只呈現這件單品，放在衣櫥裡更清楚，試穿效果也更好。目前免費。';
+
+  @override
+  String get flatLayCreateActionFree => '免費產生';
 
   @override
   String flatLayNotEnoughPointsBody(int cost, int balance) {
@@ -5296,6 +5796,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get pointsCostFree => '免費';
+
+  @override
   String get pointsActionMatchLookReference => 'Match a Look 參考照分析';
 
   @override
@@ -5306,6 +5809,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pointsActionTripPacking => '旅行行李分析';
+
+  @override
+  String get pointsActionAssistantMessage => 'AI 助理訊息';
 
   @override
   String get pointsActionOther => 'AI 功能';
@@ -5323,6 +5829,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get pointsKindOther => '點數變動';
+
+  @override
+  String get pointsKindPurchase => '購買點數';
+
+  @override
+  String get pointsKindPurchaseReversal => '購買退款扣回';
 
   @override
   String get pointsActivityTitle => '點數紀錄';

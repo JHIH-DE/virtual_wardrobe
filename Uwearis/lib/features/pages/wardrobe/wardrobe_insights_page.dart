@@ -7,13 +7,9 @@ import 'package:intl/intl.dart' show NumberFormat;
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
-import '../../../core/providers/garments_provider.dart';
 import '../../../core/providers/unstyled_garments_provider.dart';
 import '../../../core/providers/wardrobe_insights_provider.dart';
-import '../../../core/services/api_exception.dart';
 import '../../../core/services/auth_handler.dart';
-import '../../../core/services/base_service.dart';
-import '../../../core/services/garment_service.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/route_observer.dart';
@@ -36,7 +32,7 @@ import '../../widgets/garment/garment_image.dart';
 import '../../widgets/garment/garment_list_card.dart';
 import 'garment_details_page.dart';
 
-/// Wardrobe Insights (opened from My Closet's toolbar): read-only counts of
+/// Wardrobe Insights (opened from the assistant): read-only counts of
 /// the whole wardrobe. Shares data with My Closet, never its UI state — the
 /// category picked here is this page's own.
 class WardrobeInsightsPage extends ConsumerStatefulWidget {
@@ -144,50 +140,15 @@ class _WardrobeInsightsPageState extends ConsumerState<WardrobeInsightsPage>
     }
   }
 
-  /// Garment Details needs the whole garment: the loaded closet's copy, or
-  /// one read by id. Only the tap reads it.
   Future<void> _openGarment(UnstyledGarment item) async {
     if (_openingGarment) return;
     _openingGarment = true;
     try {
-      final closet = ref.exists(garmentsProvider)
-          ? ref.read(garmentsProvider).value
-          : null;
-      final cached = closet
-          ?.where((g) => g.id == item.id && !g.isDeleted)
-          .firstOrNull;
-      final garment = cached ?? await GarmentService().getGarment(item.id);
-      if (!mounted) return;
-      if (garment.isDeleted) {
-        _garmentUnavailable();
-        return;
-      }
-      await GarmentDetailsPage.open(
+      await GarmentDetailsPage.openById(
         context,
         ref,
-        garment,
-        announceDelete: true,
-      );
-    } on AuthExpiredException {
-      if (mounted) await AuthExpiredHandler.handle(context);
-    } on SessionChangedException {
-      return;
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      if (e.statusCode == 404) {
-        _garmentUnavailable();
-      } else {
-        showAppSnackBar(
-          context,
-          apiErrorMessage(_l10n, e, fallback: _l10n.failedToLoadGarments),
-        );
-      }
-    } catch (e) {
-      debugLog('WardrobeInsightsPage: failed to load garment ${item.id}: $e');
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        apiErrorMessage(_l10n, e, fallback: _l10n.failedToLoadGarments),
+        item.id,
+        onUnavailable: _garmentUnavailable,
       );
     } finally {
       _openingGarment = false;

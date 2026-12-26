@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/providers/trip_detail_provider.dart';
+import 'package:uwearis/core/services/auth_storage.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/trip_outfit.dart';
 
@@ -70,6 +72,45 @@ void main() {
     });
     return (client: client, calls: () => calls, log: log);
   }
+
+  group('reloadAfterUnknownGenerate', () {
+    for (final (name, outfit, before, dropped) in [
+      ('a new AI outfit: the run landed', _outfit(1, [1]), <int>{}, true),
+      (
+        'only a new saved outfit proves nothing',
+        {
+          ..._outfit(1, [1]),
+          'source': 'saved_outfit',
+        },
+        <int>{},
+        false,
+      ),
+      ('an AI outfit it already had', _outfit(1, [1]), {1}, false),
+    ]) {
+      test('$name → kept key ${dropped ? 'dropped' : 'kept'}', () async {
+        SharedPreferences.setMockInitialValues({});
+        final slot =
+            'trip_ai_pending_${await AuthStorage.getUserId() ?? '-'}_7_outfits_more';
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(slot, '{"key":"k","at":0}');
+        final mock = mockCollection(() => _collection(outfits: [outfit]));
+        await http.runWithClient(() async {
+          final container = ProviderContainer();
+          addTearDown(container.dispose);
+          final sub = container.listen(tripDetailProvider(7), (_, _) {});
+          addTearDown(sub.close);
+          await container.read(tripDetailProvider(7).future);
+          await container
+              .read(tripDetailProvider(7).notifier)
+              .reloadAfterUnknownGenerate(
+                TripOutfitGenerateMode.more,
+                before: before,
+              );
+        }, () => mock.client);
+        expect(prefs.containsKey(slot), !dropped);
+      });
+    }
+  });
 
   test('the first load adds fitting saved outfits; a plain reload only '
       're-reads, a sync reload adds them again', () {

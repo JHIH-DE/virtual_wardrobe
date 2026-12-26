@@ -2818,6 +2818,41 @@ void main() {
     }, () => client);
   });
 
+  testWidgets('edit mode: a closet analysis whose reply is lost says the '
+      'outcome is unknown, not that it failed', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'POST' &&
+          request.url.path.endsWith('/closet-analysis')) {
+        throw http.ClientException('connection reset');
+      }
+      return jsonResponse(envelope({'items': []}));
+    });
+
+    await http.runWithClient(() async {
+      useTallSurface(tester);
+      const garment = Garment(
+        id: 502,
+        name: 'Grey Hoodie',
+        category: GarmentCategory.top,
+        subCategory: 'Hoodie',
+        uploadUrl: '',
+        objectName: '',
+        imageUrl: '',
+      );
+      await pumpApp(tester, const GarmentDetailsPage(initialGarment: garment));
+      await tester.pump();
+      await tester.pump();
+
+      await openAnalysisSheet(tester);
+
+      expect(
+        find.textContaining("We couldn't confirm whether the AI analysis"),
+        findsOneWidget,
+      );
+      expect(find.text("Couldn't analyze — please try again."), findsNothing);
+    }, () => client);
+  });
+
   group('edit mode auto-save', () {
     const shirt = Garment(
       id: 9401,

@@ -13,6 +13,7 @@ import '../../../core/providers/style_taste_provider.dart';
 import '../../../core/providers/temperature_coverage_provider.dart';
 import '../../../core/services/api_exception.dart';
 import '../../../core/services/auth_handler.dart';
+import '../../../core/utils/api_error_text.dart' show featureDisabledErrorCode;
 import '../../../data/style_taste.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../l10n/style_taste_dimension_localization.dart';
@@ -31,8 +32,15 @@ import '../../widgets/outfit/temperature_coverage_card.dart';
 /// 503: a recent analysis failed and the backend won't retry it for a while.
 const _retryLaterErrorCode = 'STYLE_TASTE_RETRY_LATER';
 
-bool _isRetryLater(Object error) =>
-    error is ApiException && error.errorCode == _retryLaterErrorCode;
+/// Answers where retrying right away can't help (no Retry button), or null.
+String? _notNowMessage(AppLocalizations l10n, Object error) {
+  if (error is! ApiException) return null;
+  return switch (error.errorCode) {
+    _retryLaterErrorCode => l10n.outfitInsightsRetryLater,
+    featureDisabledErrorCode => l10n.featureTemporarilyDisabled,
+    _ => null,
+  };
+}
 
 class OutfitInsightsPage extends ConsumerStatefulWidget {
   const OutfitInsightsPage({super.key});
@@ -112,8 +120,8 @@ class _OutfitInsightsPageState extends ConsumerState<OutfitInsightsPage> {
       error: (e, _) => [
         ErrorStateWidget(
           error: e,
-          message: _isRetryLater(e) ? l10n.outfitInsightsRetryLater : null,
-          onRetry: _isRetryLater(e)
+          message: _notNowMessage(l10n, e),
+          onRetry: _notNowMessage(l10n, e) != null
               ? null
               : () => ref.read(styleTasteProfileProvider.notifier).refresh(),
         ),

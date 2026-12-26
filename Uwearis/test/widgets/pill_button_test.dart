@@ -27,13 +27,31 @@ void main() {
       .map((b) => b.decoration)
       .whereType<BoxDecoration>();
 
-  BoxDecoration? outline(WidgetTester tester) =>
-      pillBoxes(tester).where((d) => d.border != null).firstOrNull;
+  Color? glassFill(WidgetTester tester) =>
+      pillBoxes(tester).map((d) => d.color).nonNulls.firstOrNull;
 
-  BoxDecoration? shadowBox(WidgetTester tester) =>
-      pillBoxes(tester).where((d) => d.boxShadow != null).firstOrNull;
+  Iterable<CustomPaint> pillPaints(WidgetTester tester) =>
+      tester.widgetList<CustomPaint>(
+        find.descendant(
+          of: find.byType(PillButton),
+          matching: find.byType(CustomPaint),
+        ),
+      );
 
-  testWidgets('enabled: light pill, dark label, hairline and shadow; taps '
+  // The glass rim and the outer shadow are painted, not decorated.
+  bool hasRim(WidgetTester tester) =>
+      pillPaints(tester).any((p) => p.foregroundPainter != null);
+  bool hasShadow(WidgetTester tester) =>
+      pillPaints(tester).any((p) => p.painter != null);
+
+  BackdropFilter blur(WidgetTester tester) => tester.widget<BackdropFilter>(
+    find.descendant(
+      of: find.byType(PillButton),
+      matching: find.byType(BackdropFilter),
+    ),
+  );
+
+  testWidgets('enabled: frosted glass, accent label, rim and shadow; taps '
       'fire onPressed', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
@@ -48,18 +66,12 @@ void main() {
 
     expect(find.text('Complete with AI'), findsOneWidget);
     expect(find.byIcon(Icons.auto_awesome), findsOneWidget);
-    expect(fillColor(tester), AppColors.pillFill);
-    expect(labelColor(tester, 'Complete with AI'), AppColors.pillForeground);
-    final box = outline(tester)!;
-    expect((box.border! as Border).top.color, AppColors.borderSubtle);
-    expect(shadowBox(tester)!.boxShadow!.single.color, AppColors.shadowFaint);
-    final blur = tester.widget<BackdropFilter>(
-      find.descendant(
-        of: find.byType(PillButton),
-        matching: find.byType(BackdropFilter),
-      ),
-    );
-    expect(blur.enabled, isTrue);
+    expect(fillColor(tester), Colors.transparent);
+    expect(glassFill(tester), AppColors.pillFill);
+    expect(labelColor(tester, 'Complete with AI'), AppColors.accent);
+    expect(hasRim(tester), isTrue);
+    expect(hasShadow(tester), isTrue);
+    expect(blur(tester).enabled, isTrue);
 
     await tester.tap(find.byType(PillButton));
     expect(taps, 1);
@@ -80,7 +92,9 @@ void main() {
     );
     expect(fillColor(tester), AppColors.primary);
     expect(labelColor(tester, 'Shop'), AppColors.textOnPrimary);
-    expect(outline(tester), isNull);
+    expect(glassFill(tester), isNull);
+    expect(hasRim(tester), isFalse);
+    expect(blur(tester).enabled, isFalse);
   });
 
   testWidgets('disabled: grey fill and hint label; taps are ignored', (
@@ -173,7 +187,7 @@ void main() {
     );
     expect(
       tester.widget<Icon>(find.byIcon(Icons.bar_chart_rounded)).color,
-      AppColors.pillForeground,
+      AppColors.accent,
     );
     expect(
       tester.getCenter(find.byIcon(Icons.bar_chart_rounded)).dx,
@@ -181,7 +195,9 @@ void main() {
     );
   });
 
-  testWidgets('Increase Contrast: the hairline passes 3:1', (tester) async {
+  testWidgets('Increase Contrast: opaque fill, no blur, rim kept', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -200,10 +216,9 @@ void main() {
         ),
       ),
     );
-    expect(
-      (outline(tester)!.border! as Border).top.color,
-      AppColors.glassRimHighContrast,
-    );
     expect(fillColor(tester), AppColors.surface);
+    expect(glassFill(tester), isNull);
+    expect(blur(tester).enabled, isFalse);
+    expect(hasRim(tester), isTrue);
   });
 }

@@ -1,0 +1,683 @@
+/// `/assistant` (backend docs/requirements/assistant_api.md). Parsing is
+/// lenient everywhere: the backend adds card types, screens, actions and
+/// statuses over time, and an older build must skip what it doesn't know
+/// instead of failing the whole message.
+library;
+
+int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : null);
+
+String? _string(Object? v) => v is String ? v : null;
+
+String? _nonEmpty(Object? v) => v is String && v.isNotEmpty ? v : null;
+
+DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v) : null;
+
+Map<String, dynamic>? _map(Object? v) => v is Map<String, dynamic> ? v : null;
+
+List<Map<String, dynamic>> _maps(Object? v) =>
+    v is List ? v.whereType<Map<String, dynamic>>().toList() : const [];
+
+class AssistantConversation {
+  final int id;
+  final String? title;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  const AssistantConversation({
+    required this.id,
+    this.title,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  static AssistantConversation? fromJson(Map<String, dynamic> json) {
+    final id = _int(json['id']);
+    if (id == null) return null;
+    return AssistantConversation(
+      id: id,
+      title: _nonEmpty(json['title']),
+      createdAt: _time(json['created_at']),
+      updatedAt: _time(json['updated_at']),
+    );
+  }
+}
+
+class AssistantConversationPage {
+  final List<AssistantConversation> items;
+  final int total;
+  final int page;
+  final int size;
+
+  const AssistantConversationPage({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.size,
+  });
+
+  bool get hasMore => page * size < total;
+
+  factory AssistantConversationPage.fromJson(Map<String, dynamic> json) {
+    return AssistantConversationPage(
+      items: _maps(json['items'])
+          .map(AssistantConversation.fromJson)
+          .whereType<AssistantConversation>()
+          .toList(),
+      total: _int(json['total']) ?? 0,
+      page: _int(json['page']) ?? 1,
+      size: _int(json['size']) ?? 0,
+    );
+  }
+}
+
+enum AssistantRole {
+  user('user'),
+  model('model');
+
+  final String apiValue;
+  const AssistantRole(this.apiValue);
+
+  static AssistantRole? fromApiValue(Object? value) {
+    for (final role in values) {
+      if (role.apiValue == value) return role;
+    }
+    return null;
+  }
+}
+
+enum AssistantMessageStatus {
+  streaming('streaming'),
+  complete('complete'),
+  interrupted('interrupted'),
+  failed('failed'),
+
+  /// A status added after this build.
+  unknown('');
+
+  final String apiValue;
+  const AssistantMessageStatus(this.apiValue);
+
+  static AssistantMessageStatus fromApiValue(Object? value) {
+    for (final status in values) {
+      if (status != unknown && status.apiValue == value) return status;
+    }
+    return unknown;
+  }
+}
+
+class AssistantMessage {
+  final int id;
+  final AssistantRole role;
+  final String text;
+  final AssistantMessageStatus status;
+  final String? errorCode;
+  final String? clientMessageId;
+  final int? replyToMessageId;
+
+  /// Only on user messages: what sending it cost.
+  final int pointsCharged;
+  final List<AssistantCard> cards;
+  final DateTime? createdAt;
+
+  const AssistantMessage({
+    required this.id,
+    required this.role,
+    required this.text,
+    required this.status,
+    this.errorCode,
+    this.clientMessageId,
+    this.replyToMessageId,
+    this.pointsCharged = 0,
+    this.cards = const [],
+    this.createdAt,
+  });
+
+  /// Null for a message without an id or with a role this build doesn't know.
+  static AssistantMessage? fromJson(Map<String, dynamic> json) {
+    final id = _int(json['id']);
+    final role = AssistantRole.fromApiValue(json['role']);
+    if (id == null || role == null) return null;
+    return AssistantMessage(
+      id: id,
+      role: role,
+      text: _string(json['text']) ?? '',
+      status: AssistantMessageStatus.fromApiValue(json['status']),
+      errorCode: _nonEmpty(json['error_code']),
+      clientMessageId: _nonEmpty(json['client_message_id']),
+      replyToMessageId: _int(json['reply_to_message_id']),
+      pointsCharged: _int(json['points_charged']) ?? 0,
+      cards: AssistantCard.listFromJson(json['cards']),
+      createdAt: _time(json['created_at']),
+    );
+  }
+
+  /// A reply being streamed, or a sent message, is patched in place.
+  AssistantMessage copyWith({
+    int? id,
+    String? text,
+    AssistantMessageStatus? status,
+    String? errorCode,
+    bool clearErrorCode = false,
+    int? replyToMessageId,
+    int? pointsCharged,
+    List<AssistantCard>? cards,
+  }) {
+    return AssistantMessage(
+      id: id ?? this.id,
+      role: role,
+      text: text ?? this.text,
+      status: status ?? this.status,
+      errorCode: clearErrorCode ? null : (errorCode ?? this.errorCode),
+      clientMessageId: clientMessageId,
+      replyToMessageId: replyToMessageId ?? this.replyToMessageId,
+      pointsCharged: pointsCharged ?? this.pointsCharged,
+      cards: cards ?? this.cards,
+      createdAt: createdAt,
+    );
+  }
+}
+
+/// One page of a conversation, newest first.
+class AssistantMessagePage {
+  final List<AssistantMessage> items;
+  final bool hasMore;
+
+  const AssistantMessagePage({required this.items, required this.hasMore});
+
+  /// The `before_id` for the next (older) page.
+  int? get nextBeforeId => hasMore && items.isNotEmpty ? items.last.id : null;
+
+  factory AssistantMessagePage.fromJson(Map<String, dynamic> json) {
+    return AssistantMessagePage(
+      items: _maps(
+        json['items'],
+      ).map(AssistantMessage.fromJson).whereType<AssistantMessage>().toList(),
+      hasMore: json['has_more'] == true,
+    );
+  }
+}
+
+/// A signed image URL and the stable key the image cache stores it under.
+class AssistantImage {
+  final String url;
+  final String? cacheKey;
+
+  const AssistantImage({required this.url, this.cacheKey});
+
+  static AssistantImage? fromJson(Object? urlValue, Object? cacheKeyValue) {
+    final url = _nonEmpty(urlValue);
+    if (url == null) return null;
+    return AssistantImage(url: url, cacheKey: _nonEmpty(cacheKeyValue));
+  }
+}
+
+class AssistantGarment {
+  final int id;
+  final String? name;
+  final String? category;
+  final String? color;
+  final AssistantImage? image;
+
+  const AssistantGarment({
+    required this.id,
+    this.name,
+    this.category,
+    this.color,
+    this.image,
+  });
+
+  static AssistantGarment? fromJson(Map<String, dynamic> json) {
+    final id = _int(json['id']);
+    if (id == null) return null;
+    return AssistantGarment(
+      id: id,
+      name: _nonEmpty(json['name']),
+      category: _nonEmpty(json['category']),
+      color: _nonEmpty(json['color']),
+      image: AssistantImage.fromJson(
+        json['image_url'],
+        json['image_cache_key'],
+      ),
+    );
+  }
+}
+
+class AssistantOutfit {
+  final int id;
+  final int groupId;
+  final String? name;
+  final List<int> garmentIds;
+
+  /// The try-on photo; null for a manual outfit, which shows [garmentImages]
+  /// as a collage.
+  final AssistantImage? image;
+  final List<AssistantImage> garmentImages;
+
+  const AssistantOutfit({
+    required this.id,
+    required this.groupId,
+    this.name,
+    this.garmentIds = const [],
+    this.image,
+    this.garmentImages = const [],
+  });
+
+  static AssistantOutfit? fromJson(Map<String, dynamic> json) {
+    final id = _int(json['id']);
+    final groupId = _int(json['group_id']);
+    if (id == null || groupId == null) return null;
+    final ids = json['garment_ids'];
+    return AssistantOutfit(
+      id: id,
+      groupId: groupId,
+      name: _nonEmpty(json['name']),
+      garmentIds: ids is List
+          ? ids.map(_int).whereType<int>().toList()
+          : const [],
+      image: AssistantImage.fromJson(
+        json['image_url'],
+        json['image_cache_key'],
+      ),
+      garmentImages: _maps(json['garment_images'])
+          .map(
+            (m) =>
+                AssistantImage.fromJson(m['image_url'], m['image_cache_key']),
+          )
+          .whereType<AssistantImage>()
+          .toList(),
+    );
+  }
+}
+
+/// The App screens a navigate card can open.
+enum AssistantScreen {
+  closet('closet'),
+  garmentDetail('garment_detail'),
+  addGarment('add_garment'),
+  outfits('outfits'),
+  outfitDetail('outfit_detail'),
+  createOutfit('create_outfit'),
+  dailyOutfit('daily_outfit'),
+  trips('trips'),
+  tripDetail('trip_detail'),
+  matchLook('match_look'),
+  wardrobeInsights('wardrobe_insights'),
+  points('points'),
+  profile('profile');
+
+  final String apiValue;
+  const AssistantScreen(this.apiValue);
+
+  static AssistantScreen? fromApiValue(Object? value) {
+    for (final screen in values) {
+      if (screen.apiValue == value) return screen;
+    }
+    return null;
+  }
+}
+
+enum AssistantActionKind {
+  tryOn('try_on'),
+  outfitAdvice('outfit_advice'),
+  dailyGenerate('daily_generate'),
+  pinDailyOutfit('pin_daily_outfit'),
+  addSavedOutfitToTrip('add_saved_outfit_to_trip'),
+  addToSuitcase('add_to_suitcase'),
+  updateGarment('update_garment');
+
+  final String apiValue;
+  const AssistantActionKind(this.apiValue);
+
+  static AssistantActionKind? fromApiValue(Object? value) {
+    for (final kind in values) {
+      if (kind.apiValue == value) return kind;
+    }
+    return null;
+  }
+}
+
+enum AssistantActionStatus {
+  pending('pending'),
+  processing('processing'),
+  succeeded('succeeded'),
+  failed('failed'),
+  cancelled('cancelled'),
+  expired('expired'),
+
+  /// A status added after this build: shown without buttons.
+  unknown('');
+
+  final String apiValue;
+  const AssistantActionStatus(this.apiValue);
+
+  static AssistantActionStatus fromApiValue(Object? value) {
+    for (final status in values) {
+      if (status != unknown && status.apiValue == value) return status;
+    }
+    return unknown;
+  }
+
+  /// Confirm is offered: a pending proposal, or a failed one tried again
+  /// with a new key.
+  bool get canConfirm => this == pending || this == failed;
+
+  /// A failed proposal can still be dropped instead of tried again.
+  bool get canCancel => this == pending || this == failed;
+}
+
+/// An operation the assistant proposed; it runs only once the user confirms.
+class AssistantAction {
+  final int id;
+
+  /// Null for a kind added after this build; [summary] still describes it.
+  final AssistantActionKind? kind;
+
+  /// Already in the user's language.
+  final String summary;
+
+  /// The price when proposed; 0 is free.
+  final int points;
+  final AssistantActionStatus status;
+
+  /// When a pending proposal stops being confirmable.
+  final DateTime? expiresAt;
+  final String? errorCode;
+
+  /// Depends on [kind], e.g. try_on: `{outfit_id, group_id, name}`.
+  final Map<String, dynamic>? result;
+
+  const AssistantAction({
+    required this.id,
+    this.kind,
+    required this.summary,
+    this.points = 0,
+    required this.status,
+    this.expiresAt,
+    this.errorCode,
+    this.result,
+  });
+
+  AssistantAction copyWith({AssistantActionStatus? status}) => AssistantAction(
+    id: id,
+    kind: kind,
+    summary: summary,
+    points: points,
+    status: status ?? this.status,
+    expiresAt: expiresAt,
+    errorCode: errorCode,
+    result: result,
+  );
+
+  static AssistantAction? fromJson(Map<String, dynamic> json) {
+    final id = _int(json['id']);
+    if (id == null) return null;
+    return AssistantAction(
+      id: id,
+      kind: AssistantActionKind.fromApiValue(json['action']),
+      summary: _string(json['summary']) ?? '',
+      points: _int(json['points']) ?? 0,
+      status: AssistantActionStatus.fromApiValue(json['status']),
+      expiresAt: _time(json['expires_at']),
+      errorCode: _nonEmpty(json['error_code']),
+      result: _map(json['result']),
+    );
+  }
+}
+
+sealed class AssistantCard {
+  const AssistantCard();
+
+  /// Null for an unknown type or a card missing what it needs to show.
+  static AssistantCard? fromJson(Map<String, dynamic> json) {
+    switch (json['type']) {
+      case 'garments':
+        final garments = _maps(
+          json['garments'],
+        ).map(AssistantGarment.fromJson).whereType<AssistantGarment>().toList();
+        return garments.isEmpty ? null : AssistantGarmentsCard(garments);
+      case 'outfits':
+        final outfits = _maps(
+          json['outfits'],
+        ).map(AssistantOutfit.fromJson).whereType<AssistantOutfit>().toList();
+        return outfits.isEmpty ? null : AssistantOutfitsCard(outfits);
+      case 'navigate':
+        return AssistantNavigateCard._fromJson(json);
+      case 'pending_action':
+        final action = _map(json['action']);
+        final parsed = action == null ? null : AssistantAction.fromJson(action);
+        if (parsed == null) return null;
+        return AssistantPendingActionCard(
+          action: parsed,
+          resultCards: listFromJson(json['result_cards']),
+        );
+    }
+    return null;
+  }
+
+  static List<AssistantCard> listFromJson(Object? value) => _maps(
+    value,
+  ).map(AssistantCard.fromJson).whereType<AssistantCard>().toList();
+}
+
+class AssistantGarmentsCard extends AssistantCard {
+  final List<AssistantGarment> garments;
+  const AssistantGarmentsCard(this.garments);
+}
+
+class AssistantOutfitsCard extends AssistantCard {
+  final List<AssistantOutfit> outfits;
+  const AssistantOutfitsCard(this.outfits);
+}
+
+class AssistantNavigateCard extends AssistantCard {
+  final AssistantScreen screen;
+
+  /// Null: the App's default text for [screen].
+  final String? label;
+
+  /// garment_detail.
+  final int? garmentId;
+
+  /// outfit_detail (with [groupId]).
+  final int? outfitId;
+  final int? groupId;
+
+  /// create_outfit: preselected garments, possibly none.
+  final List<int> garmentIds;
+
+  /// daily_outfit: `YYYY-MM-DD`.
+  final String? date;
+
+  /// trip_detail.
+  final int? tripId;
+
+  const AssistantNavigateCard({
+    required this.screen,
+    this.label,
+    this.garmentId,
+    this.outfitId,
+    this.groupId,
+    this.garmentIds = const [],
+    this.date,
+    this.tripId,
+  });
+
+  /// Null for an unknown screen, or one missing a parameter it needs.
+  static AssistantNavigateCard? _fromJson(Map<String, dynamic> json) {
+    final screen = AssistantScreen.fromApiValue(json['screen']);
+    if (screen == null) return null;
+    final params = _map(json['params']) ?? const <String, dynamic>{};
+    final ids = params['garment_ids'];
+    final card = AssistantNavigateCard(
+      screen: screen,
+      label: _nonEmpty(json['label']),
+      garmentId: _int(params['garment_id']),
+      outfitId: _int(params['outfit_id']),
+      groupId: _int(params['group_id']),
+      garmentIds: ids is List
+          ? ids.map(_int).whereType<int>().toList()
+          : const [],
+      date: _nonEmpty(params['date']),
+      tripId: _int(params['trip_id']),
+    );
+    final complete = switch (screen) {
+      AssistantScreen.garmentDetail => card.garmentId != null,
+      AssistantScreen.outfitDetail =>
+        card.outfitId != null && card.groupId != null,
+      AssistantScreen.dailyOutfit => card.date != null,
+      AssistantScreen.tripDetail => card.tripId != null,
+      _ => true,
+    };
+    return complete ? card : null;
+  }
+}
+
+class AssistantPendingActionCard extends AssistantCard {
+  final AssistantAction action;
+
+  /// What the action produced once it succeeded (try-on photo, suggested
+  /// garments, a navigate button…).
+  final List<AssistantCard> resultCards;
+
+  const AssistantPendingActionCard({
+    required this.action,
+    this.resultCards = const [],
+  });
+}
+
+/// `POST /actions/{id}/confirm` and `/cancel`.
+class AssistantActionOutcome {
+  final AssistantAction action;
+  final List<AssistantCard> cards;
+
+  const AssistantActionOutcome({required this.action, this.cards = const []});
+
+  static AssistantActionOutcome? fromJson(Map<String, dynamic> json) {
+    final action = _map(json['action']);
+    final parsed = action == null ? null : AssistantAction.fromJson(action);
+    if (parsed == null) return null;
+    return AssistantActionOutcome(
+      action: parsed,
+      cards: AssistantCard.listFromJson(json['cards']),
+    );
+  }
+}
+
+/// One event of a reply stream. Always [AssistantMessageStart] first and
+/// [AssistantMessageEnd] last.
+sealed class AssistantStreamEvent {
+  const AssistantStreamEvent();
+
+  /// Null for an event this build doesn't know, or one it can't use.
+  static AssistantStreamEvent? fromSse(String name, Map<String, dynamic> data) {
+    switch (name) {
+      case 'message_start':
+        final messageId = _int(data['message_id']);
+        if (messageId == null) return null;
+        return AssistantMessageStart(
+          conversationId: _int(data['conversation_id']),
+          userMessageId: _int(data['user_message_id']),
+          messageId: messageId,
+          pointsCharged: _int(data['points_charged']) ?? 0,
+          freeLeftToday: _int(data['free_left_today']),
+          replay: data['replay'] == true,
+        );
+      case 'text_delta':
+        final text = _string(data['text']);
+        return text == null || text.isEmpty ? null : AssistantTextDelta(text);
+      case 'tool_status':
+        return AssistantToolStatus(
+          tool: _string(data['tool']),
+          label: _nonEmpty(data['label']),
+        );
+      case 'card':
+        final card = AssistantCard.fromJson(data);
+        return card == null ? null : AssistantCardEvent(card);
+      case 'error':
+        return AssistantStreamError(
+          errorCode: _nonEmpty(data['error_code']),
+          message: _nonEmpty(data['message']),
+          refunded: data['refunded'] == true,
+        );
+      case 'message_end':
+        return AssistantMessageEnd(
+          messageId: _int(data['message_id']),
+          status: AssistantMessageStatus.fromApiValue(data['status']),
+          pointsCharged: _int(data['points_charged']) ?? 0,
+          freeLeftToday: _int(data['free_left_today']),
+          errorCode: _nonEmpty(data['error_code']),
+        );
+    }
+    return null;
+  }
+}
+
+class AssistantMessageStart extends AssistantStreamEvent {
+  final int? conversationId;
+  final int? userMessageId;
+  final int messageId;
+  final int pointsCharged;
+  final int? freeLeftToday;
+
+  /// The stored reply of a resent `client_message_id`, not a new one.
+  final bool replay;
+
+  const AssistantMessageStart({
+    this.conversationId,
+    this.userMessageId,
+    required this.messageId,
+    this.pointsCharged = 0,
+    this.freeLeftToday,
+    this.replay = false,
+  });
+}
+
+class AssistantTextDelta extends AssistantStreamEvent {
+  final String text;
+  const AssistantTextDelta(this.text);
+}
+
+/// Progress ("checking your closet…"), shown until the next event.
+class AssistantToolStatus extends AssistantStreamEvent {
+  final String? tool;
+  final String? label;
+  const AssistantToolStatus({this.tool, this.label});
+}
+
+class AssistantCardEvent extends AssistantStreamEvent {
+  final AssistantCard card;
+  const AssistantCardEvent(this.card);
+}
+
+/// A failure mid-reply; [AssistantMessageEnd] still follows.
+class AssistantStreamError extends AssistantStreamEvent {
+  final String? errorCode;
+
+  /// Already in the user's language.
+  final String? message;
+
+  /// Nothing was shown, so the message wasn't counted or charged.
+  final bool refunded;
+
+  const AssistantStreamError({
+    this.errorCode,
+    this.message,
+    this.refunded = false,
+  });
+}
+
+class AssistantMessageEnd extends AssistantStreamEvent {
+  final int? messageId;
+  final AssistantMessageStatus status;
+  final int pointsCharged;
+  final int? freeLeftToday;
+  final String? errorCode;
+
+  const AssistantMessageEnd({
+    this.messageId,
+    required this.status,
+    this.pointsCharged = 0,
+    this.freeLeftToday,
+    this.errorCode,
+  });
+}

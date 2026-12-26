@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uwearis/app/theme/app_colors.dart';
 import 'package:uwearis/features/widgets/common/app_popup_menu.dart';
 
 import '../helpers/widget_harness.dart';
@@ -240,5 +241,48 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(selected, 'delete');
+  });
+
+  testWidgets('an icon takes its label colour; destructive makes both red', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      Scaffold(
+        appBar: AppBar(
+          actions: [
+            AppPopupMenu<String>(
+              onSelected: (_) {},
+              items: [
+                AppPopupMenu.item(
+                  value: 'edit',
+                  icon: Icons.edit_outlined,
+                  label: 'Edit',
+                ),
+                AppPopupMenu.item(
+                  value: 'delete',
+                  icon: Icons.delete_outline,
+                  label: 'Delete',
+                  isDestructive: true,
+                ),
+              ],
+            ),
+          ],
+        ),
+        body: const SizedBox(),
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+
+    Color? iconColor(IconData icon) =>
+        tester.widget<Icon>(find.byIcon(icon)).color;
+    Color? labelColor(String label) =>
+        tester.widget<Text>(find.text(label)).style?.color;
+
+    expect(iconColor(Icons.edit_outlined), AppColors.textPrimary);
+    expect(labelColor('Edit'), AppColors.textPrimary);
+    expect(iconColor(Icons.delete_outline), AppColors.error);
+    expect(labelColor('Delete'), AppColors.error);
   });
 }

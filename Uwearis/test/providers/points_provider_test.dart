@@ -159,7 +159,7 @@ void main() {
         'unchanged balance — the app assumes nothing itself', () {
       return withBackend(() async {
         final container = await listening();
-        backend.onOther = (_) => _apiError(500, 'INTERNAL_SERVER_ERROR');
+        backend.onOther = (_) => _apiError(500, 'AI_GENERATION_FAILED');
 
         await expectLater(
           TripService().analyzeTrip(5),
@@ -481,6 +481,31 @@ void main() {
         final state = container.read(pointsProvider);
         expect(state.hasError, isFalse);
         expect(state.value?.balance, 140);
+      });
+    });
+  });
+
+  group('readFreshPoints', () {
+    test('re-reads, so a price changed in the CMS shows', () {
+      return withBackend(() async {
+        final container = await listening();
+        backend.balance = 75;
+        final fresh = await container
+            .read(pointsProvider.notifier)
+            .readFreshPoints();
+        expect(backend.gets, 2);
+        expect(fresh?.balance, 75);
+      });
+    });
+
+    test('falls back to the cached value when the re-read fails', () {
+      return withBackend(() async {
+        final container = await listening();
+        backend.failWith = _apiError(503, 'SERVICE_UNAVAILABLE');
+        final fresh = await container
+            .read(pointsProvider.notifier)
+            .readFreshPoints();
+        expect(fresh?.balance, 140);
       });
     });
   });

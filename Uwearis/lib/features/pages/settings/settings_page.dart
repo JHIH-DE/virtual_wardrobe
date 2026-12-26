@@ -44,6 +44,7 @@ enum _HelpAction {
   privacyPolicy,
   termsOfService,
   contactSupport,
+  weatherDataSource,
   withdrawAiConsent,
 }
 
@@ -210,7 +211,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _buildLeadingIcon(String asset) {
-    return AppSvgIcon(asset, color: AppColors.icon);
+    return AppSvgIcon(
+      asset,
+      size: AppListCard.leadingIconSize,
+      color: AppColors.icon,
+    );
   }
 
   Widget _buildPointsCard() {
@@ -225,7 +230,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       summary: balance == null
           ? null
           : NumberFormat.decimalPattern(_l10n.localeName).format(balance),
-      child: Text(_l10n.uwearisPoints, style: AppTextStyle.bold16),
+      child: Text(_l10n.uwearisPoints, style: AppListCard.labelStyle),
     );
   }
 
@@ -234,7 +239,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       onTap: _openPersonalDetails,
       leading: _buildLeadingIcon(SettingsIcons.personalDetails),
       showArrow: true,
-      child: Text(_l10n.personalDetails, style: AppTextStyle.bold16),
+      child: Text(_l10n.personalDetails, style: AppListCard.labelStyle),
     );
   }
 
@@ -243,7 +248,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       onTap: _openMyOutfitProfile,
       leading: _buildLeadingIcon(SettingsIcons.outfitProfile),
       showArrow: true,
-      child: Text(_l10n.myOutfitProfileTitle, style: AppTextStyle.bold16),
+      child: Text(_l10n.myOutfitProfileTitle, style: AppListCard.labelStyle),
     );
   }
 
@@ -254,7 +259,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       leading: _buildLeadingIcon(SettingsIcons.language),
       showArrow: true,
       summary: _localeDisplayLabel(locale),
-      child: Text(_l10n.language, style: AppTextStyle.bold16),
+      child: Text(_l10n.language, style: AppListCard.labelStyle),
     );
   }
 
@@ -311,7 +316,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       leading: _buildLeadingIcon(SettingsIcons.help),
       showArrow: true,
       summary: _appVersion == null ? null : _l10n.appVersionLabel(_appVersion!),
-      child: Text(_l10n.helpAndLegal, style: AppTextStyle.bold16),
+      child: Text(_l10n.helpAndLegal, style: AppListCard.labelStyle),
     );
   }
 
@@ -337,6 +342,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           iconAsset: SettingsIcons.contactSupport,
           label: _l10n.contactSupport,
         ),
+        SheetAction(
+          value: _HelpAction.weatherDataSource,
+          icon: Icons.cloud_outlined,
+          label: _l10n.weatherDataAttribution,
+        ),
         if (aiConsentGranted)
           SheetAction(
             value: _HelpAction.withdrawAiConsent,
@@ -353,6 +363,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         await openTermsOfService(context);
       case _HelpAction.contactSupport:
         await contactSupport(context);
+      case _HelpAction.weatherDataSource:
+        await openWeatherDataSource(context);
       case _HelpAction.withdrawAiConsent:
         await _withdrawAiConsent();
     }
@@ -380,7 +392,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       leading: _buildLeadingIcon(SettingsIcons.debug),
       showArrow: true,
-      child: Text(_l10n.debugTools, style: AppTextStyle.bold16),
+      child: Text(_l10n.debugTools, style: AppListCard.labelStyle),
     );
   }
 
@@ -389,7 +401,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       onTap: _logout,
       leading: _buildLeadingIcon(SettingsIcons.logout),
       showArrow: true,
-      child: Text(_l10n.logout, style: AppTextStyle.bold16),
+      child: Text(_l10n.logout, style: AppListCard.labelStyle),
     );
   }
 
@@ -398,7 +410,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       onTap: _deleteAccount,
       leading: _buildLeadingIcon(SettingsIcons.deleteAccount),
       showArrow: true,
-      child: Text(_l10n.deleteAccount, style: AppTextStyle.bold16),
+      child: Text(_l10n.deleteAccount, style: AppListCard.labelStyle),
     );
   }
 }

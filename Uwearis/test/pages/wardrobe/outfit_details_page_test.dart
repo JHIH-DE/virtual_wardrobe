@@ -2056,7 +2056,7 @@ void main() {
         FlutterSecureStoragePlatform.instance = storage;
         AuthStorage.debugTrustStoredTokens();
         SharedPreferences.setMockInitialValues({
-          'ai_consent_v1_unknown': '2026-11-20T00:00:00Z',
+          'ai_consent_v2_unknown': '2026-11-20T00:00:00Z',
         });
         UserAcknowledgement.debugGrantedOverride = null;
         addTearDown(() => UserAcknowledgement.debugGrantedOverride = true);

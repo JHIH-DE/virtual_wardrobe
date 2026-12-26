@@ -60,6 +60,145 @@ mixin BaseService {
     return _send(request, refreshed.accessToken, session.epoch, retryOnTimeout);
   }
 
+  /// [withAuth] for a reply read as a stream (Server-Sent Events): the same
+  /// session binding and one refresh-and-resend on 401. [request] builds a
+  /// fresh request for each send, since a sent one can't be sent again.
+  ///
+  /// [headersTimeout] covers each send until the status line, and reading
+  /// a non-2xx body. A 2xx body has no overall limit: with [idleTimeout],
+  /// it fails with [TimeoutException] once that long passes without a
+  /// byte. Once the request's session has ended, the body fails with
+  /// [SessionChangedException] at its next chunk.
+  ///
+  /// A non-2xx reply is read whole into [StreamedReply.error] for
+  /// [decodeMap]. Cancelling the body's subscription closes the connection.
+  Future<StreamedReply> withAuthStreamed(
+    http.BaseRequest Function(String token) request, {
+    Duration headersTimeout = const Duration(seconds: 30),
+    Duration? idleTimeout,
+  }) async {
+    final session = await _readSession();
+    var sent = await _sendStreamed(
+      request(session.token),
+      session.epoch,
+      headersTimeout,
+    );
+    if (sent.res.statusCode == 401) {
+      sent.client.close();
+      final refreshed = await _refreshTokens(session.epoch);
+      _ensureSession(session.epoch);
+      sent = await _sendStreamed(
+        request(refreshed.accessToken),
+        session.epoch,
+        headersTimeout,
+      );
+    }
+    final status = sent.res.statusCode;
+    if (status >= 200 && status < 300) {
+      return StreamedReply._open(
+        status,
+        _guardedBody(sent.res.stream, sent.client, session.epoch, idleTimeout),
+      );
+    }
+    final http.Response res;
+    try {
+      res = await http.Response.fromStream(sent.res).timeout(headersTimeout);
+    } finally {
+      sent.client.close();
+    }
+    _ensureSession(session.epoch);
+    _reportServerFailure(res);
+    return StreamedReply._failed(res);
+  }
+
+  Future<({http.Client client, http.StreamedResponse res})> _sendStreamed(
+    http.BaseRequest request,
+    int epoch,
+    Duration headersTimeout,
+  ) async {
+    final client = http.Client();
+    final sw = Stopwatch()..start();
+    final http.StreamedResponse res;
+    try {
+      res = await client.send(request).timeout(headersTimeout);
+    } catch (e) {
+      client.close();
+      debugLog('<<< HTTP stream failed in ${sw.elapsedMilliseconds}ms: $e');
+      rethrow;
+    }
+    debugLog(
+      '<<< ${request.method} ${request.url.path} '
+      '-> ${res.statusCode} (stream) in ${sw.elapsedMilliseconds}ms',
+    );
+    if (AuthStorage.sessionEpoch != epoch) {
+      client.close();
+      throw SessionChangedException();
+    }
+    return (client: client, res: res);
+  }
+
+  /// [body], closing [client] when it ends, fails or is cancelled, and
+  /// failing on an idle gap or the end of [epoch]'s session.
+  Stream<List<int>> _guardedBody(
+    Stream<List<int>> body,
+    http.Client client,
+    int epoch,
+    Duration? idleTimeout,
+  ) {
+    late final StreamController<List<int>> out;
+    StreamSubscription<List<int>>? sub;
+    Timer? idle;
+    var ended = false;
+
+    void end([Object? error, StackTrace? stack]) {
+      if (ended) return;
+      ended = true;
+      idle?.cancel();
+      sub?.cancel();
+      client.close();
+      if (error != null) out.addError(error, stack);
+      out.close();
+    }
+
+    void armIdle() {
+      if (idleTimeout == null) return;
+      idle?.cancel();
+      idle = Timer(
+        idleTimeout,
+        () => end(TimeoutException('No data from the stream', idleTimeout)),
+      );
+    }
+
+    out = StreamController<List<int>>(
+      onListen: () {
+        armIdle();
+        sub = body.listen(
+          (chunk) {
+            if (AuthStorage.sessionEpoch != epoch) {
+              end(SessionChangedException());
+              return;
+            }
+            armIdle();
+            out.add(chunk);
+          },
+          onError: end,
+          onDone: end,
+          cancelOnError: true,
+        );
+      },
+      onPause: () => sub?.pause(),
+      onResume: () => sub?.resume(),
+      onCancel: () {
+        if (ended) return null;
+        ended = true;
+        idle?.cancel();
+        client.close();
+        return sub?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
   Future<({int epoch, String token})> _readSession() async {
     final epoch = AuthStorage.sessionEpoch;
     final token = await AuthStorage.getAccessToken();
@@ -320,6 +459,22 @@ mixin BaseService {
 class SessionChangedException implements Exception {
   @override
   String toString() => 'The session that sent this request has ended';
+}
+
+/// The reply of [BaseService.withAuthStreamed]: an open 2xx [body], or a
+/// non-2xx reply read whole as [error].
+class StreamedReply {
+  final int statusCode;
+
+  /// Empty when [error] is set.
+  final Stream<List<int>> body;
+  final http.Response? error;
+
+  StreamedReply._open(this.statusCode, this.body) : error = null;
+
+  StreamedReply._failed(http.Response this.error)
+    : statusCode = error.statusCode,
+      body = const Stream.empty();
 }
 
 class _RefreshFlight {

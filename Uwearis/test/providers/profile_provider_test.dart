@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
 import 'package:uwearis/data/profile_data.dart';
+import 'package:uwearis/data/user_profile.dart';
 
 import '../helpers/fake_auth.dart';
 import '../helpers/mock_http.dart';
@@ -47,6 +48,66 @@ void main() {
       await container.read(profileProvider.future);
       expect(requestCount, 1);
     }, () => client);
+  });
+
+  group('base model inputs version', () {
+    Map<String, dynamic> versioned() => {
+      ..._profile(),
+      'height': 178,
+      'weight': 70,
+      'unit_system': 'metric',
+      'base_model_inputs_version': 'v1',
+    };
+    String? version(ProviderContainer c) =>
+        c.read(profileProvider).value!.baseModelInputsVersion;
+
+    test('a new photo makes it unknown until the next read', () {
+      return withProfile(versioned(), (c) async {
+        expect(version(c), 'v1');
+        c
+            .read(profileProvider.notifier)
+            .setFaceRefUrl('https://example.com/face-new.jpg', 'k');
+        expect(version(c), isNull);
+      });
+    });
+
+    test('a re-signed URL keeps it', () {
+      return withProfile(
+        {
+          ...versioned(),
+          'body_reference_object_url': 'https://example.com/body.jpg',
+        },
+        (c) async {
+          c
+              .read(profileProvider.notifier)
+              .setBodyRefUrlIfCurrent(
+                'https://example.com/body.jpg',
+                'https://example.com/body.jpg?sig=2',
+              );
+          expect(version(c), 'v1');
+        },
+      );
+    });
+
+    test(
+      'changed measurements make it unknown; an unrelated edit keeps it',
+      () {
+        return withProfile(versioned(), (c) async {
+          final notifier = c.read(profileProvider.notifier);
+          UserProfile edited({String name = 'Renamed', double height = 178}) =>
+              UserProfile(
+                name: name,
+                height: height,
+                weight: 70,
+                unitSystem: 'metric',
+              );
+          notifier.setProfile(edited());
+          expect(version(c), 'v1');
+          notifier.setProfile(edited(height: 180));
+          expect(version(c), isNull);
+        });
+      },
+    );
   });
 
   group('optimistic mutations', () {

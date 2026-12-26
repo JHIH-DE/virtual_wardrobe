@@ -52,6 +52,23 @@ class TripDetailNotifier extends AsyncNotifier<TripOutfitCollection> {
   /// propagate to the caller instead of replacing the cached data.
   /// [syncSavedOutfits] after a suitcase or itinerary change, so saved
   /// outfits that now fit get added; a plain re-read doesn't add any.
+  /// After [TripAiOutcomeUnknown]: re-reads like [reloadTripDetail], and
+  /// when the trip now has an AI outfit that wasn't in [before], that run
+  /// landed, so its kept key goes and the next tap of [mode] is a new run
+  /// rather than a replay of its counts. Saved outfits a sync adds prove
+  /// nothing. Errors propagate.
+  Future<void> reloadAfterUnknownGenerate(
+    TripOutfitGenerateMode mode, {
+    required Set<int> before,
+    bool syncSavedOutfits = false,
+  }) async {
+    await reloadTripDetail(syncSavedOutfits: syncSavedOutfits);
+    final landed = _current.outfits.any(
+      (o) => o.source == TripOutfitSource.suggested && !before.contains(o.id),
+    );
+    if (landed) await TripService().forgetLandedTripOutfits(tripId, mode);
+  }
+
   Future<void> reloadTripDetail({bool syncSavedOutfits = false}) async {
     final startedAt = _mutationCount;
     final fresh = syncSavedOutfits

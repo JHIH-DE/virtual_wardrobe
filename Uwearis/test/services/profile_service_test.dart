@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/config/app_config.dart';
+import 'package:uwearis/core/services/api_exception.dart';
+import 'package:uwearis/core/utils/idempotency_key.dart';
 import 'package:uwearis/core/services/profile_service.dart';
 import 'package:uwearis/data/profile_data.dart';
 
@@ -29,7 +33,10 @@ Map<String, dynamic> _envelope(Object? data) => {
 };
 
 void main() {
-  setUp(setUpFakeAuth);
+  setUp(() {
+    setUpFakeAuth();
+    SharedPreferences.setMockInitialValues({});
+  });
 
   group('getMyProfileData: profile fields', () {
     test('GETs the profile root and parses a typed UserProfile', () async {
@@ -325,6 +332,7 @@ void main() {
       final generated = await http.runWithClient(
         () => ProfileService().generateBaseModel(
           mode: BaseModelGenerationMode.free,
+          inputs: 'a',
         ),
         () => client,
       );
@@ -345,6 +353,7 @@ void main() {
         http.runWithClient(
           () => ProfileService().generateBaseModel(
             mode: BaseModelGenerationMode.points,
+            inputs: 'a',
           ),
           () => client,
         ),
@@ -366,11 +375,226 @@ void main() {
         http.runWithClient(
           () => ProfileService().generateBaseModel(
             mode: BaseModelGenerationMode.points,
+            inputs: 'a',
           ),
           () => client,
         ),
         throwsA(isA<Exception>()),
       );
+    });
+  });
+
+  group('generateBaseModel keys', () {
+    late DateTime clock;
+    late List<http.Request> sent;
+
+    http.Response error(String? code, int status) => _jsonResponse({
+      'success': false,
+      'message': 'x',
+      'data': null,
+      'error_code': code,
+    }, status: status);
+    final running = error('BASE_MODEL_GENERATION_IN_PROGRESS', 409);
+    final done = _jsonResponse(
+      _envelope({'object_url': 'https://cdn.example.com/m.jpg'}),
+    );
+
+    setUp(() {
+      clock = DateTime(2026, 12, 23, 10);
+      sent = [];
+      ProfileService.baseModelNow = () => clock;
+      ProfileService.baseModelSleep = (d) async => clock = clock.add(d);
+      ProfileService.baseModelRandom = Random(1);
+    });
+    tearDown(() {
+      ProfileService.baseModelNow = DateTime.now;
+      ProfileService.baseModelSleep = Future<void>.delayed;
+      ProfileService.baseModelRandom = Random();
+    });
+
+    void signIn(String userId) {
+      String part(Object json) =>
+          base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
+      setUpFakeAuth(
+        accessToken: '${part({'alg': 'none'})}.${part({'sub': userId})}.sig',
+      );
+    }
+
+    Future<T> run<T>(List<Object> replies, Future<T> Function() body) {
+      var i = 0;
+      final client = MockClient((request) async {
+        sent.add(request);
+        final reply = replies[min(i++, replies.length - 1)];
+        if (reply is Exception) throw reply;
+        return reply as http.Response;
+      });
+      return http.runWithClient(body, () => client);
+    }
+
+    String? keyOf(http.Request r) => r.headers['Idempotency-Key'];
+    Future<GeneratedBaseModel> gen({
+      String? inputs = 'photos-1',
+      BaseModelGenerationMode mode = BaseModelGenerationMode.points,
+    }) => ProfileService().generateBaseModel(mode: mode, inputs: inputs);
+    Future<void> lose(Future<Object?> Function() body) => expectLater(
+      run([TimeoutException('lost')], body),
+      throwsA(isA<BaseModelOutcomeUnknown>()),
+    );
+
+    test('a running generation is resent with the same key', () async {
+      await run([running, running, done], gen);
+      expect(sent, hasLength(3));
+      expect(sent.map(keyOf).toSet(), hasLength(1));
+      expect(keyOf(sent.first), isNotEmpty);
+    });
+
+    test('a lost reply after a running answer is resent; a first one is '
+        'not, and the next try reuses its key', () async {
+      await run([running, TimeoutException('lost'), done], gen);
+      expect(sent.map(keyOf).toSet(), hasLength(1));
+      sent.clear();
+      await lose(gen);
+      expect(sent, hasLength(1));
+      await run([done], gen);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    test('still running when the wait ends keeps the key for '
+        'keptKeyMaxAge from when it was made', () async {
+      final made = clock;
+      await expectLater(
+        run([running], gen),
+        throwsA(isA<BaseModelOutcomeUnknown>()),
+      );
+      final first = keyOf(sent.first);
+      clock = made.add(keptKeyMaxAge - const Duration(minutes: 1));
+      sent.clear();
+      await lose(gen);
+      expect(keyOf(sent.single), first);
+      clock = made.add(keptKeyMaxAge);
+      sent.clear();
+      await run([done], gen);
+      expect(keyOf(sent.single), isNot(first));
+    });
+
+    test('a 2xx without object_url may follow the charge: unknown, and the '
+        'key is kept', () async {
+      await expectLater(
+        run([_jsonResponse(_envelope(<String, dynamic>{}))], gen),
+        throwsA(isA<BaseModelOutcomeUnknown>()),
+      );
+      await run([done], gen);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    test('forgetPendingBaseModel ends the kept key', () async {
+      await lose(gen);
+      await ProfileService().forgetPendingBaseModel();
+      await run([done], gen);
+      expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
+    });
+
+    String? modeOf(http.Request r) =>
+        (jsonDecode(r.body) as Map<String, dynamic>)['mode'] as String?;
+
+    test('only a known change of inputs starts a new generation', () async {
+      await lose(gen);
+      await lose(gen);
+      await lose(() => gen(inputs: 'photos-2'));
+      final keys = sent.map(keyOf).toList();
+      expect(keys[1], keys[0]);
+      expect(keys[2], isNot(keys[1]));
+    });
+
+    test('unknown inputs (signing failed, a local edit not re-read) resume '
+        'the pending generation', () async {
+      await lose(gen);
+      await lose(() => gen(inputs: null));
+      await run([done], gen);
+      expect(sent.map(keyOf).toSet(), hasLength(1));
+    });
+
+    test('a generation started with unknown inputs adopts the first known '
+        'version instead of starting another', () async {
+      await lose(() => gen(inputs: null));
+      await lose(() => gen(inputs: 'photos-1'));
+      await lose(() => gen(inputs: 'photos-1'));
+      expect(sent.map(keyOf).toSet(), hasLength(1));
+      await lose(() => gen(inputs: 'photos-2'));
+      expect(keyOf(sent.last), isNot(keyOf(sent.first)));
+    });
+
+    test('another mode while one is pending resends the pending one with its '
+        'own body', () async {
+      await lose(() => gen(mode: BaseModelGenerationMode.free));
+      await run([done], gen); // points now: the free one may have landed
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+      expect(sent.map(modeOf), ['free', 'free']);
+      await run([done], gen); // that answer ended it: a new one in points
+      expect(keyOf(sent[2]), isNot(keyOf(sent[0])));
+      expect(modeOf(sent[2]), 'points');
+    });
+
+    test(
+      'a pending key survives a relaunch (a new service instance)',
+      () async {
+        await lose(gen);
+        await run(
+          [done],
+          () => ProfileService().generateBaseModel(
+            mode: BaseModelGenerationMode.points,
+            inputs: 'photos-1',
+          ),
+        );
+        expect(keyOf(sent[1]), keyOf(sent[0]));
+      },
+    );
+
+    for (final (code, status) in [
+      ('BASE_MODEL_GENERATION_FAILED', 500),
+      ('BASE_MODEL_GENERATION_EXPIRED', 504),
+      ('BASE_MODEL_SUPERSEDED', 409),
+      ('BASE_MODEL_REFERENCE_CHANGED', 409),
+      ('INSUFFICIENT_POINTS', 402),
+    ]) {
+      test('an answer ($code) ends the key', () async {
+        await expectLater(
+          run([error(code, status)], gen),
+          throwsA(isA<ApiException>()),
+        );
+        await run([done], gen);
+        expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
+      });
+    }
+
+    test('a bare 500 (no error_code) is unknown and keeps the key', () async {
+      await expectLater(
+        run([http.Response('Internal Server Error', 500)], gen),
+        throwsA(isA<BaseModelOutcomeUnknown>()),
+      );
+      await run([done], gen);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    test('the catch-all 500 (INTERNAL_SERVER_ERROR) is unknown and keeps '
+        'the key', () async {
+      await expectLater(
+        run([error('INTERNAL_SERVER_ERROR', 500)], gen),
+        throwsA(isA<BaseModelOutcomeUnknown>()),
+      );
+      await run([done], gen);
+      expect(keyOf(sent[1]), keyOf(sent[0]));
+    });
+
+    test('keys are kept per account', () async {
+      signIn('41');
+      await lose(gen);
+      signIn('42');
+      await lose(gen);
+      signIn('41');
+      await run([done], gen);
+      expect(keyOf(sent[1]), isNot(keyOf(sent[0])));
+      expect(keyOf(sent[2]), keyOf(sent[0]));
     });
   });
 
@@ -389,6 +613,7 @@ void main() {
             'face_reference_object_url': 'https://cdn.example.com/face.jpg',
             'base_model_object_url': 'https://cdn.example.com/base-model.jpg',
             'base_model_free_available': false,
+            'base_model_inputs_version': 'v-abc',
           }),
         );
       });
@@ -405,6 +630,7 @@ void main() {
       expect(data.faceRefUrl, 'https://cdn.example.com/face.jpg');
       expect(data.baseModelUrl, 'https://cdn.example.com/base-model.jpg');
       expect(data.baseModelFreeAvailable, false);
+      expect(data.baseModelInputsVersion, 'v-abc');
     });
 
     test('tolerates missing reference/base-model urls (all null)', () async {
@@ -420,6 +646,7 @@ void main() {
       expect(data.bodyRefUrl, isNull);
       expect(data.faceRefUrl, isNull);
       expect(data.baseModelUrl, isNull);
+      expect(data.baseModelInputsVersion, isNull);
       // A backend without the field never offers a free generation.
       expect(data.baseModelFreeAvailable, false);
     });

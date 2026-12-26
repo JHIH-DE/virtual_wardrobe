@@ -155,9 +155,14 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
         }
         if (!mounted) return null;
         setState(() => _generatingOutfits = true);
+        final before = {for (final o in _detail.outfits) o.id};
         final TripOutfitGenerateResult result;
         try {
           result = await TripService().generateTripOutfits(_tripId, mode: mode);
+        } on TripAiOutcomeUnknown {
+          // Outfits from a run that did finish show up without a resend.
+          unawaited(_reloadAfterUnknown(mode, before));
+          rethrow;
         } finally {
           if (mounted) setState(() => _generatingOutfits = false);
         }
@@ -167,6 +172,17 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
         return result.collection;
       },
     );
+  }
+
+  Future<void> _reloadAfterUnknown(
+    TripOutfitGenerateMode mode,
+    Set<int> before,
+  ) async {
+    try {
+      await _detailNotifier.reloadAfterUnknownGenerate(mode, before: before);
+    } catch (e) {
+      debugLog('Failed to reload trip outfits: $e');
+    }
   }
 
   Future<bool> _confirmRefresh(int count) async {
@@ -237,29 +253,17 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
           items: [
             AppPopupMenu.item(
               value: _TripMenuAction.editName,
-              icon: const Icon(
-                Icons.edit_outlined,
-                size: 20,
-                color: AppColors.icon,
-              ),
+              icon: Icons.edit_outlined,
               label: _l10n.editTripName,
             ),
             AppPopupMenu.item(
               value: _TripMenuAction.editLegs,
-              icon: const Icon(
-                Icons.map_outlined,
-                size: 20,
-                color: AppColors.icon,
-              ),
+              icon: Icons.map_outlined,
               label: _l10n.editItinerary,
             ),
             AppPopupMenu.item(
               value: _TripMenuAction.clear,
-              icon: const Icon(
-                Icons.cleaning_services_outlined,
-                size: 20,
-                color: AppColors.icon,
-              ),
+              icon: Icons.cleaning_services_outlined,
               label: _l10n.clearTrip,
               enabled:
                   !_actionsLocked &&
@@ -267,11 +271,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage>
             ),
             AppPopupMenu.item(
               value: _TripMenuAction.delete,
-              icon: const Icon(
-                Icons.delete_outline,
-                size: 20,
-                color: AppColors.error,
-              ),
+              icon: Icons.delete_outline,
               label: _l10n.deleteTrip,
               isDestructive: true,
             ),

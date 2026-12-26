@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'env.dart';
 
 class AppConfig {
@@ -7,13 +9,20 @@ class AppConfig {
   static String get fullApiUrl => '$baseUrl$apiPath';
 
   static const bool enableDebugTools = false;
-  static const bool enableExplore = false;
+  static const bool enableExplore = true;
 
-  // TODO(launch): placeholders — replace with the live pages and mailbox
-  // before App Store submission (Guideline 5.1.1 requires a working link).
+  /// The assistant's chat field and mic: debug builds only until chat and
+  /// voice input exist, so a release never shows controls that do nothing.
+  static const bool enableAssistantChatPreview = kDebugMode;
+
+  // Live, and the mailbox receives mail. TODO(launch): the two pages still
+  // show interim "under review" copy until the final text goes up.
   static const String privacyPolicyUrl = 'https://uwearis.com/privacy';
   static const String termsOfServiceUrl = 'https://uwearis.com/terms';
   static const String supportEmail = 'support@uwearis.com';
+
+  /// Open-Meteo's licence (CC BY 4.0) requires crediting it with a link.
+  static const String weatherDataSourceUrl = 'https://open-meteo.com/';
 
   /// Named in the AI consent disclosure. Changing it changes who receives
   /// user data: bump `UserAcknowledgement.aiConsent`'s version in the same

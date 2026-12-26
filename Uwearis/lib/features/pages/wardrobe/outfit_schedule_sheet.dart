@@ -22,27 +22,27 @@ import 'outfit_details_page.dart';
 import 'outfit_picker_page.dart';
 import 'outfit_version_picker_page.dart';
 
-Future<void> showOutfitCalendarSheet(BuildContext context) {
+Future<void> showOutfitScheduleSheet(BuildContext context) {
   return pageSheet<void>(
     context,
-    title: AppLocalizations.of(context).outfitCalendar,
-    builder: (_) => const OutfitCalendarSheetContent(),
+    title: AppLocalizations.of(context).outfitSchedule,
+    builder: (_) => const OutfitScheduleSheetContent(),
   );
 }
 
 /// Planned outfits from this month up to [dailyOutfitPinMaxDaysAhead] days
 /// ahead. Tapping a planned day's outfit previews it, where it can be
 /// changed or cleared; an empty day's "+" plans one.
-class OutfitCalendarSheetContent extends ConsumerStatefulWidget {
-  const OutfitCalendarSheetContent({super.key});
+class OutfitScheduleSheetContent extends ConsumerStatefulWidget {
+  const OutfitScheduleSheetContent({super.key});
 
   @override
-  ConsumerState<OutfitCalendarSheetContent> createState() =>
-      _OutfitCalendarSheetContentState();
+  ConsumerState<OutfitScheduleSheetContent> createState() =>
+      _OutfitScheduleSheetContentState();
 }
 
-class _OutfitCalendarSheetContentState
-    extends ConsumerState<OutfitCalendarSheetContent> {
+class _OutfitScheduleSheetContentState
+    extends ConsumerState<OutfitScheduleSheetContent> {
   late final DateTime _today = () {
     final now = DateTime.now();
     return DateTime(now.year, now.month, now.day);

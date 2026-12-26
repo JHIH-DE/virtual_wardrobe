@@ -17,7 +17,11 @@ String apiErrorMessage(
   required String fallback,
 }) {
   if (error is ApiException) {
-    final mapped = sharedErrorCodeMessage(l10n, error.errorCode);
+    final mapped = sharedErrorCodeMessage(
+      l10n,
+      error.errorCode,
+      params: error.params,
+    );
     if (mapped != null) return mapped;
     if (error.statusCode == 429) return l10n.errorTooManyRequests;
     return fallback;
@@ -30,6 +34,10 @@ String apiErrorMessage(
 
 /// 402: not enough points for an AI feature; nothing was charged.
 const insufficientPointsErrorCode = 'INSUFFICIENT_POINTS';
+
+/// 503: the AI feature is paused by the operators; nothing was charged and
+/// retrying right away won't help.
+const featureDisabledErrorCode = 'FEATURE_DISABLED';
 
 /// 404 from generate: the background was deleted after the list loaded;
 /// nothing was charged.
@@ -46,11 +54,24 @@ const outfitGroupVersionLimitErrorCode = 'OUTFIT_GROUP_VERSION_LIMIT';
 bool isInsufficientPoints(Object error) =>
     error is ApiException && error.errorCode == insufficientPointsErrorCode;
 
+/// Not enough points, or the feature paused: a Retry can't succeed until
+/// something changes outside the app, so none is offered.
+bool isRetryHopeless(Object error) =>
+    isInsufficientPoints(error) ||
+    (error is ApiException && error.errorCode == featureDisabledErrorCode);
+
 /// Only cross-cutting codes confirmed against the backend's `ErrorCode`.
 /// Feature-scoped codes belong in that feature's own exception path, which
 /// falls back to this for the cross-cutting ones (e.g. a Match a Look 402).
 /// `OBJECT_NAME_REQUIRED` is unmapped on purpose — a client bug, not user-facing.
-String? sharedErrorCodeMessage(AppLocalizations l10n, String? errorCode) {
+///
+/// [params] is the error's `params`: a 402 names the price it charged
+/// (`required`), which can differ from the one on screen after a CMS change.
+String? sharedErrorCodeMessage(
+  AppLocalizations l10n,
+  String? errorCode, {
+  Map<String, dynamic>? params,
+}) {
   switch (errorCode) {
     case 'FACE_REFERENCE_NOT_FOUND':
       return l10n.facePhotoNotFound;
@@ -69,14 +90,24 @@ String? sharedErrorCodeMessage(AppLocalizations l10n, String? errorCode) {
       return l10n.virtualModelRequiredForTryOn;
     case baseModelFreeUsedErrorCode:
       return l10n.virtualModelFreeUsedError;
+    case featureDisabledErrorCode:
+      return l10n.featureTemporarilyDisabled;
     case insufficientPointsErrorCode:
       // Only promise a grant the backend says is coming; unknown (no
       // balance read yet) counts as none.
       final points = PointsService.lastSummary;
-      if (points != null && points.nextGrant > 0) {
-        return l10n.insufficientPoints(clockLabel(points.nextClaimAt));
+      final grantAt = points != null && points.nextGrant > 0
+          ? clockLabel(points.nextClaimAt)
+          : null;
+      final required = (params?['required'] as num?)?.toInt();
+      if (required != null) {
+        return grantAt != null
+            ? l10n.insufficientPointsNeeded(required, grantAt)
+            : l10n.insufficientPointsNeededNoGrant(required);
       }
-      return l10n.insufficientPointsNoGrant;
+      return grantAt != null
+          ? l10n.insufficientPoints(grantAt)
+          : l10n.insufficientPointsNoGrant;
     default:
       return null;
   }

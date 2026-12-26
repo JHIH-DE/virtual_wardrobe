@@ -13,6 +13,7 @@ extension PointsActionLocalization on PointsAction {
     PointsAction.matchLookMatch => l10n.pointsActionMatchLookMatch,
     PointsAction.tripOutfits => l10n.pointsActionTripOutfits,
     PointsAction.tripPacking => l10n.pointsActionTripPacking,
+    PointsAction.assistantMessage => l10n.pointsActionAssistantMessage,
   };
 }
 
@@ -25,6 +26,8 @@ extension PointsTransactionLocalization on PointsTransaction {
       PointsTransactionKind.charge => actionLabel,
       PointsTransactionKind.refund => l10n.pointsKindRefund(actionLabel),
       PointsTransactionKind.adjust => l10n.pointsKindAdjust,
+      PointsTransactionKind.purchase => l10n.pointsKindPurchase,
+      PointsTransactionKind.purchaseReversal => l10n.pointsKindPurchaseReversal,
       PointsTransactionKind.unknown =>
         action == null ? l10n.pointsKindOther : actionLabel,
     };

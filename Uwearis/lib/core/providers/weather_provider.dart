@@ -9,7 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../services/weather_service.dart';
+import '../utils/device_place_name.dart';
+import '../../data/user_profile.dart';
 import 'locale_provider.dart';
+import 'profile_provider.dart';
 import 'retry_policy.dart';
 
 class WeatherData {
@@ -95,10 +98,10 @@ class WeatherData {
   );
 
   /// Parses `GET /weather`'s `data`. A null `location_name` (reverse
-  /// geocoding failed) shows as [unknownLocation].
+  /// geocoding failed or is turned off) shows as [fallbackLocation].
   factory WeatherData.fromApi(
     Map<String, dynamic> data, {
-    required String unknownLocation,
+    required String fallbackLocation,
     required String locationLocale,
   }) {
     final current = data['current'] is Map<String, dynamic>
@@ -132,9 +135,9 @@ class WeatherData {
     if (temp == null) {
       throw const FormatException('getWeather: no temperature in response');
     }
-    final name = data['location_name'];
+    final name = locationNameIn(data);
     return WeatherData(
-      location: name is String && name.isNotEmpty ? name : unknownLocation,
+      location: name ?? fallbackLocation,
       temp: temp,
       high: (days.isEmpty ? temp : weeklyHighs.first).round(),
       low: (days.isEmpty ? temp : weeklyLows.first).round(),
@@ -149,6 +152,12 @@ class WeatherData {
       timestamp: DateTime.now().millisecondsSinceEpoch,
       locationLocale: locationLocale,
     );
+  }
+
+  /// Null when the backend named no place.
+  static String? locationNameIn(Map<String, dynamic> data) {
+    final name = data['location_name'];
+    return name is String && name.isNotEmpty ? name : null;
   }
 
   factory WeatherData.fromJson(Map<String, dynamic> json) => WeatherData(
@@ -206,6 +215,7 @@ class WeatherNotifier extends AsyncNotifier<WeatherData> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_cacheKey);
     } catch (_) {}
+    await DevicePlaceNames.clearCache();
   }
 
   static final StreamController<void> _freshReadings =
@@ -332,7 +342,9 @@ class WeatherNotifier extends AsyncNotifier<WeatherData> {
     );
     final data = WeatherData.fromApi(
       raw,
-      unknownLocation: lookupAppLocalizations(locale).unknownLocation,
+      fallbackLocation: WeatherData.locationNameIn(raw) != null
+          ? ''
+          : await _fallbackLocationName(pos, locale),
       locationLocale: locale.toLanguageTag(),
     );
 
@@ -345,6 +357,44 @@ class WeatherNotifier extends AsyncNotifier<WeatherData> {
     }
     return data;
   }
+
+  /// The backend may name no place (production can turn reverse geocoding
+  /// off). The profile's place stands in when the reading is for it: no
+  /// position was sent, or the position is within [_homeRadiusMeters] of
+  /// it. Otherwise a GPS reading is named by the phone's geocoder, else
+  /// "Current Location".
+  Future<String> _fallbackLocationName(Position? pos, Locale locale) async {
+    final l10n = lookupAppLocalizations(locale);
+    UserProfile? profile;
+    try {
+      profile =
+          (await ref
+                  .read(profileProvider.future)
+                  .timeout(const Duration(seconds: 5)))
+              .profile;
+    } catch (_) {}
+    final home = profile?.location?.trim();
+    if (home != null && home.isNotEmpty) {
+      if (pos == null) return home;
+      final lat = profile!.locationLatitude;
+      final lon = profile.locationLongitude;
+      if (lat != null &&
+          lon != null &&
+          Geolocator.distanceBetween(pos.latitude, pos.longitude, lat, lon) <=
+              _homeRadiusMeters) {
+        return home;
+      }
+    }
+    if (pos == null) return l10n.unknownLocation;
+    return await DevicePlaceNames.nameFor(
+          pos.latitude,
+          pos.longitude,
+          locale,
+        ) ??
+        l10n.currentLocation;
+  }
+
+  static const double _homeRadiusMeters = 30000;
 
   Future<Position> _getLocation() async {
     if (!await Geolocator.isLocationServiceEnabled()) {

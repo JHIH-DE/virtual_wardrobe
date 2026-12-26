@@ -31,10 +31,10 @@ class AppPopupMenu<T> extends StatefulWidget {
     this.variant = AppPopupMenuVariant.inline,
   });
 
-  /// [isDestructive] tints the label (not the icon) red.
+  /// The icon takes the label's colour; [isDestructive] makes both red.
   static AppPopupMenuItem<T> item<T>({
     required T value,
-    Widget? icon,
+    IconData? icon,
     required String label,
     bool isDestructive = false,
     bool enabled = true,
@@ -248,15 +248,17 @@ class _PopupMenuOverlay<T> extends StatelessWidget {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     if (entry.icon != null) ...[
-                                      entry.icon!,
+                                      Icon(
+                                        entry.icon,
+                                        size: 20,
+                                        color: entry.color,
+                                      ),
                                       const SizedBox(width: 8),
                                     ],
                                     Text(
                                       entry.label,
                                       style: AppTextStyle.medium14.copyWith(
-                                        color: entry.isDestructive
-                                            ? AppColors.error
-                                            : null,
+                                        color: entry.color,
                                       ),
                                     ),
                                   ],
@@ -281,7 +283,7 @@ class _PopupMenuOverlay<T> extends StatelessWidget {
 /// [AppPopupMenu.item].
 class AppPopupMenuItem<T> {
   final T value;
-  final Widget? icon;
+  final IconData? icon;
   final String label;
   final bool isDestructive;
   final bool enabled;
@@ -293,4 +295,6 @@ class AppPopupMenuItem<T> {
     this.isDestructive = false,
     this.enabled = true,
   });
+
+  Color get color => isDestructive ? AppColors.error : AppColors.textPrimary;
 }

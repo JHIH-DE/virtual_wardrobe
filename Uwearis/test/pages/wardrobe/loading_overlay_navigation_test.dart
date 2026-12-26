@@ -363,6 +363,25 @@ void main() {
       }, b.client);
     });
 
+    testWidgets('opened from a pushed page (the assistant): its toolbar '
+        'back returns to that page, not past it', (tester) async {
+      final b = backend();
+      await http.runWithClient(() async {
+        await start(tester);
+        b.release(() => jsonResponse(envelope({'items': <Object>[]})));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(CreateOutfitPage), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).last);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CreateOutfitPage), findsNothing);
+        expect(find.text('Base page'), findsOneWidget);
+        expect(find.text('Root'), findsNothing);
+      }, b.client);
+    });
+
     testWidgets('Android back closes the overlay itself, and only it, as '
         'before', (tester) async {
       final b = backend();

@@ -93,6 +93,10 @@ class CreateOutfitPage extends ConsumerStatefulWidget {
   /// Look runs on it automatically on open.
   final String? initialMatchALookImagePath;
 
+  /// Opens Match a Look's photo picker on open (the assistant's Match a
+  /// Look button).
+  final bool startMatchALook;
+
   /// Version mode (Outfit Details' Add Version): renders into this existing
   /// group and pops the new [Outfit] back, rather than opening it as a new
   /// outfit — whose "Don't Save" would delete the whole group.
@@ -115,6 +119,7 @@ class CreateOutfitPage extends ConsumerStatefulWidget {
     this.initialGarments = const [],
     this.onBack,
     this.initialMatchALookImagePath,
+    this.startMatchALook = false,
     this.targetGroupId,
     this.initialBackgroundId,
     this.initialAdjustments = const {},
@@ -136,6 +141,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   bool get _garmentPoolLoading => ref.read(garmentsProvider).isLoading;
 
   _MatchALookStatus _matchALookStatus = _MatchALookStatus.idle;
+  MatchLookOperation? _matchLookOperation;
   String? _referenceImagePath;
   // Match a Look's picks; a manual pick or removal drops the garment from
   // this set.
@@ -362,8 +368,11 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
     // opening the page doesn't block on a reload.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final sharedPath = widget.initialMatchALookImagePath;
-      if (sharedPath != null && mounted) {
+      if (!mounted) return;
+      if (sharedPath != null) {
         _startMatchALookFlow(initialImagePath: sharedPath);
+      } else if (widget.startMatchALook) {
+        _startMatchALookFlow();
       }
     });
   }
@@ -437,14 +446,31 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
   }
 
   Future<void> _runMatchALook(String imagePath) async {
+    if (_matchALookStatus == _MatchALookStatus.analyzing) return;
     setState(() => _matchALookStatus = _MatchALookStatus.analyzing);
+    // A retry of the same photo after an unknown outcome reuses its keys.
+    final kept = _matchLookOperation;
+    final operation =
+        kept != null && kept.imagePath == imagePath && !kept.isExpired
+        ? kept
+        : await MatchLookOperation.forPhoto(imagePath);
+    _matchLookOperation = operation;
     try {
       // Two calls: upload/analyze the reference, then match the closet
       // against what the backend stored.
-      await MatchLookService().uploadReference(imagePath);
-      final result = await MatchLookService().matchLook();
+      await MatchLookService().uploadReference(operation);
+      final result = await MatchLookService().matchLook(operation);
+      _forgetMatchLookOperation(operation);
       if (!mounted) return;
       _applyMatchResult(imagePath, result);
+    } on MatchLookOutcomeUnknown {
+      if (!mounted) return;
+      setState(() => _matchALookStatus = _MatchALookStatus.idle);
+      showErrorDialog(
+        context,
+        message: _l10n.aiStylingOutcomeUnknown,
+        onRetry: () => _runMatchALook(imagePath),
+      );
     } on AuthExpiredException {
       if (!mounted) return;
       setState(() => _matchALookStatus = _MatchALookStatus.idle);
@@ -455,6 +481,11 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       setState(() => _matchALookStatus = _MatchALookStatus.idle);
     } on MatchLookException catch (e) {
       debugLog('Match a Look failed: ${e.errorCode} — ${e.message}');
+      if (MatchLookService.isAnswer(e) &&
+          await operation.settleAnswer(e) &&
+          identical(_matchLookOperation, operation)) {
+        _matchLookOperation = null;
+      }
       if (!mounted) return;
       setState(() => _matchALookStatus = _MatchALookStatus.idle);
       showErrorDialog(context, message: _matchLookErrorMessage(e));
@@ -464,6 +495,11 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       setState(() => _matchALookStatus = _MatchALookStatus.idle);
       showErrorDialog(context, message: _l10n.matchALookFailed);
     }
+  }
+
+  void _forgetMatchLookOperation(MatchLookOperation operation) {
+    if (identical(_matchLookOperation, operation)) _matchLookOperation = null;
+    operation.forget();
   }
 
   /// Only codes about the photo itself get specific copy; the rest are
@@ -478,8 +514,10 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
         return _l10n.matchALookOutfitUnclear;
       case 'INSUFFICIENT_WARDROBE_DATA':
         return _l10n.matchALookInsufficientCloset;
+      case 'FILE_NOT_FOUND' || 'MATCH_LOOK_REFERENCE_NOT_FOUND':
+        return _l10n.matchALookUploadExpired;
       default:
-        return sharedErrorCodeMessage(_l10n, e.errorCode) ??
+        return sharedErrorCodeMessage(_l10n, e.errorCode, params: e.params) ??
             _l10n.matchALookFailed;
     }
   }
@@ -546,6 +584,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
       _referenceImagePath = null;
       _matchALookStatus = _MatchALookStatus.idle;
     });
+    _matchLookOperation = null;
     _pruneGarmentAdjustments();
     try {
       await MatchLookService().removeReference();
@@ -866,11 +905,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
           items: [
             AppPopupMenu.item(
               value: _OutfitTool.aiStyling,
-              icon: const Icon(
-                Icons.auto_awesome_outlined,
-                size: 20,
-                color: AppColors.icon,
-              ),
+              icon: Icons.auto_awesome_outlined,
               label: _l10n.finishOutfit,
               enabled:
                   !isOutfitLoading &&
@@ -879,7 +914,7 @@ class _CreateOutfitPageState extends ConsumerState<CreateOutfitPage>
             ),
             AppPopupMenu.item(
               value: _OutfitTool.matchALook,
-              icon: const Icon(Icons.search, size: 20, color: AppColors.icon),
+              icon: Icons.search,
               label: _l10n.matchALookTitle,
             ),
           ],

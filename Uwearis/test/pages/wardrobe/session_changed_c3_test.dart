@@ -779,7 +779,15 @@ void main() {
           '${e.hasRetry ? ' and Retry' : ''}', (tester) async {
         await run(() async {
           await start(tester);
-          await land(tester, jsonResponse(envelope(null), status: 500));
+          // A refunded AI failure carries its error_code; a bare 500 is an
+          // unknown outcome for the keyed flows.
+          await land(
+            tester,
+            jsonResponse({
+              ...envelope(null),
+              'error_code': 'AI_GENERATION_FAILED',
+            }, status: 500),
+          );
 
           final shown = {
             'failure': e.failure.evaluate().isNotEmpty,

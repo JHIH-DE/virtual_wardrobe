@@ -1,0 +1,255 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../../data/assistant.dart';
+import '../config/app_config.dart';
+import '../utils/debug_log.dart';
+import '../utils/sse_parser.dart';
+import 'api_exception.dart';
+import 'base_service.dart';
+import 'points_service.dart';
+
+/// A reply stream that broke before its `message_end` (no data for
+/// [AssistantService.replyIdleTimeout], a dropped connection, the body
+/// ending early). The reply may still be stored: read the conversation
+/// again, or resend with the same `client_message_id` for its replay.
+class AssistantReplyInterruptedException implements Exception {
+  /// Null when it broke before `message_start`.
+  final int? messageId;
+  const AssistantReplyInterruptedException(this.messageId);
+
+  @override
+  String toString() =>
+      'AssistantReplyInterruptedException(messageId: $messageId)';
+}
+
+/// `/assistant` (backend docs/requirements/assistant_api.md).
+class AssistantService with BaseService {
+  static final String _baseUrl = '${AppConfig.fullApiUrl}/assistant';
+
+  /// The backend pings every 15s while a reply runs (up to ~90s).
+  static const replyIdleTimeout = Duration(seconds: 45);
+
+  /// A confirmed try-on renders before the reply (~15–30s), like the
+  /// app's own try-on request.
+  static const confirmTimeout = Duration(seconds: 180);
+
+  static const _timeout = Duration(seconds: 15);
+
+  /// Fails with `503 FEATURE_DISABLED` while the assistant is switched off.
+  Future<AssistantConversation> createConversation() async {
+    debugLog('--- createConversation ---');
+    final uri = Uri.parse('$_baseUrl/conversations');
+    final res = await withAuth(
+      (token) => http.post(uri, headers: authHeaders(token)).timeout(_timeout),
+    );
+    final conversation = AssistantConversation.fromJson(
+      _data(res, op: 'createConversation'),
+    );
+    if (conversation == null) throw _invalid(res);
+    return conversation;
+  }
+
+  /// Most recently active first.
+  Future<AssistantConversationPage> getConversations({
+    int page = 1,
+    int size = 20,
+  }) async {
+    debugLog('--- getConversations: page=$page size=$size ---');
+    final uri = Uri.parse(
+      '$_baseUrl/conversations',
+    ).replace(queryParameters: {'page': '$page', 'size': '$size'});
+    final res = await withAuth(
+      (token) => http.get(uri, headers: authHeaders(token)).timeout(_timeout),
+      retryOnTimeout: true,
+    );
+    return AssistantConversationPage.fromJson(
+      _data(res, op: 'getConversations'),
+    );
+  }
+
+  /// Newest first; the next (older) page is [AssistantMessagePage.nextBeforeId].
+  /// Card image URLs are signed afresh on every read.
+  Future<AssistantMessagePage> getMessages(
+    int conversationId, {
+    int? beforeId,
+    int limit = 30,
+  }) async {
+    debugLog(
+      '--- getMessages: conversation=$conversationId before=$beforeId ---',
+    );
+    final uri = Uri.parse('$_baseUrl/conversations/$conversationId/messages')
+        .replace(
+          queryParameters: {
+            'limit': '$limit',
+            if (beforeId != null) 'before_id': '$beforeId',
+          },
+        );
+    final res = await withAuth(
+      (token) => http.get(uri, headers: authHeaders(token)).timeout(_timeout),
+      retryOnTimeout: true,
+    );
+    return AssistantMessagePage.fromJson(_data(res, op: 'getMessages'));
+  }
+
+  Future<void> deleteConversation(int conversationId) async {
+    debugLog('--- deleteConversation: conversation=$conversationId ---');
+    await deleteIdempotent(
+      Uri.parse('$_baseUrl/conversations/$conversationId'),
+      op: 'deleteConversation',
+      goneErrorCode: 'ASSISTANT_CONVERSATION_NOT_FOUND',
+    );
+  }
+
+  /// Sends one message and streams the reply.
+  ///
+  /// [clientMessageId] is one per message: a resend of the same message
+  /// (after a lost connection) reuses it and gets the stored reply replayed,
+  /// uncharged. A user's Retry is a new message with a new id, since a
+  /// replay repeats a stored failure too.
+  ///
+  /// Errors before the first event: [ApiException] (402 / 404 / 409 /
+  /// 422 / 429 / 503), `AuthExpiredException`, [SessionChangedException],
+  /// or the transport's own. Once the stream is open, a break before
+  /// [AssistantMessageEnd] is [AssistantReplyInterruptedException]. The
+  /// stream ends after [AssistantMessageEnd]; cancelling it closes the
+  /// connection, and the backend stops the reply soon after.
+  Stream<AssistantStreamEvent> sendMessage({
+    required int conversationId,
+    required String text,
+    required String clientMessageId,
+    String? timezone,
+    double? latitude,
+    double? longitude,
+  }) async* {
+    debugLog('--- sendMessage: conversation=$conversationId ---');
+    final uri = Uri.parse('$_baseUrl/conversations/$conversationId/messages');
+    final hasPosition = latitude != null && longitude != null;
+    final body = jsonEncode({
+      'text': text,
+      'client_message_id': clientMessageId,
+      'timezone': ?timezone,
+      if (hasPosition) 'latitude': _round2(latitude),
+      if (hasPosition) 'longitude': _round2(longitude),
+    });
+    try {
+      final reply = await withAuthStreamed(
+        (token) => http.Request('POST', uri)
+          ..headers.addAll(authHeaders(token))
+          ..headers['Accept'] = 'text/event-stream'
+          ..body = body,
+        idleTimeout: replyIdleTimeout,
+      );
+      final error = reply.error;
+      if (error != null) {
+        decodeMap(error, op: 'sendMessage');
+        throw _invalid(error);
+      }
+
+      int? messageId;
+      var ended = false;
+      try {
+        await for (final sse in parseSse(reply.body)) {
+          final data = _decodeEventData(sse.data);
+          if (data == null) continue;
+          final event = AssistantStreamEvent.fromSse(sse.name, data);
+          if (event == null) continue;
+          if (event is AssistantMessageStart) messageId = event.messageId;
+          yield event;
+          if (event is AssistantMessageEnd) {
+            ended = true;
+            break;
+          }
+        }
+      } on SessionChangedException {
+        rethrow;
+      } on Exception catch (e) {
+        debugLog('sendMessage: stream broke (${e.runtimeType})');
+        throw AssistantReplyInterruptedException(messageId);
+      }
+      if (!ended) {
+        debugLog('sendMessage: stream ended without message_end');
+        throw AssistantReplyInterruptedException(messageId);
+      }
+    } finally {
+      // A reply may be charged, or refunded after a failure.
+      PointsService.notifyBalanceChanged();
+    }
+  }
+
+  /// Runs a proposed action. [idempotencyKey] is one per tap of Confirm and
+  /// is reused by that tap's retries (a lost reply, a relaunch), so the
+  /// action runs and charges at most once. A lost reply is a
+  /// [TimeoutException] / transport error: the outcome is unknown, keep the
+  /// key. A failure the backend answers (402, `BASE_MODEL_REQUIRED`, …)
+  /// leaves the action `failed`; trying again takes a new key.
+  Future<AssistantActionOutcome> confirmAction(
+    int actionId, {
+    required String idempotencyKey,
+    String? timezone,
+  }) async {
+    debugLog('--- confirmAction: action=$actionId ---');
+    final uri = Uri.parse('$_baseUrl/actions/$actionId/confirm');
+    try {
+      final res = await withAuth(
+        (token) => http
+            .post(
+              uri,
+              headers: {
+                ...authHeaders(token),
+                'Idempotency-Key': idempotencyKey,
+              },
+              body: jsonEncode({'timezone': ?timezone}),
+            )
+            .timeout(confirmTimeout),
+      );
+      return _outcome(res, op: 'confirmAction');
+    } finally {
+      PointsService.notifyBalanceChanged();
+    }
+  }
+
+  /// Cancelling an already-cancelled action succeeds; one that ran or is
+  /// running is `409 ASSISTANT_ACTION_ALREADY_HANDLED`.
+  Future<AssistantActionOutcome> cancelAction(int actionId) async {
+    debugLog('--- cancelAction: action=$actionId ---');
+    final uri = Uri.parse('$_baseUrl/actions/$actionId/cancel');
+    final res = await withAuth(
+      (token) => http.post(uri, headers: authHeaders(token)).timeout(_timeout),
+      retryOnTimeout: true,
+    );
+    return _outcome(res, op: 'cancelAction');
+  }
+
+  AssistantActionOutcome _outcome(http.Response res, {required String op}) {
+    final outcome = AssistantActionOutcome.fromJson(_data(res, op: op));
+    if (outcome == null) throw _invalid(res);
+    return outcome;
+  }
+
+  Map<String, dynamic> _data(http.Response res, {required String op}) {
+    final data = decodeMap(res, op: op)['data'];
+    if (data is! Map<String, dynamic>) {
+      debugLog('$op: response missing data object');
+      throw _invalid(res);
+    }
+    return data;
+  }
+
+  static ApiException _invalid(http.Response res) =>
+      ApiException(statusCode: res.statusCode, message: 'Invalid response');
+
+  static Map<String, dynamic>? _decodeEventData(String data) {
+    try {
+      final decoded = jsonDecode(data);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// The backend only needs the weather's area.
+  static double _round2(double value) => (value * 100).round() / 100;
+}

@@ -71,6 +71,19 @@ class PointsNotifier extends AsyncNotifier<PointsSummary> {
   Future<PointsSummary?> reloadPoints() =>
       _reloading ??= _reloadUntilCurrent(_generation);
 
+  /// For a dialog that names a price: prices change in the CMS at any time,
+  /// so re-read first, falling back to the cached value. Null when neither
+  /// can be read.
+  Future<PointsSummary?> readFreshPoints() async {
+    final fresh = await reloadPoints();
+    if (fresh != null) return fresh;
+    try {
+      return await future;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<PointsSummary?> _reloadUntilCurrent(int generation) async {
     PointsSummary? latest;
     do {

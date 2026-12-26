@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/pages/common/login_page.dart';
 import '../../features/widgets/common/overlays/app_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../providers/agent_status_provider.dart';
+import '../providers/assistant_chat_provider.dart';
 import '../providers/magazine_provider.dart';
 import '../providers/adjustment_options_provider.dart';
 import '../providers/backgrounds_provider.dart';
@@ -94,6 +96,9 @@ void invalidateSignedInProviders(BuildContext context) {
   container.invalidate(unstyledGarmentsProvider);
   container.invalidate(magazineHomeProvider);
   container.invalidate(magazineStoryProvider);
+  // Before the chat, so the old status doesn't read its reset as news.
+  container.invalidate(agentStatusProvider);
+  container.invalidate(assistantChatProvider);
 }
 
 class AuthExpiredHandler {

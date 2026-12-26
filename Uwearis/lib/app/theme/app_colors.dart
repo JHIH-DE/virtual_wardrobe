@@ -129,9 +129,8 @@ class AppColors {
   static const Color surfaceTranslucentMedium = Color(
     0xA6FFFFFF,
   ); // white @65%, e.g. a badge sitting on top of a photo (slightly lighter than surfaceTranslucent)
-  // PillButton: frosted white pill (blurred behind) with a dark label.
-  static const Color pillFill = Color(0xBFFFFFFF); // white @75%
-  static const Color pillForeground = Color(0xFF45423E);
+  // PillButton: frosted white pill (blurred behind).
+  static const Color pillFill = Color(0x99FFFFFF); // white @60%
   static const Color scrimFrost = Color(
     0x99FFFFFF,
   ); // white @60%, a frosted LoadingOverlay's wash over a photo

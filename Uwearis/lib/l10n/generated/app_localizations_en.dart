@@ -167,6 +167,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This one is free. Only your first generation is free; after that, generating uses points.';
 
   @override
+  String get virtualModelGenerateFreeNowConfirmBody =>
+      'Generating a virtual model is free right now.';
+
+  @override
   String virtualModelGeneratePointsConfirmTitle(int count) {
     return 'Use $count points?';
   }
@@ -217,6 +221,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t generate your virtual model. Please try again.';
 
   @override
+  String get virtualModelGenerateOutcomeUnknown =>
+      'We couldn\'t confirm whether your virtual model finished. Check back in a moment before trying again.';
+
+  @override
+  String get virtualModelSuperseded =>
+      'Your virtual model has since been replaced by a newer one, which is shown now.';
+
+  @override
+  String get virtualModelReferenceChanged =>
+      'Your photos or measurements changed while the model was being generated, so it wasn\'t saved and it was refunded. Please try again.';
+
+  @override
   String get generateTryOnImageTitle => 'Generate AI try-on image';
 
   @override
@@ -250,7 +266,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitInsights => 'Outfit Insights';
 
   @override
-  String get outfitCalendar => 'Outfit Calendar';
+  String get outfitSchedule => 'Outfit Schedule';
 
   @override
   String get wardrobeInsights => 'Wardrobe Insights';
@@ -418,7 +434,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountConfirmBody =>
-      'This permanently deletes your account and all your data — outfits, garments, photos and preferences. This cannot be undone. Your points are cleared too: signing up again with the same account won\'t restore them or restart new-member points.';
+      'This permanently deletes your account and all your data — outfits, garments, photos and preferences. This cannot be undone. Your points are cleared too: signing up again with the same account won\'t restore them or restart new-member points.\n\nDeleting your account doesn\'t cancel an App Store or Google Play subscription: cancel it in the store first.';
 
   @override
   String get deletingAccountEllipsis => 'Deleting Account…';
@@ -789,7 +805,190 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navTrips => 'Trips';
 
   @override
-  String get quickActions => 'Quick Actions';
+  String get assistantTitle => 'Assistant';
+
+  @override
+  String get assistantGreeting => 'How can I help?';
+
+  @override
+  String get assistantStyleOutfit => 'Style an outfit';
+
+  @override
+  String get assistantScheduleOutfit => 'Schedule an outfit';
+
+  @override
+  String get assistantPrepareTrip => 'Prepare for a trip';
+
+  @override
+  String get assistantAddGarment => 'Add a garment';
+
+  @override
+  String get assistantInsights => 'Insights';
+
+  @override
+  String get assistantInputHint => 'Ask Uwearis...';
+
+  @override
+  String get assistantSend => 'Send';
+
+  @override
+  String get assistantVoiceInput => 'Voice input';
+
+  @override
+  String get assistantVoiceComingSoon => 'Voice input is coming soon.';
+
+  @override
+  String get assistantHistory => 'Conversations';
+
+  @override
+  String get assistantNewConversation => 'New conversation';
+
+  @override
+  String get assistantHistoryEmpty => 'No conversations yet.';
+
+  @override
+  String get assistantHistoryCurrent => 'Open now';
+
+  @override
+  String get assistantDeleteConversationTitle => 'Delete Conversation?';
+
+  @override
+  String get assistantDeleteConversationBody =>
+      'This conversation will be deleted. Free messages already used today won\'t come back.';
+
+  @override
+  String get assistantDeleteConversationFailed =>
+      'Couldn\'t delete the conversation. Please try again.';
+
+  @override
+  String get assistantHistoryLoadFailed => 'Couldn\'t load your conversation.';
+
+  @override
+  String get assistantStop => 'Stop';
+
+  @override
+  String get assistantReplying => 'Replying';
+
+  @override
+  String get assistantReplyInterrupted => 'Reply interrupted';
+
+  @override
+  String get assistantReplyIncomplete => 'Reply incomplete';
+
+  @override
+  String get assistantSendFailed => 'Couldn\'t send. Please try again.';
+
+  @override
+  String get assistantReplyFailed =>
+      'The assistant couldn\'t reply. This message wasn\'t counted.';
+
+  @override
+  String get assistantReplyTimedOut =>
+      'The reply took too long. Please try again.';
+
+  @override
+  String get assistantPaused =>
+      'The assistant is paused right now. You can still read your conversations.';
+
+  @override
+  String get assistantBusy =>
+      'The assistant is busy. Please try again shortly.';
+
+  @override
+  String get assistantRateLimited =>
+      'Too many messages. Please try again later.';
+
+  @override
+  String get assistantReplyInProgress =>
+      'The previous reply is still being written. Please try again shortly.';
+
+  @override
+  String assistantFreeMessagesLeft(int count) {
+    return '$count free messages left today';
+  }
+
+  @override
+  String assistantMessageCost(int count) {
+    return '$count points per message';
+  }
+
+  @override
+  String assistantPointsUsed(int count) {
+    return 'Used $count points';
+  }
+
+  @override
+  String get assistantOpenCloset => 'Go to Closet';
+
+  @override
+  String get assistantOpenGarment => 'View Item';
+
+  @override
+  String get assistantOpenAddGarment => 'Add a Garment';
+
+  @override
+  String get assistantOpenOutfits => 'Go to Outfits';
+
+  @override
+  String get assistantOpenOutfit => 'View Outfit';
+
+  @override
+  String get assistantOpenCreateOutfit => 'Create Outfit';
+
+  @override
+  String get assistantOpenDailyOutfit => 'View Today\'s Outfit';
+
+  @override
+  String get assistantOpenTrips => 'Go to Trips';
+
+  @override
+  String get assistantOpenTrip => 'View Trip';
+
+  @override
+  String get assistantOpenMatchLook => 'Match a Look';
+
+  @override
+  String get assistantOpenWardrobeInsights => 'View Wardrobe Insights';
+
+  @override
+  String get assistantOpenPoints => 'View Points';
+
+  @override
+  String get assistantOpenProfile => 'Open My Outfit Profile';
+
+  @override
+  String get assistantOutfitUnavailable =>
+      'This outfit is no longer available.';
+
+  @override
+  String get assistantActionRunning => 'Working on it…';
+
+  @override
+  String get assistantActionSucceeded => 'Done';
+
+  @override
+  String get assistantActionCancelled => 'Cancelled';
+
+  @override
+  String get assistantActionExpired => 'Expired';
+
+  @override
+  String get assistantActionFailed =>
+      'Couldn\'t complete this. Please try again.';
+
+  @override
+  String assistantActionCost(int count) {
+    return 'Uses $count points';
+  }
+
+  @override
+  String get agentStatusNewSuggestion => 'New suggestion';
+
+  @override
+  String get agentStatusWorking => 'Working';
+
+  @override
+  String get agentStatusReady => 'Ready';
 
   @override
   String get quickActionAddClothing => 'Add Clothing';
@@ -826,6 +1025,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get matchALookFailed =>
       'Couldn\'t match that photo. Please try again.';
+
+  @override
+  String get matchALookUploadExpired =>
+      'This photo\'s earlier upload is no longer available. Starting again counts as a new Match a Look.';
+
+  @override
+  String get featureTemporarilyDisabled =>
+      'This feature is temporarily unavailable. Nothing was charged. Please try again later.';
 
   @override
   String get matchALookNoPerson =>
@@ -1238,9 +1445,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showHiddenGarments => 'Show Hidden Items';
-
-  @override
-  String get hideHiddenGarments => 'Hide Hidden Items';
 
   @override
   String get closetAnalysisFailed => 'Couldn\'t analyze — please try again.';
@@ -1847,6 +2051,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'AI will suggest what to pack for this trip. It uses points. Editing the itinerary later clears the suggestions.';
 
   @override
+  String get packingAnalysisConfirmBodyFree =>
+      'AI will suggest what to pack for this trip. It\'s free right now. Editing the itinerary later clears the suggestions.';
+
+  @override
+  String get packingAnalysisConfirmActionFree => 'Analyze for Free';
+
+  @override
   String packingAnalysisConfirmAction(int cost) {
     return 'Analyze for $cost Points';
   }
@@ -1873,6 +2084,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get packingAnalysisOutcomeUnknown =>
       'We couldn\'t confirm whether the packing suggestions finished. Check back in a moment before trying again.';
+
+  @override
+  String get packingAnalysisTripChanged =>
+      'The trip changed while the suggestions were being prepared. Your points have been refunded. Please try again.';
+
+  @override
+  String get packingAnalysisCleared =>
+      'The packing suggestions you got earlier were cleared when the itinerary changed. To get new ones, tap Get AI Suggestions again.';
 
   @override
   String recommendedSelectedCount(int recommended, int selected) {
@@ -2018,7 +2237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiConsentBody(String provider) {
-    return 'To analyze your clothing, create try-on images and plan outfits, Uwearis sends the photos you add (clothing, body and face reference photos, and Match a Look photos) and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently $provider) for processing. You can delete your photos or your account in the app at any time.';
+    return 'To analyze your clothing, create try-on images, plan outfits and answer you in the assistant, Uwearis sends the photos you add (clothing, body and face reference photos, and Match a Look photos), the messages you send to the assistant, and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently $provider) for processing. You can delete your photos or your account in the app at any time.';
   }
 
   @override
@@ -2159,6 +2378,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unknownLocation => 'Unknown Location';
+
+  @override
+  String get currentLocation => 'Current Location';
+
+  @override
+  String get tokyoMetropolis => 'Tokyo';
+
+  @override
+  String get weatherDataAttribution => 'Weather data by Open-Meteo.com';
 
   @override
   String get homeHeaderDatePattern => 'EEEE, MMM d';
@@ -2356,6 +2584,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Uwearis is already putting outfits together for this trip.';
 
   @override
+  String get tripChangedDuringOutfitGeneration =>
+      'The trip changed while outfits were being put together. Your points have been refunded. Please try again.';
+
+  @override
+  String get tripOutfitGenerateOutcomeUnknown =>
+      'We couldn\'t confirm whether the outfit suggestions finished. Check back in a moment before trying again.';
+
+  @override
   String get savedOutfitUnavailable =>
       'Some garments in this outfit were deleted from your closet.';
 
@@ -2496,6 +2732,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Plus renews monthly until you cancel. Cancel anytime.';
 
   @override
+  String get pointsRefundNoteApple =>
+      'Purchases are billed by Apple. To request a refund, contact Apple.';
+
+  @override
+  String get pointsRefundNoteGoogle =>
+      'Purchases are billed by Google Play. To request a refund, contact Google Play.';
+
+  @override
   String get pointsHowItWorks => 'How points work';
 
   @override
@@ -2565,6 +2809,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Not enough points. Uwearis Plus members get points every day.';
 
   @override
+  String insufficientPointsNeeded(int count, String time) {
+    return 'Not enough points: this needs $count. You\'ll get more at $time.';
+  }
+
+  @override
+  String insufficientPointsNeededNoGrant(int count) {
+    return 'Not enough points: this needs $count. Uwearis Plus members get points every day.';
+  }
+
+  @override
   String pointsRemaining(String balance) {
     return '$balance points left';
   }
@@ -2585,6 +2839,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get flatLayOfferBodyNoBalance =>
       'This looks like the item being worn. A flat-lay shows just this item on its own, so it looks cleaner in your closet and works better for try-on. It uses points.';
+
+  @override
+  String get flatLayOfferBodyFree =>
+      'This looks like the item being worn. A flat-lay shows just this item on its own, so it looks cleaner in your closet and works better for try-on. It\'s free right now.';
+
+  @override
+  String get flatLayCreateActionFree => 'Create for Free';
 
   @override
   String flatLayNotEnoughPointsBody(int cost, int balance) {
@@ -2680,6 +2941,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get pointsCostFree => 'Free';
+
+  @override
   String get pointsActionMatchLookReference => 'Match a Look photo analysis';
 
   @override
@@ -2690,6 +2954,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pointsActionTripPacking => 'Trip packing analysis';
+
+  @override
+  String get pointsActionAssistantMessage => 'AI assistant message';
 
   @override
   String get pointsActionOther => 'AI feature';
@@ -2707,6 +2974,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pointsKindOther => 'Points change';
+
+  @override
+  String get pointsKindPurchase => 'Points purchased';
+
+  @override
+  String get pointsKindPurchaseReversal => 'Purchase refunded';
 
   @override
   String get pointsActivityTitle => 'Points activity';

@@ -21,7 +21,7 @@ class MonthCalendar extends StatelessWidget {
   /// Width / height of a day cell.
   final double dayAspectRatio;
 
-  /// Hairlines under the weekday row and between weeks (Outfit Calendar).
+  /// Hairlines under the weekday row and between weeks (Outfit Schedule).
   final bool showWeekDividers;
   final Widget Function(BuildContext context, DateTime day) dayBuilder;
 

@@ -356,33 +356,21 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       if (_isSaved)
         AppPopupMenu.item(
           value: _OutfitMenuAction.rename,
-          icon: const Icon(
-            Icons.edit_outlined,
-            size: 20,
-            color: AppColors.icon,
-          ),
+          icon: Icons.edit_outlined,
           label: _l10n.rename,
         ),
       // The share card is built around the try-on photo.
       if (!_isRegenerating && _current.imageUrl.isNotEmpty)
         AppPopupMenu.item(
           value: _OutfitMenuAction.share,
-          icon: const Icon(
-            Icons.share_outlined,
-            size: 20,
-            color: AppColors.icon,
-          ),
+          icon: Icons.share_outlined,
           label: _l10n.share,
         ),
       if (_isSaved)
         AppPopupMenu.item(
           value: _OutfitMenuAction.delete,
           enabled: !_isDeleting,
-          icon: const Icon(
-            Icons.delete_outline,
-            size: 20,
-            color: AppColors.error,
-          ),
+          icon: Icons.delete_outline,
           label: _l10n.deleteOutfitTitle,
           isDestructive: true,
         ),
@@ -1152,49 +1140,33 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
           AppPopupMenu.item(
             value: _VersionMenuAction.wearOnDay,
             enabled: !_isPinFlowActive,
-            icon: const Icon(
-              Icons.event_outlined,
-              size: 20,
-              color: AppColors.icon,
-            ),
+            icon: Icons.event_outlined,
             label: _l10n.schedule,
           ),
         if (_hasMultipleVersions && _current.id != _primary.id)
           AppPopupMenu.item(
             value: _VersionMenuAction.setCover,
             enabled: !_isSettingCover,
-            icon: const Icon(
-              Icons.push_pin_outlined,
-              size: 20,
-              color: AppColors.icon,
-            ),
+            icon: Icons.push_pin_outlined,
             label: _l10n.setAsCover,
           ),
         if (_canMoveVersion)
           AppPopupMenu.item(
             value: _VersionMenuAction.move,
             enabled: !_isMoveFlowActive && !_isDeleting,
-            icon: const Icon(
-              Icons.drive_file_move_outline,
-              size: 20,
-              color: AppColors.icon,
-            ),
+            icon: Icons.drive_file_move_outline,
             label: _l10n.moveVersion,
           ),
         AppPopupMenu.item(
           value: _VersionMenuAction.tryOn,
-          icon: Icon(_tryOnIcon, size: 20, color: AppColors.icon),
+          icon: _tryOnIcon,
           label: _tryOnLabel,
         ),
         if (_hasMultipleVersions)
           AppPopupMenu.item(
             value: _VersionMenuAction.delete,
             enabled: !_isDeleting,
-            icon: const Icon(
-              Icons.delete_outline,
-              size: 20,
-              color: AppColors.error,
-            ),
+            icon: Icons.delete_outline,
             label: _l10n.deleteThisVersion,
             isDestructive: true,
           ),

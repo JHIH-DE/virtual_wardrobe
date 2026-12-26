@@ -1,0 +1,173 @@
+import 'dart:async';
+
+import 'package:uwearis/core/services/api_exception.dart';
+import 'package:uwearis/core/services/assistant_service.dart';
+import 'package:uwearis/data/assistant.dart';
+
+typedef AssistantSend = ({
+  int conversationId,
+  String text,
+  String clientMessageId,
+});
+
+AssistantMessage assistantMessage(
+  int id,
+  AssistantRole role, {
+  String text = 'text',
+  AssistantMessageStatus status = AssistantMessageStatus.complete,
+  String? clientMessageId,
+  int? replyTo,
+}) => AssistantMessage(
+  id: id,
+  role: role,
+  text: text,
+  status: status,
+  clientMessageId: clientMessageId,
+  replyToMessageId: replyTo,
+);
+
+AssistantAction assistantAction(
+  int id, {
+  AssistantActionStatus status = AssistantActionStatus.pending,
+  AssistantActionKind? kind = AssistantActionKind.tryOn,
+  int points = 20,
+  String? errorCode,
+  Map<String, dynamic>? result,
+}) => AssistantAction(
+  id: id,
+  kind: kind,
+  summary: 'Try on: white shirt + jeans',
+  points: points,
+  status: status,
+  errorCode: errorCode,
+  result: result,
+);
+
+/// A reply proposing [action], with [resultCards] once it ran.
+AssistantMessage assistantActionMessage(
+  int id,
+  AssistantAction action, {
+  List<AssistantCard> resultCards = const [],
+}) => AssistantMessage(
+  id: id,
+  role: AssistantRole.model,
+  text: 'Shall I?',
+  status: AssistantMessageStatus.complete,
+  cards: [AssistantPendingActionCard(action: action, resultCards: resultCards)],
+);
+
+ApiException assistantApiError(int status, String code) =>
+    ApiException(statusCode: status, errorCode: code, message: 'x');
+
+const assistantStart = AssistantMessageStart(
+  conversationId: 100,
+  userMessageId: 10,
+  messageId: 11,
+  freeLeftToday: 9,
+);
+
+const assistantEnd = AssistantMessageEnd(
+  messageId: 11,
+  status: AssistantMessageStatus.complete,
+  freeLeftToday: 9,
+);
+
+/// An [AssistantService] answering from memory.
+class FakeAssistantService extends AssistantService {
+  final conversations = <AssistantConversation>[];
+
+  /// Each conversation's messages, oldest first.
+  final stored = <int, List<AssistantMessage>>{};
+  final sends = <AssistantSend>[];
+  final created = <int>[];
+  final messageReads = <({int conversationId, int? beforeId})>[];
+
+  /// The reply to the n-th send (1-based).
+  Stream<AssistantStreamEvent> Function(int n, AssistantSend send) onSend =
+      (_, _) => Stream.fromIterable(const [assistantStart, assistantEnd]);
+
+  Future<AssistantConversation> Function()? onCreate;
+
+  final confirms = <({int actionId, String key, String? timezone})>[];
+  final cancels = <int>[];
+
+  /// The answer to the n-th confirm (1-based); succeeds by default.
+  Future<AssistantActionOutcome> Function(int n, int actionId) onConfirm =
+      (_, id) async => AssistantActionOutcome(
+        action: assistantAction(id, status: AssistantActionStatus.succeeded),
+      );
+
+  Future<AssistantActionOutcome> Function(int actionId) onCancel = (id) async =>
+      AssistantActionOutcome(
+        action: assistantAction(id, status: AssistantActionStatus.cancelled),
+      );
+
+  @override
+  Future<AssistantConversationPage> getConversations({
+    int page = 1,
+    int size = 20,
+  }) async => AssistantConversationPage(
+    items: conversations.take(size).toList(),
+    total: conversations.length,
+    page: page,
+    size: size,
+  );
+
+  @override
+  Future<AssistantMessagePage> getMessages(
+    int conversationId, {
+    int? beforeId,
+    int limit = 30,
+  }) async {
+    messageReads.add((conversationId: conversationId, beforeId: beforeId));
+    final newestFirst = (stored[conversationId] ?? const []).reversed
+        .where((m) => beforeId == null || m.id < beforeId)
+        .toList();
+    return AssistantMessagePage(
+      items: newestFirst.take(limit).toList(),
+      hasMore: newestFirst.length > limit,
+    );
+  }
+
+  @override
+  Future<AssistantConversation> createConversation() async {
+    if (onCreate != null) return onCreate!();
+    final id = 100 + created.length;
+    created.add(id);
+    return AssistantConversation(id: id);
+  }
+
+  @override
+  Stream<AssistantStreamEvent> sendMessage({
+    required int conversationId,
+    required String text,
+    required String clientMessageId,
+    String? timezone,
+    double? latitude,
+    double? longitude,
+  }) {
+    final send = (
+      conversationId: conversationId,
+      text: text,
+      clientMessageId: clientMessageId,
+    );
+    sends.add(send);
+    return onSend(sends.length, send);
+  }
+
+  @override
+  Future<AssistantActionOutcome> confirmAction(
+    int actionId, {
+    required String idempotencyKey,
+    String? timezone,
+  }) {
+    confirms.add((actionId: actionId, key: idempotencyKey, timezone: timezone));
+    return onConfirm(confirms.length, actionId);
+  }
+
+  @override
+  Future<AssistantActionOutcome> cancelAction(int actionId) {
+    cancels.add(actionId);
+    return onCancel(actionId);
+  }
+}

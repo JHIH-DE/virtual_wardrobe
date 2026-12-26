@@ -176,8 +176,7 @@ class GarmentUploadHelper {
         if (!settle()) return null;
         debugLog('GarmentUploadHelper.analyzePhoto: $e');
         if (!context.mounted) return null;
-        // Retrying can't help until more points arrive.
-        if (isInsufficientPoints(e)) {
+        if (isRetryHopeless(e)) {
           showErrorDialog(
             context,
             message: apiErrorMessage(
@@ -199,19 +198,13 @@ class GarmentUploadHelper {
     }
   }
 
-  /// The balance re-read from the backend: a charge that just happened (a
-  /// garment analysis) may not be in [pointsProvider] yet. Falls back to the
-  /// cached value; null when neither can be read.
-  static Future<PointsSummary?> readFreshPoints(BuildContext context) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-    try {
-      return await container.read(pointsProvider.notifier).reloadPoints() ??
-          await container.read(pointsProvider.future);
-    } catch (e) {
-      debugLog('GarmentUploadHelper.readFreshPoints: $e');
-      return null;
-    }
-  }
+  /// The balance and prices re-read from the backend: a charge that just
+  /// happened (a garment analysis) may not be in [pointsProvider] yet.
+  static Future<PointsSummary?> readFreshPoints(BuildContext context) =>
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(pointsProvider.notifier).readFreshPoints();
 
   /// Before a garment analysis (new photo or re-analysis). Once today's free
   /// analyses are used up it names the cost and balance, or says there
@@ -309,10 +302,14 @@ class GarmentUploadHelper {
       context: context,
       builder: (ctx) => AppDialog(
         title: l10n.flatLayOfferTitle,
-        body: cost != null && balance != null
+        body: cost == 0
+            ? l10n.flatLayOfferBodyFree
+            : cost != null && balance != null
             ? l10n.flatLayOfferBody(cost, balance)
             : l10n.flatLayOfferBodyNoBalance,
-        primaryLabel: cost != null
+        primaryLabel: cost == 0
+            ? l10n.flatLayCreateActionFree
+            : cost != null
             ? l10n.flatLayCreateAction(cost)
             : l10n.flatLayCreateActionNoCost,
         onPrimary: () => Navigator.pop(ctx, true),
@@ -368,7 +365,7 @@ class GarmentUploadHelper {
     final notCreated = keepsCurrent
         ? l10n.flatLayNotCreatedKeep
         : l10n.flatLayNotCreated;
-    if (isInsufficientPoints(e)) {
+    if (isRetryHopeless(e)) {
       return apiErrorMessage(l10n, e, fallback: notCreated);
     }
     if (e is ApiException && e.errorCode == 'FLAT_LAY_FAILED') {

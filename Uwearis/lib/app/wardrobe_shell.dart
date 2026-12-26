@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/providers/agent_status_provider.dart';
 import '../core/providers/garments_provider.dart';
 import '../core/providers/outfits_provider.dart';
 import '../core/providers/points_provider.dart';
@@ -15,6 +16,7 @@ import '../core/utils/daily_points_notice.dart';
 import '../core/utils/debug_log.dart';
 import '../core/utils/pending_try_on_recovery.dart';
 import '../data/points.dart';
+import '../features/pages/wardrobe/assistant_page.dart';
 import '../features/pages/wardrobe/closet_page.dart';
 import '../features/pages/wardrobe/create_outfit_page.dart';
 import '../features/pages/wardrobe/outfits_page.dart';
@@ -24,11 +26,10 @@ import '../features/widgets/common/overlays/app_snack_bar.dart';
 import '../features/widgets/common/overlays/error_dialog.dart';
 import '../features/widgets/common/overlays/loading_overlay.dart';
 import '../features/widgets/common/wardrobe_nav_bar.dart';
-import '../features/widgets/garment/garment_upload_helper.dart';
 import '../l10n/generated/app_localizations.dart';
 
 /// Keeps the 4 wardrobe tabs alive in an [IndexedStack] (scroll position and
-/// filters survive tab switches) and owns the nav bar and its quick actions.
+/// filters survive tab switches) and owns the nav bar and the assistant entry.
 class WardrobeShell extends ConsumerStatefulWidget {
   const WardrobeShell({super.key});
 
@@ -139,25 +140,12 @@ class _WardrobeShellState extends ConsumerState<WardrobeShell>
     }
   }
 
-  Future<void> _handleQuickAction(QuickAction action) async {
-    switch (action) {
-      case QuickAction.addClothing:
-        GarmentUploadHelper.showAddClothingDialog(
-          context,
-          onAdded: (g) {
-            ref.read(garmentsProvider.notifier).addGarment(g);
-            _select(WardrobeTab.closet);
-          },
-        );
-      case QuickAction.addOutfit:
-        await openAddOutfit(context, ref);
-      case QuickAction.newTrip:
-        await handleCreateTrip(
-          context,
-          ref,
-          onCreated: () => _select(WardrobeTab.tripPlanner),
-        );
-    }
+  void _openAssistant() {
+    ref.read(agentStatusProvider.notifier).markAgentSeen();
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AssistantPage(onSelectTab: _select)),
+    );
   }
 
   @override
@@ -189,7 +177,8 @@ class _WardrobeShellState extends ConsumerState<WardrobeShell>
           WardrobeNavBar(
             current: _current,
             onSelect: _select,
-            onQuickAction: _handleQuickAction,
+            onOpenAssistant: _openAssistant,
+            agentStatus: ref.watch(agentStatusProvider),
           ),
           // Painted last so it also covers WardrobeNavBar.
           if (_loadingLabelByTab[_current] != null)
@@ -202,26 +191,44 @@ class _WardrobeShellState extends ConsumerState<WardrobeShell>
 
 /// Warms [garmentsProvider] behind a modal [LoadingOverlay], then pushes
 /// [CreateOutfitPage]. Also used by `SharedMediaHandler` for a shared-in photo.
+/// [initialGarmentIds] are preselected (those still in the closet);
+/// [startMatchALook] opens Match a Look's photo picker at once.
 Future<void> openAddOutfit(
   BuildContext context,
   WidgetRef ref, {
   String? initialMatchALookImagePath,
+  List<int> initialGarmentIds = const [],
+  bool startMatchALook = false,
 }) async {
+  final opener = ModalRoute.of(context);
   final loading = ModalLoadingOverlay.show(
     context,
     label: AppLocalizations.of(context).loadingGarmentsEllipsis,
   );
   try {
     // Also lets an expired session surface here.
-    await ref.read(garmentsProvider.future);
+    final closet = await ref.read(garmentsProvider.future);
     loading.close();
     if (!context.mounted) return;
+    final byId = {
+      for (final g in closet)
+        if (g.id != null && !g.isDeleted) g.id!: g,
+    };
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => CreateOutfitPage(
-          onBack: () => Navigator.popUntil(context, (route) => route.isFirst),
+          // Back to whichever page opened it: the shell or the assistant.
+          onBack: () => Navigator.popUntil(
+            context,
+            (route) => route == opener || route.isFirst,
+          ),
           initialMatchALookImagePath: initialMatchALookImagePath,
+          startMatchALook: startMatchALook,
+          initialGarments: [
+            for (final id in initialGarmentIds)
+              if (byId[id] != null) byId[id]!,
+          ],
         ),
       ),
     );

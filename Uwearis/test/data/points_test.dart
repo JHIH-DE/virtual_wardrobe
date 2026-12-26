@@ -1,6 +1,10 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/core/utils/daily_points_notice.dart';
 import 'package:uwearis/data/points.dart';
+import 'package:uwearis/l10n/generated/app_localizations.dart';
+import 'package:uwearis/l10n/points_localization.dart';
 
 import '../helpers/points_fixture.dart';
 
@@ -78,6 +82,27 @@ void main() {
       expect(t.kind, PointsTransactionKind.unknown);
       expect(t.action, isNull);
       expect(t.rawAction, 'something_new');
+    });
+
+    test('store purchases and their reversals', () {
+      PointsTransaction parse(String kind, int delta) =>
+          PointsTransaction.fromJson({
+            'id': 3,
+            'delta': delta,
+            'balance_after': 800,
+            'kind': kind,
+            'action': null,
+            'note': 'points_750',
+            'created_at': '2026-12-21T10:00:00',
+          });
+      final bought = parse('purchase', 750);
+      expect(bought.kind, PointsTransactionKind.purchase);
+      expect(bought.action, isNull);
+      final reversed = parse('purchase_reversal', -750);
+      expect(reversed.kind, PointsTransactionKind.purchaseReversal);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(bought.localizedTitle(l10n), l10n.pointsKindPurchase);
+      expect(reversed.localizedTitle(l10n), l10n.pointsKindPurchaseReversal);
     });
   });
 

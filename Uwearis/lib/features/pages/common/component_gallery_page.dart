@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/providers/agent_status_provider.dart';
 import '../../../data/garment.dart';
 import '../../../l10n/garment_localization.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../widgets/agent/agent_avatar.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/action_button.dart';
 import '../../widgets/common/buttons/bottom_action_button.dart';
@@ -88,6 +90,7 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
                     ..._buildTagsAndChips(),
                     ..._buildCards(),
                     ..._buildPageStates(),
+                    ..._buildAgentStates(),
                   ],
                 ),
               ),
@@ -364,17 +367,25 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
       const _Spec('AppListCard · leading + arrow'),
       AppListCard(
         onTap: () {},
-        leading: const Icon(Icons.person_outline, color: AppColors.icon),
+        leading: const Icon(
+          Icons.person_outline,
+          size: AppListCard.leadingIconSize,
+          color: AppColors.icon,
+        ),
         showArrow: true,
-        child: Text(_l10n.account, style: AppTextStyle.bold16),
+        child: Text(_l10n.account, style: AppListCard.labelStyle),
       ),
       const _Spec('AppListCard · disabled'),
       AppListCard(
         enabled: false,
         onTap: () {},
-        leading: const Icon(Icons.auto_awesome_outlined, color: AppColors.icon),
+        leading: const Icon(
+          Icons.auto_awesome_outlined,
+          size: AppListCard.leadingIconSize,
+          color: AppColors.icon,
+        ),
         showArrow: true,
-        child: Text(_l10n.outfitInsights, style: AppTextStyle.bold16),
+        child: Text(_l10n.outfitInsights, style: AppListCard.labelStyle),
       ),
       const _Spec('GarmentListCard · minimum height, long name'),
       GarmentListCard(garment: _sampleGarment, onTap: () {}),
@@ -397,6 +408,31 @@ class _ComponentGalleryPageState extends State<ComponentGalleryPage> {
       SizedBox(
         height: 220,
         child: ErrorStateWidget(error: Exception('sample'), onRetry: () {}),
+      ),
+    ];
+  }
+
+  List<Widget> _buildAgentStates() {
+    return [
+      const _SectionHeader('AgentAvatar — nav bar states'),
+      Wrap(
+        spacing: 32,
+        runSpacing: 16,
+        children: [
+          for (final status in AgentStatus.values)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                AgentAvatar(
+                  size: 56,
+                  status: status,
+                  style: AgentAvatarStyle.floating,
+                ),
+                _Spec(status.name),
+              ],
+            ),
+        ],
       ),
     ];
   }

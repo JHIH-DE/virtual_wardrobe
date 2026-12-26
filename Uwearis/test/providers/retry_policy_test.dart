@@ -86,6 +86,20 @@ void main() {
       );
     });
 
+    test('a 503 FEATURE_DISABLED is an answer: 0 retry', () {
+      expect(
+        appRetryPolicy(
+          0,
+          const ApiException(
+            statusCode: 503,
+            errorCode: 'FEATURE_DISABLED',
+            message: 'x',
+          ),
+        ),
+        isNull,
+      );
+    });
+
     test('TimeoutException: retries', () {
       expect(appRetryPolicy(0, TimeoutException('slow')), isNotNull);
     });

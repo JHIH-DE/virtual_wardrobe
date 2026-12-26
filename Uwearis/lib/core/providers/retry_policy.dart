@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../services/api_exception.dart';
 import '../services/auth_handler.dart';
+import '../utils/api_error_text.dart' show featureDisabledErrorCode;
 
 /// ≈2.9s total, vs Riverpod's default of up to 10 retries (~38s).
 const _retryDelays = [
@@ -19,6 +20,10 @@ const _retryDelays = [
 /// [AuthExpiredException] never retries — the token refresh already failed.
 Duration? appRetryPolicy(int retryCount, Object error) {
   if (error is AuthExpiredException) return null;
+  // A 503 that names the paused feature is an answer, not a transient failure.
+  if (error is ApiException && error.errorCode == featureDisabledErrorCode) {
+    return null;
+  }
 
   final isTransient =
       (error is ApiException && error.statusCode >= 500) ||

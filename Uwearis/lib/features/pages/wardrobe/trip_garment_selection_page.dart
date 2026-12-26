@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -153,22 +155,31 @@ class _TripGarmentSelectionPageState
         if (mounted) await AuthExpiredHandler.handle(context);
       } on SessionChangedException {
         loading.close();
+      } on PackingAnalysisCleared {
+        loading.close();
+        container.invalidate(suggestion);
+        if (!mounted) return;
+        showErrorDialog(context, message: _l10n.packingAnalysisCleared);
       } catch (e) {
         debugLog('TripGarmentSelectionPage._runAnalysis failed: $e');
-        if (!mayStillBeRunning(e)) {
+        if (!mayStillBeRunning(e) && e is! TripAiOutcomeUnknown) {
           loading.close();
           if (!mounted) return;
           showErrorDialog(
             context,
-            message: apiErrorMessage(
-              _l10n,
-              e,
-              // Only a server error comes after the charge (refunded);
-              // anything else was refused before it.
-              fallback: e is ApiException && e.statusCode >= 500
-                  ? _l10n.packingAnalysisFailed
-                  : _l10n.packingAnalysisUnavailable,
-            ),
+            message:
+                e is ApiException &&
+                    e.errorCode == 'TRIP_CHANGED_DURING_PACKING'
+                ? _l10n.packingAnalysisTripChanged
+                : apiErrorMessage(
+                    _l10n,
+                    e,
+                    // Only a server error comes after the charge (refunded);
+                    // anything else was refused before it.
+                    fallback: e is ApiException && e.statusCode >= 500
+                        ? _l10n.packingAnalysisFailed
+                        : _l10n.packingAnalysisUnavailable,
+                  ),
           );
           return;
         }
@@ -182,6 +193,10 @@ class _TripGarmentSelectionPageState
           debugLog('TripGarmentSelectionPage re-read failed: $readError');
         }
         loading.close();
+        // It landed: the next analysis is a new one, not this replay.
+        if (landed != null) {
+          unawaited(TripService().forgetLandedPackingAnalysis(widget.tripId));
+        }
         if (!mounted) return;
         if (landed != null) {
           setState(() => _applyAnalysis(landed));
@@ -194,17 +209,20 @@ class _TripGarmentSelectionPageState
     }
   }
 
-  /// The cost and balance from `/points`; without them, still asks.
+  /// The cost and balance re-read from `/points`; without them, still asks.
   Future<bool> _confirmAnalysis() async {
-    PointsSummary? points;
-    try {
-      points = await ref.read(pointsProvider.future);
-    } catch (e) {
-      debugLog('TripGarmentSelectionPage points: $e');
-    }
+    final points = await ref.read(pointsProvider.notifier).readFreshPoints();
     if (!mounted) return false;
     final cost = points?.costOf(PointsAction.tripPacking);
     final balance = points?.balance;
+    if (cost == 0) {
+      return showConfirmDialog(
+        context,
+        title: _l10n.packingAnalysisConfirmTitle,
+        body: _l10n.packingAnalysisConfirmBodyFree,
+        confirmLabel: _l10n.packingAnalysisConfirmActionFree,
+      );
+    }
     if (cost != null && balance != null && balance < cost) {
       await showDialog<void>(
         context: context,

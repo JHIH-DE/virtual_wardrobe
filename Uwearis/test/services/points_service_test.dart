@@ -205,7 +205,7 @@ void main() {
 
           expect(events.count, 1);
         },
-        () => MockClient((_) async => _apiError(500, 'INTERNAL_SERVER_ERROR')),
+        () => MockClient((_) async => _apiError(500, 'AI_GENERATION_FAILED')),
       );
     });
   });

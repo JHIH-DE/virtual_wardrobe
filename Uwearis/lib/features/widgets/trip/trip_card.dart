@@ -79,20 +79,12 @@ class TripCard extends StatelessWidget {
                             items: [
                               AppPopupMenu.item(
                                 value: _TripCardAction.editName,
-                                icon: const Icon(
-                                  Icons.edit_outlined,
-                                  size: 20,
-                                  color: AppColors.icon,
-                                ),
+                                icon: Icons.edit_outlined,
                                 label: l10n.editTripName,
                               ),
                               AppPopupMenu.item(
                                 value: _TripCardAction.delete,
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 20,
-                                  color: AppColors.error,
-                                ),
+                                icon: Icons.delete_outline,
                                 label: l10n.deleteTrip,
                                 isDestructive: true,
                               ),

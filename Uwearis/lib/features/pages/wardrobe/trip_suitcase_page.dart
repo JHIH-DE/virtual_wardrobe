@@ -273,6 +273,23 @@ class _TripSuitcasePageState extends ConsumerState<TripSuitcasePage> {
     }
   }
 
+  /// After an unknown generate: shows what landed and, if it did, ends its
+  /// kept key.
+  Future<void> _reloadAfterUnknown(
+    TripOutfitGenerateMode mode,
+    Set<int> before,
+  ) async {
+    try {
+      await _detailNotifier.reloadAfterUnknownGenerate(
+        mode,
+        before: before,
+        syncSavedOutfits: true,
+      );
+    } catch (e) {
+      debugLog('Failed to reload trip outfits: $e');
+    }
+  }
+
   /// Adds saved outfits the new suitcase completes; a failure just leaves
   /// the cached collection until the next load.
   Future<void> _reloadCollectionQuietly() async {
@@ -356,12 +373,16 @@ class _TripSuitcasePageState extends ConsumerState<TripSuitcasePage> {
       if (!mounted) return;
 
       setState(() => _generatingPlan = true);
+      var before = <int>{};
+      TripOutfitGenerateMode? attempted;
       try {
         final detailNotifier = _detailNotifier;
         final overlay = Overlay.of(context, rootOverlay: true);
         final mode = _hasOutfits
             ? TripOutfitGenerateMode.more
             : TripOutfitGenerateMode.plan;
+        before = {for (final o in _detailState.value?.outfits ?? []) o.id};
+        attempted = mode;
         final result = await TripService().generateTripOutfits(
           _tripId,
           mode: mode,
@@ -380,6 +401,10 @@ class _TripSuitcasePageState extends ConsumerState<TripSuitcasePage> {
         // Its session ended meanwhile; whatever ended it owns the UI now.
       } catch (e) {
         debugLog('Failed to generate trip outfits: $e');
+        // Outfits from a run that did finish show up without a resend.
+        if (e is TripAiOutcomeUnknown && attempted != null) {
+          unawaited(_reloadAfterUnknown(attempted, before));
+        }
         if (mounted) {
           showErrorDialog(
             context,

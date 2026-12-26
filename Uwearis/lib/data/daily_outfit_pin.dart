@@ -108,7 +108,7 @@ abstract final class DailyOutfitPinErrorCode {
 /// How far ahead a day can be pinned: the backend's default
 /// `DAILY_OUTFIT_PIN_MAX_DAYS_AHEAD`. The backend has the final say
 /// ([DailyOutfitPinErrorCode.dateTooFar]).
-const dailyOutfitPinMaxDaysAhead = 60;
+const dailyOutfitPinMaxDaysAhead = 90;
 
 extension OutfitPinChange on Outfit {
   /// This outfit with [change] applied to its [Outfit.pinnedDates]: the

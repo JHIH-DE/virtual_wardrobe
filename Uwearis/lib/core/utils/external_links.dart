@@ -17,6 +17,9 @@ Future<void> openPrivacyPolicy(BuildContext context) =>
 Future<void> openTermsOfService(BuildContext context) =>
     _openPage(context, AppConfig.termsOfServiceUrl);
 
+Future<void> openWeatherDataSource(BuildContext context) =>
+    _openPage(context, AppConfig.weatherDataSourceUrl);
+
 /// A magazine item's product page on the seller's site.
 Future<void> openProductPage(BuildContext context, String url) =>
     _openPage(context, url);

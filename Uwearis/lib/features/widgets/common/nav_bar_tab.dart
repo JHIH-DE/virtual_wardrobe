@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../app/theme/app_colors.dart';
+import '../../../app/theme/app_durations.dart';
 import '../../../app/theme/app_glass.dart';
 
 /// A nav bar tab's glyph pair: Icons8 SF Symbols-style Regular (inactive) /
@@ -29,6 +30,8 @@ enum NavBarIcon {
 }
 
 /// One tab of the frosted bottom nav bars ([WardrobeNavBar], [ExploreNavBar]).
+/// The selected tab's highlight is painted by [NavBarTabRow], which slides it
+/// between tabs.
 class NavBarTab extends StatelessWidget {
   final NavBarIcon icon;
   final String label;
@@ -114,32 +117,108 @@ class NavBarTab extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: radius,
-            child: Ink(
-              decoration: BoxDecoration(
-                color: isActive ? Theme.of(context).highlightColor : null,
-                borderRadius: radius,
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                _horizontalPadding + _leadingReach,
+                _iconTop - highlightInset,
+                _horizontalPadding + _trailingReach,
+                _bottomPadding,
               ),
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  _horizontalPadding + _leadingReach,
-                  _iconTop - highlightInset,
-                  _horizontalPadding + _trailingReach,
-                  _bottomPadding,
-                ),
-                child: Center(
-                  heightFactor: 1,
-                  // The SVGs keep Material's ~2/24 inner padding, so they
-                  // fill the whole slot like the Icon they replaced.
-                  child: SvgPicture.asset(
-                    isActive ? icon.activeAsset : icon.inactiveAsset,
-                    width: _iconSize,
-                    height: _iconSize,
-                    colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                  ),
+              child: Center(
+                heightFactor: 1,
+                child: _NavBarTabIcon(
+                  icon: icon,
+                  isActive: isActive,
+                  color: color,
                 ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tab's glyph: cross-fades between the outline and filled SVG, and gives a
+/// short bounce when its tab becomes the selected one.
+class _NavBarTabIcon extends StatefulWidget {
+  final NavBarIcon icon;
+  final bool isActive;
+  final Color color;
+
+  const _NavBarTabIcon({
+    required this.icon,
+    required this.isActive,
+    required this.color,
+  });
+
+  @override
+  State<_NavBarTabIcon> createState() => _NavBarTabIconState();
+}
+
+class _NavBarTabIconState extends State<_NavBarTabIcon>
+    with SingleTickerProviderStateMixin {
+  static const Duration _bounceDuration = Duration(milliseconds: 360);
+
+  late final AnimationController _bounce = AnimationController(
+    vsync: this,
+    duration: _bounceDuration,
+  );
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 1.18,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 40,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.18,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 60,
+    ),
+  ]).animate(_bounce);
+
+  @override
+  void didUpdateWidget(_NavBarTabIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _bounce.value = 0;
+      } else {
+        _bounce.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _bounce.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = widget.isActive
+        ? widget.icon.activeAsset
+        : widget.icon.inactiveAsset;
+    return ScaleTransition(
+      scale: _scale,
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : AppDurations.standard,
+        // The SVGs keep Material's ~2/24 inner padding, so they fill the
+        // whole slot like the Icon they replaced.
+        child: SvgPicture.asset(
+          asset,
+          key: ValueKey(widget.isActive),
+          width: NavBarTab._iconSize,
+          height: NavBarTab._iconSize,
+          colorFilter: ColorFilter.mode(widget.color, BlendMode.srcIn),
         ),
       ),
     );
@@ -154,8 +233,11 @@ class NavBarTab extends StatelessWidget {
 /// outer icon into the round end (narrow screen), tabs get [tabWidth] or
 /// their own widths, each end inset just enough to clear the curve, and only
 /// if even those don't fit do they shrink in proportion.
-class NavBarTabRow extends StatelessWidget {
+class NavBarTabRow extends StatefulWidget {
   static const double tabWidth = 60;
+
+  /// How long the highlight takes to slide to a newly selected tab.
+  static const Duration slideDuration = Duration(milliseconds: 320);
 
   final List<Widget> children;
 
@@ -166,9 +248,97 @@ class NavBarTabRow extends StatelessWidget {
   static double barHeightFor(BuildContext context) =>
       NavBarTab.heightFor(context) + NavBarTab.highlightInset;
 
+  /// The sliding highlight behind the selected tab.
+  static const Key highlightKey = ValueKey('NavBarTabRow.highlight');
+
+  @override
+  State<NavBarTabRow> createState() => _NavBarTabRowState();
+}
+
+class _NavBarTabRowState extends State<NavBarTabRow> {
+  final _stackKey = GlobalKey();
+  List<GlobalKey> _tabKeys = [];
+
+  /// The selected tab's highlight, in the row's coordinates; null until the
+  /// first layout has been measured.
+  Rect? _highlight;
+  int? _highlightedTab;
+
+  /// Only a change of tab slides; a resize moves the highlight at once.
+  bool _slide = false;
+
+  List<Widget> get children => widget.children;
+
   @override
   Widget build(BuildContext context) {
-    final radius = barHeightFor(context) / 2;
+    final tabCount = children.whereType<NavBarTab>().length;
+    if (_tabKeys.length != tabCount) {
+      _tabKeys = [for (var i = 0; i < tabCount; i++) GlobalKey()];
+    }
+    final radius = NavBarTab.highlightRadiusFor(context);
+    final highlight = _highlight;
+    return Stack(
+      key: _stackKey,
+      children: [
+        if (highlight != null)
+          AnimatedPositioned.fromRect(
+            rect: highlight,
+            duration: _slide && !MediaQuery.disableAnimationsOf(context)
+                ? NavBarTabRow.slideDuration
+                : Duration.zero,
+            curve: Curves.easeOutCubic,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                key: NavBarTabRow.highlightKey,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).highlightColor,
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+              ),
+            ),
+          ),
+        _buildRow(context),
+      ],
+    );
+  }
+
+  /// Reads where the selected tab ended up and moves the highlight there.
+  void _measureHighlight() {
+    if (!mounted) return;
+    final active = children.whereType<NavBarTab>().toList().indexWhere(
+      (t) => t.isActive,
+    );
+    final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final tabBox = active < 0
+        ? null
+        : _tabKeys[active].currentContext?.findRenderObject() as RenderBox?;
+    Rect? rect;
+    if (stackBox != null && tabBox != null && tabBox.hasSize) {
+      final origin = tabBox.localToGlobal(Offset.zero, ancestor: stackBox);
+      rect = Rect.fromLTWH(
+        origin.dx,
+        origin.dy + NavBarTab.highlightInset,
+        tabBox.size.width,
+        tabBox.size.height - NavBarTab.highlightInset,
+      );
+    }
+    if (rect == _highlight && active == _highlightedTab) return;
+    setState(() {
+      _slide =
+          _highlight != null &&
+          rect != null &&
+          _highlightedTab != null &&
+          active != _highlightedTab;
+      _highlight = rect;
+      _highlightedTab = active < 0 ? null : active;
+    });
+  }
+
+  Widget _keyed(int tab, Widget child) =>
+      KeyedSubtree(key: _tabKeys[tab], child: child);
+
+  Widget _buildRow(BuildContext context) {
+    final radius = NavBarTabRow.barHeightFor(context) / 2;
     // How far in from the bar's end the outline is at [fromCenter] above or
     // below its middle.
     double curveAt(double fromCenter) =>
@@ -189,6 +359,9 @@ class NavBarTabRow extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _measureHighlight(),
+        );
         final natural = <double?>[];
         var fixed = 0.0;
         for (final child in children) {
@@ -217,6 +390,7 @@ class NavBarTabRow extends StatelessWidget {
         if (segment >= widest &&
             endInset(segment, tabs.first) <= inset &&
             endInset(segment, tabs.last) <= inset) {
+          var t = 0;
           return Padding(
             padding: const EdgeInsets.fromLTRB(inset, 0, inset, inset),
             child: Row(
@@ -224,13 +398,13 @@ class NavBarTabRow extends StatelessWidget {
                 for (var i = 0; i < children.length; i++)
                   natural[i] == null
                       ? children[i]
-                      : Expanded(child: children[i]),
+                      : Expanded(child: _keyed(t++, children[i])),
               ],
             ),
           );
         }
 
-        final equal = math.max(tabWidth, widest);
+        final equal = math.max(NavBarTabRow.tabWidth, widest);
         final List<double> widths;
         final bool shrink;
         if (fits([for (final _ in tabs) equal])) {
@@ -305,9 +479,12 @@ class NavBarTabRow extends StatelessWidget {
               children[i]
             else
               _sized(
-                child: (children[i] as NavBarTab)._reachingTo(
-                  leading: reach(t).leading,
-                  trailing: reach(t).trailing,
+                child: _keyed(
+                  t,
+                  (children[i] as NavBarTab)._reachingTo(
+                    leading: reach(t).leading,
+                    trailing: reach(t).trailing,
+                  ),
                 ),
                 width: highlights[t++],
                 shrink: shrink,

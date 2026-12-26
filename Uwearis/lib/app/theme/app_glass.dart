@@ -10,6 +10,7 @@ import 'app_colors.dart';
 /// - panel: dialogs and overlays ([DialogGlassPanel]).
 /// - icon disc: [CircleIconButton].
 /// - action disc: toolbar [ActionDiscButton].
+/// - pill: [PillButton].
 ///
 /// Under Increase Contrast (`MediaQuery.highContrastOf`) each material uses
 /// its `HighContrast` fill, no sheen, and [AppColors.glassRimHighContrast].
@@ -75,4 +76,6 @@ abstract class AppGlass {
   static const RadialGradient actionDiscFill = RadialGradient(
     colors: [AppColors.glassActionDiscCenter, AppColors.glassActionDiscEdge],
   );
+
+  static final ImageFilter pillBlur = ImageFilter.blur(sigmaX: 10, sigmaY: 10);
 }

@@ -13,15 +13,12 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/outfit_temperature_style_filter.dart';
-import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/error_dialog.dart';
 import '../../widgets/common/overlays/feedback_overlay.dart';
 import '../../widgets/common/wardrobe_nav_bar.dart';
 import '../../widgets/common/wardrobe_tab_async.dart';
 import '../../widgets/outfit/outfit_grid.dart';
-import 'outfit_insights_page.dart';
 import 'create_outfit_page.dart';
-import 'outfit_calendar_sheet.dart';
 import 'outfit_details_page.dart';
 import '../../widgets/common/app_svg_icon.dart';
 
@@ -112,38 +109,23 @@ class _OutfitsPageState extends ConsumerState<OutfitsPage> {
       centerTitle: false,
       showBackButton: false,
       actions: [
-        if (groups.isNotEmpty)
-          ActionDiscButton(
-            tooltip: l10n.outfitInsights,
-            icon: const Icon(
-              Icons.bar_chart,
-              size: ActionDisc.iconSize,
-              color: AppColors.icon,
-            ),
-            onPressed: _openOutfitInsights,
-          ),
-        ActionDiscButton(
-          tooltip: l10n.outfitCalendar,
-          icon: const Icon(
-            Icons.calendar_today_outlined,
-            size: ActionDisc.iconSize,
-            color: AppColors.icon,
-          ),
-          onPressed: () => showOutfitCalendarSheet(context),
-        ),
         _filter.buildButton(l10n, [
           for (final g in groups) ...g.versions,
         ], onChanged: () => setState(() {})),
+        ActionDiscButton(
+          tooltip: l10n.createOutfit,
+          icon: const Icon(
+            Icons.add,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
+          ),
+          onPressed: _openAddOutfit,
+        ),
       ],
     );
   }
 
   /// The page's load runs the AI style analysis.
-  Future<void> _openOutfitInsights() async {
-    if (!await ensureAiConsent(context) || !mounted) return;
-    OutfitInsightsPage.open(context);
-  }
-
   @override
   Widget build(BuildContext context) {
     final groupsAsync = ref.watch(outfitsProvider);

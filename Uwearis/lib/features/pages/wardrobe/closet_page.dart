@@ -19,7 +19,6 @@ import '../../widgets/garment/garment_card.dart';
 import '../../widgets/garment/garment_grid.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
 import 'garment_details_page.dart';
-import 'wardrobe_insights_page.dart';
 
 class ClosetPage extends ConsumerStatefulWidget {
   const ClosetPage({super.key});
@@ -124,7 +123,14 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
     final l10n = _l10n;
 
     return FilterButton(
-      isFiltered: _isFiltered,
+      isFiltered: _isFiltered || _showHidden,
+      leading: [
+        FilterSwitchSection(
+          label: l10n.showHiddenGarments,
+          value: _showHidden,
+          onChanged: (next) => setState(() => _showHidden = next),
+        ),
+      ],
       groups: [
         FilterGroup.toggleAll(
           label: l10n.color,
@@ -163,27 +169,16 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
       centerTitle: false,
       showBackButton: false,
       actions: [
-        ActionDiscButton(
-          tooltip: _l10n.wardrobeInsights,
-          icon: const Icon(
-            Icons.bar_chart,
-            size: ActionDisc.iconSize,
-            color: AppColors.icon,
-          ),
-          onPressed: () => WardrobeInsightsPage.open(context),
-        ),
-        ActionDiscButton(
-          tooltip: _showHidden
-              ? _l10n.hideHiddenGarments
-              : _l10n.showHiddenGarments,
-          icon: Icon(
-            _showHidden ? Icons.visibility : Icons.visibility_off,
-            size: ActionDisc.iconSize,
-            color: AppColors.icon,
-          ),
-          onPressed: () => setState(() => _showHidden = !_showHidden),
-        ),
         _buildFilterButton(all),
+        ActionDiscButton(
+          tooltip: _l10n.addGarment,
+          icon: const Icon(
+            Icons.add,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
+          ),
+          onPressed: _addGarment,
+        ),
       ],
       bottom: available.isEmpty
           ? null

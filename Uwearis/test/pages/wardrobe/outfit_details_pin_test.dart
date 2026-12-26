@@ -198,7 +198,7 @@ void main() {
     }, () => client);
   });
 
-  testWidgets('Wear on a Day opens like the Outfit Calendar: a page sheet '
+  testWidgets('Wear on a Day opens like the Outfit Schedule: a page sheet '
       'with a close button and a "+" on each empty day, no description', (
     tester,
   ) async {

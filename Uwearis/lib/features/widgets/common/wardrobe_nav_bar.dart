@@ -2,16 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../../app/theme/app_colors.dart';
-import '../../../app/theme/app_durations.dart';
-import '../../../app/theme/app_text_styles.dart';
+import '../../../core/providers/agent_status_provider.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../agent/agent_avatar.dart';
 import 'nav_bar_tab.dart';
 import 'pressed_state_mixin.dart';
 
 enum WardrobeTab { home, closet, outfits, tripPlanner }
-
-enum QuickAction { addClothing, addOutfit, newTrip }
 
 /// Lets a descendant page switch `WardrobeShell`'s tab or show its loading
 /// overlay.
@@ -38,30 +35,25 @@ class WardrobeShellScope extends InheritedWidget {
       selectTab != oldWidget.selectTab || setLoading != oldWidget.setLoading;
 }
 
-/// Floating bottom nav bar with a raised center quick-action button.
-/// Presentational only; the host handles [onSelect] / [onQuickAction].
-class WardrobeNavBar extends StatefulWidget {
+/// Floating bottom nav bar with the assistant's entry raised in the center.
+/// Presentational only; the host handles [onSelect] / [onOpenAssistant] and
+/// passes the assistant's [agentStatus].
+class WardrobeNavBar extends StatelessWidget {
   final WardrobeTab current;
   final ValueChanged<WardrobeTab> onSelect;
-  final ValueChanged<QuickAction> onQuickAction;
+  final VoidCallback onOpenAssistant;
+  final AgentStatus agentStatus;
 
   const WardrobeNavBar({
     super.key,
     required this.current,
     required this.onSelect,
-    required this.onQuickAction,
+    required this.onOpenAssistant,
+    this.agentStatus = AgentStatus.idle,
   });
 
-  @override
-  State<WardrobeNavBar> createState() => _WardrobeNavBarState();
-}
-
-class _WardrobeNavBarState extends State<WardrobeNavBar> {
   static const double _centerButtonSize = 56;
   static const double _notchRadius = 34;
-
-  /// Only Home opens a menu; other tabs fire their action directly.
-  bool _menuOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -74,9 +66,11 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
           // The spacer keeps the button inside the Stack's bounds — a
-          // negative offset would leave its top half untappable.
+          // negative offset would leave its top half untappable. Its
+          // working arc may still reach past them.
           child: Stack(
             alignment: Alignment.topCenter,
+            clipBehavior: Clip.none,
             children: [
               Column(
                 mainAxisSize: MainAxisSize.min,
@@ -116,9 +110,11 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
               ),
               Positioned(
                 top: 0,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: _buildQuickActionButton(context),
+                child: _AssistantButton(
+                  size: _centerButtonSize,
+                  status: agentStatus,
+                  semanticLabel: _assistantLabel(l10n),
+                  onTap: onOpenAssistant,
                 ),
               ),
             ],
@@ -126,6 +122,18 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
         ),
       ),
     );
+  }
+
+  String _assistantLabel(AppLocalizations l10n) {
+    final state = switch (agentStatus) {
+      AgentStatus.idle => null,
+      AgentStatus.newSuggestion => l10n.agentStatusNewSuggestion,
+      AgentStatus.working => l10n.agentStatusWorking,
+      AgentStatus.ready => l10n.agentStatusReady,
+    };
+    return state == null
+        ? l10n.assistantTitle
+        : '${l10n.assistantTitle}, $state';
   }
 
   /// Wide enough that the highlights beside the notch keep
@@ -147,188 +155,51 @@ class _WardrobeNavBarState extends State<WardrobeNavBar> {
     return NavBarTab(
       icon: icon,
       label: label,
-      isActive: tab == widget.current,
-      onTap: () => widget.onSelect(tab),
-    );
-  }
-
-  Widget _buildQuickActionButton(BuildContext context) {
-    final showClose = widget.current == WardrobeTab.home && _menuOpen;
-    return _QuickActionButton(
-      size: _centerButtonSize,
-      icon: showClose ? Icons.close : Icons.add,
-      // Icons.close fills its bounds more than Icons.add, so it reads bigger.
-      iconSize: showClose ? 30 : 34,
-      onTap: () => _handleQuickActionTap(context),
-    );
-  }
-
-  /// Non-Home tabs imply their action; only Home shows the menu.
-  void _handleQuickActionTap(BuildContext context) {
-    final directAction = switch (widget.current) {
-      WardrobeTab.closet => QuickAction.addClothing,
-      WardrobeTab.outfits => QuickAction.addOutfit,
-      WardrobeTab.tripPlanner => QuickAction.newTrip,
-      WardrobeTab.home => null,
-    };
-    if (directAction != null) {
-      widget.onQuickAction(directAction);
-    } else {
-      _showQuickActionMenu(context);
-    }
-  }
-
-  Future<void> _showQuickActionMenu(BuildContext context) async {
-    setState(() => _menuOpen = true);
-    final l10n = AppLocalizations.of(context);
-    final action = await showGeneralDialog<QuickAction>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: l10n.quickActions,
-      barrierColor: Colors.transparent,
-      transitionDuration: AppDurations.fast,
-      pageBuilder: (context, _, _) => SafeArea(
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 90),
-            child: NavBarGlass(
-              clipper: const ShapeBorderClipper(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(20)),
-                ),
-              ),
-              child: IntrinsicWidth(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _quickActionItem(
-                      context,
-                      value: QuickAction.addClothing,
-                      label: l10n.quickActionAddClothing,
-                      icon: Icons.dry_cleaning_outlined,
-                      showDivider: true,
-                    ),
-                    _quickActionItem(
-                      context,
-                      value: QuickAction.addOutfit,
-                      label: l10n.quickActionAddOutfit,
-                      icon: Icons.accessibility_new_outlined,
-                      showDivider: true,
-                    ),
-                    _quickActionItem(
-                      context,
-                      value: QuickAction.newTrip,
-                      label: l10n.newTrip,
-                      icon: Icons.luggage_outlined,
-                      showDivider: false,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-      transitionBuilder: (context, animation, _, child) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.95, end: 1.0).animate(animation),
-          alignment: Alignment.bottomCenter,
-          child: child,
-        ),
-      ),
-    );
-    if (mounted) setState(() => _menuOpen = false);
-    if (action != null) widget.onQuickAction(action);
-  }
-
-  Widget _quickActionItem(
-    BuildContext context, {
-    required QuickAction value,
-    required String label,
-    required IconData icon,
-    required bool showDivider,
-  }) {
-    return InkWell(
-      onTap: () => Navigator.pop(context, value),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        decoration: showDivider
-            ? const BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: AppColors.borderSubtle, width: 1),
-                ),
-              )
-            : null,
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.icon),
-            const SizedBox(width: 12),
-            Text(
-              label,
-              style: AppTextStyle.medium16.copyWith(
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
+      isActive: tab == current,
+      onTap: () => onSelect(tab),
     );
   }
 }
 
-class _QuickActionButton extends StatefulWidget {
+class _AssistantButton extends StatefulWidget {
   final double size;
-  final IconData icon;
-  final double iconSize;
+  final AgentStatus status;
+  final String semanticLabel;
   final VoidCallback onTap;
 
-  const _QuickActionButton({
+  const _AssistantButton({
     required this.size,
-    required this.icon,
-    required this.iconSize,
+    required this.status,
+    required this.semanticLabel,
     required this.onTap,
   });
 
   @override
-  State<_QuickActionButton> createState() => _QuickActionButtonState();
+  State<_AssistantButton> createState() => _AssistantButtonState();
 }
 
-class _QuickActionButtonState extends State<_QuickActionButton>
-    with PressedStateMixin<_QuickActionButton> {
+class _AssistantButtonState extends State<_AssistantButton>
+    with PressedStateMixin<_AssistantButton> {
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setPressed(true),
-      onTapUp: (_) => setPressed(false),
-      onTapCancel: () => setPressed(false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: pressed ? 0.88 : 1.0,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutBack,
-        child: Container(
-          width: widget.size,
-          height: widget.size,
-          decoration: BoxDecoration(
-            color: AppColors.accent,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.borderOnDark, width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.overlaySubtle,
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Icon(
-            widget.icon,
-            color: AppColors.textOnPrimary,
-            size: widget.iconSize,
+    return Semantics(
+      button: true,
+      label: widget.semanticLabel,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setPressed(true),
+        onTapUp: (_) => setPressed(false),
+        onTapCancel: () => setPressed(false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: pressed ? 0.88 : 1.0,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutBack,
+          child: AgentAvatar(
+            size: widget.size,
+            status: widget.status,
+            style: AgentAvatarStyle.floating,
           ),
         ),
       ),

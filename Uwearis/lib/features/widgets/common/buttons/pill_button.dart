@@ -1,17 +1,16 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
+import '../../../../app/theme/app_glass.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../app/theme/editorial_typography.dart';
 
 /// How a [PillButton] is coloured.
 enum PillButtonVariant {
-  /// A frosted white pill with a dark label: section-level actions and
-  /// call-outs on a photo (Explore's Read). It never competes with the
-  /// screen's primary action.
+  /// A frosted white pill with its icon and label in [AppColors.accent]:
+  /// section-level actions and call-outs on a photo (Explore's Read). It
+  /// never competes with the screen's primary action.
   standard,
 
   /// Near-black ink: a call to action inside Explore's magazine (The Edit),
@@ -53,19 +52,19 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final editorial = variant == PillButtonVariant.editorial;
     final highContrast = MediaQuery.highContrastOf(context);
+    final glass = enabled && !editorial;
     final background = !enabled
         ? AppColors.borderSubtle
         : editorial
         ? AppColors.primary
         : highContrast
         ? AppColors.surface
-        : AppColors.pillFill;
+        : Colors.transparent;
     final foreground = !enabled
         ? AppColors.hintText
         : editorial
         ? AppColors.textOnPrimary
-        : AppColors.pillForeground;
-    final outlined = enabled && !editorial;
+        : AppColors.accent;
     final labelText = Text(
       label,
       style: (editorial ? EditorialTypography.cta.style : AppTextStyle.bold14)
@@ -96,37 +95,23 @@ class PillButton extends StatelessWidget {
       ),
     );
     // Always the same tree, so toggling enabled keeps the button's state.
-    final filled = DecoratedBox(
-      decoration: outlined
-          ? BoxDecoration(
-              borderRadius: radius,
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.shadowFaint,
-                  blurRadius: 10,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            )
-          : const BoxDecoration(),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: outlined
-            ? BoxDecoration(
-                borderRadius: radius,
-                border: Border.all(
-                  color: highContrast
-                      ? AppColors.glassRimHighContrast
-                      : AppColors.borderSubtle,
-                ),
-              )
-            : const BoxDecoration(),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: BackdropFilter(
-            enabled: outlined && !highContrast,
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: pill,
+    final filled = CustomPaint(
+      painter: glass ? const _OuterShadowPainter() : null,
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          enabled: glass && !highContrast,
+          filter: AppGlass.pillBlur,
+          child: DecoratedBox(
+            decoration: glass && !highContrast
+                ? const BoxDecoration(color: AppColors.pillFill)
+                : const BoxDecoration(),
+            child: CustomPaint(
+              foregroundPainter: glass
+                  ? _GlassRimPainter(highContrast: highContrast)
+                  : null,
+              child: pill,
+            ),
           ),
         ),
       ),
@@ -162,4 +147,86 @@ class PillButton extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A stadium's hairline, plus white highlights fading in from its top and
+/// bottom edges (dropped under Increase Contrast).
+class _GlassRimPainter extends CustomPainter {
+  final bool highContrast;
+
+  const _GlassRimPainter({required this.highContrast});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    RRect stadium(double inset) {
+      final r = rect.deflate(inset);
+      return RRect.fromRectAndRadius(r, Radius.circular(r.height / 2));
+    }
+
+    canvas.drawRRect(
+      stadium(highContrast ? 0.5 : 0.25),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = highContrast ? 1 : 0.5
+        ..color = highContrast
+            ? AppColors.glassRimHighContrast
+            : AppColors.glassActionDiscRim,
+    );
+    if (highContrast) return;
+    const highlight = AppColors.glassEdgeHighlight;
+    final clear = highlight.withValues(alpha: 0);
+    canvas.drawRRect(
+      stadium(1),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [highlight, clear, clear, highlight.withValues(alpha: 0.6)],
+          stops: const [0, 0.35, 0.7, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassRimPainter oldDelegate) =>
+      oldDelegate.highContrast != highContrast;
+}
+
+/// A soft drop shadow kept outside the stadium: the fill is translucent, so a
+/// plain [BoxShadow] would grey it from underneath.
+class _OuterShadowPainter extends CustomPainter {
+  const _OuterShadowPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stadium = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          Radius.circular(size.height / 2),
+        ),
+      );
+    canvas
+      ..save()
+      ..clipPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addRect((Offset.zero & size).inflate(16)),
+          stadium,
+        ),
+      )
+      ..drawPath(
+        stadium.shift(const Offset(0, 2)),
+        Paint()
+          ..color = AppColors.shadowResting
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_OuterShadowPainter oldDelegate) => false;
 }

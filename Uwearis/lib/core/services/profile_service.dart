@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/profile_data.dart';
 import '../../data/style_profile.dart';
@@ -10,8 +13,20 @@ import '../../data/user_profile.dart';
 import '../config/app_config.dart';
 import '../utils/analytics.dart';
 import '../utils/debug_log.dart';
+import '../utils/idempotency_key.dart';
+import '../utils/keyed_resend.dart';
+import '../utils/try_on_request.dart' show mayStillBeRunning;
+import 'api_exception.dart';
+import 'auth_storage.dart';
 import 'base_service.dart';
 import 'points_service.dart';
+
+/// A base model generation got no reply, or was still running when waiting
+/// ended: it may yet finish (and use the points or the free one). Its key is
+/// kept, so generating again from the same photos replays it.
+class BaseModelOutcomeUnknown implements Exception {
+  const BaseModelOutcomeUnknown();
+}
 
 class ProfileService with BaseService {
   static final String _baseUrl = '${AppConfig.fullApiUrl}/users/me';
@@ -29,8 +44,22 @@ class ProfileService with BaseService {
   static const _styleTasteTimeout = Duration(seconds: 60);
   // `complete` runs server-side background removal.
   static const _completeTimeout = Duration(seconds: 60);
-  // Synchronous AI generation; the API doc asks for at least 120s.
-  static const _generateTimeout = Duration(seconds: 120);
+  // Synchronous AI generation: past the backend's 150s deadline.
+  static const _generateTimeout = Duration(seconds: 170);
+
+  static const _baseModelPendingPrefix = 'base_model_pending_';
+
+  /// How long a generation keeps resending, from its first send: past the
+  /// backend's 240s lease, after which it has finished or answers 504
+  /// `BASE_MODEL_GENERATION_EXPIRED`.
+  @visibleForTesting
+  static Duration baseModelWaitBudget = const Duration(seconds: 270);
+  @visibleForTesting
+  static DateTime Function() baseModelNow = DateTime.now;
+  @visibleForTesting
+  static Future<void> Function(Duration) baseModelSleep = Future<void>.delayed;
+  @visibleForTesting
+  static Random baseModelRandom = Random();
 
   static final StreamController<void> _temperatureOffsetChanges =
       StreamController<void>.broadcast();
@@ -64,6 +93,7 @@ class ProfileService with BaseService {
       faceRefCacheKey: data['face_reference_cache_key']?.toString(),
       baseModelCacheKey: data['base_model_cache_key']?.toString(),
       baseModelFreeAvailable: data['base_model_free_available'] == true,
+      baseModelInputsVersion: data['base_model_inputs_version']?.toString(),
     );
   }
 
@@ -154,27 +184,80 @@ class ProfileService with BaseService {
   /// Generates from the body reference (required) and face reference
   /// (optional); uploads don't trigger it. A failure keeps the previous
   /// model and refunds whichever [mode] paid for it.
+  ///
+  /// One `Idempotency-Key` per generation, kept per account in
+  /// SharedPreferences for [keptKeyMaxAge] (it survives a relaunch and a
+  /// sign-out) with its body and [inputs] (`base_model_inputs_version`), or
+  /// until [forgetPendingBaseModel]. While one is
+  /// pending the next call resends it with its own body, whatever [mode] is
+  /// now, so a retry replays rather than charges; only a known [inputs] that
+  /// differs from the pending one's (a new photo or measurement) starts a new
+  /// generation. Unknown inputs (null) never do. 409
+  /// `BASE_MODEL_GENERATION_IN_PROGRESS` is resent under the same key; a
+  /// lost reply too, once the backend has shown it honours keys, otherwise
+  /// (and when [baseModelWaitBudget] runs out) [BaseModelOutcomeUnknown].
+  /// Any answer of the backend's own (an `error_code`, a 4xx) ends the key;
+  /// a bare 5xx or an unreadable 2xx is [BaseModelOutcomeUnknown].
   Future<GeneratedBaseModel> generateBaseModel({
     required BaseModelGenerationMode mode,
+    required String? inputs,
   }) async {
     debugLog('--- generateBaseModel: mode=${mode.apiValue} ---');
-    final res = await PointsService.charged(
-      feature: ChargedFeature.baseModel,
-      () => withAuth(
-        (token) => http
-            .post(
-              Uri.parse('$_baseModelUrl/generate'),
-              headers: authHeaders(token),
-              body: jsonEncode({'mode': mode.apiValue}),
-            )
-            .timeout(_generateTimeout),
-      ),
+    final ensureSession = sessionGuard();
+    final slot =
+        '$_baseModelPendingPrefix${await AuthStorage.getUserId() ?? '-'}';
+    final (:key, :body) = await _baseModelKey(
+      slot,
+      body: jsonEncode({'mode': mode.apiValue}),
+      inputs: inputs,
     );
-    final data = _data(decodeMap(res, op: 'generateBaseModel'));
-    final url = data['object_url']?.toString();
-    if (url == null) {
-      throw Exception('generateBaseModel: response missing object_url');
+    final Map<String, dynamic> data;
+    try {
+      data = await PointsService.charged(
+        feature: ChargedFeature.baseModel,
+        () => sendKeyedRequest(
+          send: (timeout) async {
+            final res = await withAuth(
+              (token) => http
+                  .post(
+                    Uri.parse('$_baseModelUrl/generate'),
+                    headers: {...authHeaders(token), 'Idempotency-Key': key},
+                    body: body,
+                  )
+                  .timeout(timeout),
+            );
+            if (res.statusCode == 402) {
+              Analytics.pointsInsufficient(ChargedFeature.baseModel);
+            }
+            return _data(decodeMap(res, op: 'generateBaseModel'));
+          },
+          isRunning: (e) =>
+              e is ApiException &&
+              e.errorCode == 'BASE_MODEL_GENERATION_IN_PROGRESS',
+          isLost: mayStillBeRunning,
+          unknown: () => const BaseModelOutcomeUnknown(),
+          ensureSession: ensureSession,
+          waitBudget: baseModelWaitBudget,
+          requestTimeout: _generateTimeout,
+          now: baseModelNow,
+          sleep: baseModelSleep,
+          random: baseModelRandom,
+          op: 'generateBaseModel',
+        ),
+      );
+    } on ApiException catch (e) {
+      if (isKeyedAnswer(statusCode: e.statusCode, errorCode: e.errorCode)) {
+        await _forgetBaseModelKey(slot);
+        rethrow;
+      }
+      // A bare or catch-all 5xx may follow the charge and the work:
+      // unknown, so the key stays and a retry replays it.
+      throw const BaseModelOutcomeUnknown();
     }
+    final url = data['object_url']?.toString();
+    // Charged but unreadable: unknown, and the kept key replays it.
+    if (url == null) throw const BaseModelOutcomeUnknown();
+    await _forgetBaseModelKey(slot);
     Analytics.baseModelCreated();
     return GeneratedBaseModel(
       image: UploadedImage(
@@ -183,6 +266,69 @@ class ProfileService with BaseService {
       ),
       freeAvailable: data['free_available'] == true,
     );
+  }
+
+  Future<({String key, String body})> _baseModelKey(
+    String slot, {
+    required String body,
+    required String? inputs,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(slot);
+      final kept = raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
+      if (kept != null && !isKeptKeyExpired(kept['at'], baseModelNow())) {
+        final keptInputs = kept['inputs'] as String?;
+        if (keptInputs == null || inputs == null || keptInputs == inputs) {
+          if (keptInputs == null && inputs != null) {
+            await prefs.setString(
+              slot,
+              jsonEncode({...kept, 'inputs': inputs}),
+            );
+          }
+          return (key: kept['key'] as String, body: kept['body'] as String);
+        }
+      }
+      final fresh = newIdempotencyKey();
+      await prefs.setString(
+        slot,
+        jsonEncode({
+          'key': fresh,
+          'body': body,
+          'inputs': inputs,
+          'at': baseModelNow().millisecondsSinceEpoch,
+        }),
+      );
+      return (key: fresh, body: body);
+    } catch (e) {
+      // Only a relaunch loses it; this run still sends a key.
+      debugLog(
+        'generateBaseModel: failed to keep pending key: ${e.runtimeType}',
+      );
+      return (key: newIdempotencyKey(), body: body);
+    }
+  }
+
+  /// Drops this account's kept key once the page has seen its generation
+  /// land some other way (a profile re-read after [BaseModelOutcomeUnknown]),
+  /// so the next generation is a new one, not a replay of that model.
+  Future<void> forgetPendingBaseModel() async {
+    try {
+      await _forgetBaseModelKey(
+        '$_baseModelPendingPrefix${await AuthStorage.getUserId() ?? '-'}',
+      );
+    } catch (e) {
+      debugLog('forgetPendingBaseModel failed: ${e.runtimeType}');
+    }
+  }
+
+  Future<void> _forgetBaseModelKey(String slot) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(slot);
+    } catch (e) {
+      debugLog('generateBaseModel: failed to drop pending key: $e');
+    }
   }
 
   // ---- image reads (a 404 means "not set yet", not an error) ----

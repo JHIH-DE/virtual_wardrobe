@@ -9,6 +9,7 @@ import 'package:uwearis/core/providers/trip_suggestion_provider.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/features/pages/wardrobe/trip_garment_selection_page.dart';
 import 'package:uwearis/features/widgets/common/fields/number_stepper.dart';
+import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/garment/garment_card.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -270,6 +271,62 @@ void main() {
             'data': null,
             'error_code': 'AI_SERVICE_ERROR',
           }, status: 500),
+        ),
+      );
+    });
+
+    testWidgets('a superseded analysis that was cleared says so and runs '
+        'nothing; another run asks again', (tester) async {
+      final sent = <String>[];
+      var posts = 0;
+      await http.runWithClient(
+        () async {
+          await openPicker(tester);
+          await agreeToAnalyze(tester);
+          expect(sent, ['GET', 'POST', 'GET']);
+          expect(find.textContaining('were cleared'), findsOneWidget);
+          await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+          await tester.pumpAndSettle();
+          expect(find.text('Get AI Suggestions'), findsOneWidget);
+
+          await tester.tap(find.text('Get AI Suggestions'));
+          await tester.pumpAndSettle();
+          expect(find.text('Get Packing Suggestions?'), findsOneWidget);
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+          expect(sent.where((m) => m == 'POST'), hasLength(1));
+        },
+        () => client(
+          sent,
+          post: () async => posts++ == 0
+              ? jsonResponse({
+                  'success': false,
+                  'message': 'superseded',
+                  'data': null,
+                  'error_code': 'TRIP_PACKING_ANALYSIS_SUPERSEDED',
+                }, status: 409)
+              : jsonResponse(envelope(analysisJson)),
+        ),
+      );
+    });
+
+    testWidgets('a trip edited mid-analysis says so', (tester) async {
+      final sent = <String>[];
+      await http.runWithClient(
+        () async {
+          await openPicker(tester);
+          await agreeToAnalyze(tester);
+          expect(sent, ['GET', 'POST']);
+          expect(find.textContaining('trip changed'), findsOneWidget);
+        },
+        () => client(
+          sent,
+          post: () async => jsonResponse({
+            'success': false,
+            'message': 'changed',
+            'data': null,
+            'error_code': 'TRIP_CHANGED_DURING_PACKING',
+          }, status: 409),
         ),
       );
     });

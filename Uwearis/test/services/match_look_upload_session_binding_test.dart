@@ -85,7 +85,7 @@ void main() {
   });
 
   Future<void> run(_Backend b) => http.runWithClient(
-    () => MatchLookService().uploadReference(photo.path),
+    () => MatchLookService().uploadReference(MatchLookOperation(photo.path)),
     b.client,
   );
 
@@ -165,11 +165,37 @@ void main() {
     expect(putTimesOut.references, isEmpty);
 
     final referenceFails = _Backend()
-      ..onReference = () async => jsonResponse(envelope(null), status: 500);
+      ..onReference = () async => jsonResponse({
+        ...envelope(null),
+        'error_code': 'AI_GENERATION_FAILED',
+      }, status: 500);
     await expectLater(run(referenceFails), throwsA(isA<MatchLookException>()));
+
+    // A bare 500 may follow the charge: unknown, not failed.
+    final referenceBare500 = _Backend()
+      ..onReference = () async => jsonResponse(envelope(null), status: 500);
+    await expectLater(
+      run(referenceBare500),
+      throwsA(isA<MatchLookOutcomeUnknown>()),
+    );
+
+    // So may the backend's catch-all 500.
+    final referenceCatchAll = _Backend()
+      ..onReference = () async => jsonResponse({
+        ...envelope(null),
+        'error_code': 'INTERNAL_SERVER_ERROR',
+      }, status: 500);
+    await expectLater(
+      run(referenceCatchAll),
+      throwsA(isA<MatchLookOutcomeUnknown>()),
+    );
 
     final referenceTimesOut = _Backend()
       ..onReference = () async => throw TimeoutException('slow analysis');
-    await expectLater(run(referenceTimesOut), throwsA(isA<TimeoutException>()));
+    // The charged step may still finish: its outcome is unknown, not failed.
+    await expectLater(
+      run(referenceTimesOut),
+      throwsA(isA<MatchLookOutcomeUnknown>()),
+    );
   });
 }

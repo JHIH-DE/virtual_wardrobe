@@ -12,6 +12,8 @@ import 'package:http/testing.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:uwearis/core/providers/profile_provider.dart';
+import 'package:uwearis/core/services/api_exception.dart';
+import 'package:uwearis/core/services/profile_service.dart';
 import 'package:uwearis/core/utils/base_model_generation_mixin.dart';
 import 'package:uwearis/core/utils/user_acknowledgement.dart';
 import 'package:uwearis/data/profile_data.dart';
@@ -45,12 +47,33 @@ class _FakeProfileNotifier extends ProfileNotifier {
     ),
     bodyRefUrl: 'https://example.com/body.jpg',
     faceRefUrl: 'https://example.com/face.jpg',
+    baseModelInputsVersion: 'inputs-v1',
   );
 
   final ProfileData data;
 
   @override
   Future<ProfileData> build() async => data;
+}
+
+class _RefreshCountingProfileNotifier extends _FakeProfileNotifier {
+  int refreshes = 0;
+
+  /// Counts the quiet re-reads; the backend still has what's shown.
+  @override
+  Future<ProfileData?> reloadQuietly() async {
+    refreshes++;
+    return state.value;
+  }
+}
+
+class _UnknownInputsNotifier extends _RefreshCountingProfileNotifier {
+  _UnknownInputsNotifier(ProfileData data) : _unknown = data;
+
+  final ProfileData _unknown;
+
+  @override
+  Future<ProfileData> build() async => _unknown;
 }
 
 /// `GET /users/me` itself failing — the whole-page error path.
@@ -935,7 +958,7 @@ void main() {
           profile: UserProfile(name: 'Test User'),
           faceRefUrl: 'https://example.com/face.jpg',
         ),
-        generate: (_) async => fail('must not generate'),
+        generate: (_, _) async => fail('must not generate'),
       );
       expect(generateButton, findsNothing);
       expect(find.text(_l10n.virtualModelGenerateFreeAction), findsNothing);
@@ -948,7 +971,7 @@ void main() {
       await pushPage(
         tester,
         // '' not a real URL: a real fetch needs a sqflite factory.
-        generate: (mode) async {
+        generate: (mode, _) async {
           modes.add(mode);
           return const GeneratedBaseModel(image: UploadedImage(url: ''));
         },
@@ -985,7 +1008,7 @@ void main() {
       final pending = Completer<GeneratedBaseModel>();
       await pushPage(
         tester,
-        generate: (_) {
+        generate: (_, _) {
           calls++;
           return pending.future;
         },
@@ -1010,7 +1033,7 @@ void main() {
     testWidgets('a failed generation shows an error and stays on the page', (
       tester,
     ) async {
-      await pushPage(tester, generate: (_) async => throw Exception('boom'));
+      await pushPage(tester, generate: (_, _) async => throw Exception('boom'));
 
       final button = find.text(_l10n.virtualModelGenerateFreeAction);
       await tester.tap(button);
@@ -1026,6 +1049,98 @@ void main() {
         tester.element(find.byType(ReferencePhotosPage)),
       );
       expect(container.read(profileProvider).value!.baseModelUrl, isNull);
+    });
+
+    for (final (label, error, message) in [
+      (
+        'an unknown outcome',
+        const BaseModelOutcomeUnknown() as Exception,
+        _l10n.virtualModelGenerateOutcomeUnknown,
+      ),
+      (
+        'a superseded generation',
+        const ApiException(
+          statusCode: 409,
+          errorCode: 'BASE_MODEL_SUPERSEDED',
+          message: 'x',
+        ),
+        _l10n.virtualModelSuperseded,
+      ),
+      (
+        'photos changed mid-generation',
+        const ApiException(
+          statusCode: 409,
+          errorCode: 'BASE_MODEL_REFERENCE_CHANGED',
+          message: 'x',
+        ),
+        _l10n.virtualModelReferenceChanged,
+      ),
+    ]) {
+      testWidgets('$label says so and re-reads the profile', (tester) async {
+        final notifier = _RefreshCountingProfileNotifier();
+        String? sentInputs;
+        _useTallSurface(tester);
+        await pumpApp(
+          tester,
+          const ReferencePhotosPage(),
+          overrides: [
+            profileProvider.overrideWith(() => notifier),
+            generateBaseModelProvider.overrideWithValue((_, inputs) async {
+              sentInputs = inputs;
+              throw error;
+            }),
+          ],
+        );
+        await tester.pumpAndSettle();
+        final button = find.text(_l10n.virtualModelGenerateFreeAction);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button.last);
+        await tester.pumpAndSettle();
+
+        expect(find.text(message), findsOneWidget);
+        expect(notifier.refreshes, 1);
+        expect(sentInputs, 'inputs-v1');
+      });
+    }
+
+    testWidgets('an unknown inputs version is re-read once, then sent as '
+        'unknown rather than invented', (tester) async {
+      final notifier = _RefreshCountingProfileNotifier();
+      final unknown = ProfileData(
+        profile: notifier.data.profile,
+        bodyRefUrl: notifier.data.bodyRefUrl,
+        faceRefUrl: notifier.data.faceRefUrl,
+      );
+      final counting = _UnknownInputsNotifier(unknown);
+      var calls = 0;
+      String? sentInputs = 'unset';
+      _useTallSurface(tester);
+      await pumpApp(
+        tester,
+        const ReferencePhotosPage(),
+        overrides: [
+          profileProvider.overrideWith(() => counting),
+          generateBaseModelProvider.overrideWithValue((_, inputs) async {
+            calls++;
+            sentInputs = inputs;
+            throw const BaseModelOutcomeUnknown();
+          }),
+        ],
+      );
+      await tester.pumpAndSettle();
+      final button = find.text(_l10n.virtualModelGenerateFreeAction);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button.last);
+      await tester.pumpAndSettle();
+
+      expect(calls, 1);
+      expect(sentInputs, isNull);
+      expect(
+        counting.refreshes,
+        2,
+      ); // before sending, then after the unknown outcome
     });
   });
 

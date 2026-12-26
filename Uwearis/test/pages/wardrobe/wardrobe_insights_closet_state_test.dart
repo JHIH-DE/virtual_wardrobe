@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -80,10 +82,10 @@ void main() {
       // Bottom, Black only, hidden items shown, scrolled down.
       await tester.tap(find.widgetWithText(SelectableChip, 'Bottom'));
       await tester.pump();
-      await tester.tap(find.byTooltip('Show Hidden Items'));
-      await tester.pump();
       await tester.tap(find.byType(FilterButton));
       await tester.pumpAndSettle();
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.pump();
       await tester.tap(find.widgetWithText(SelectableChip, 'Black').last);
       await tester.pump();
       await tester.tapAt(const Offset(195, 40));
@@ -105,7 +107,10 @@ void main() {
         reason: 'only black bottoms (and the hidden one)',
       );
 
-      await tester.tap(find.byTooltip('Wardrobe Insights'));
+      // The assistant opens it over the shell, with My Closet kept alive.
+      unawaited(
+        WardrobeInsightsPage.open(tester.element(find.byType(ClosetPage))),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(WardrobeInsightsPage), findsOneWidget);
       expect(insightsCalls, 1);
@@ -144,7 +149,12 @@ void main() {
       tester.widget<FilterButton>(find.byType(FilterButton)).isFiltered,
       isTrue,
     );
-    expect(find.byTooltip('Hide Hidden Items'), findsOneWidget);
+    final filter = tester.widget<FilterButton>(find.byType(FilterButton));
+    expect(
+      (filter.leading.single as FilterSwitchSection).value,
+      isTrue,
+      reason: 'Show Hidden Items stays on',
+    );
     expect(gridPosition(tester), scrolledTo);
     final shownAfter = [
       for (final c in tester.widgetList<GarmentCard>(find.byType(GarmentCard)))

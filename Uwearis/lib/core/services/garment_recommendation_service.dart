@@ -10,6 +10,7 @@ import '../../data/temperature_fit.dart';
 import '../config/app_config.dart';
 import '../utils/analytics.dart';
 import '../utils/debug_log.dart';
+import '../utils/keyed_resend.dart';
 import '../utils/try_on_request.dart' show mayStillBeRunning;
 import 'api_exception.dart';
 import 'base_service.dart';
@@ -46,21 +47,6 @@ class GarmentRecommendationService with BaseService {
   @visibleForTesting
   static Duration waitBudget = const Duration(seconds: 200);
 
-  /// Pauses before the 1st, 2nd, ... resend; the last one repeats. About 23
-  /// requests at most within [waitBudget].
-  static const _resendDelays = [
-    Duration(seconds: 2),
-    Duration(seconds: 2),
-    Duration(seconds: 4),
-    Duration(seconds: 6),
-    Duration(seconds: 8),
-    Duration(seconds: 10),
-  ];
-
-  /// Up to this much longer, at random, so many clients don't resend in
-  /// step.
-  static const _maxJitter = 0.2;
-
   @visibleForTesting
   static DateTime Function() now = DateTime.now;
   @visibleForTesting
@@ -68,12 +54,11 @@ class GarmentRecommendationService with BaseService {
   @visibleForTesting
   static Random random = Random();
 
-  /// The pause before resend number [resend] (0-based), jitter included.
+  /// The pause before resend number [resend] (0-based), jitter included:
+  /// 2, 2, 4, 6, 8, then 10s — about 23 requests at most within [waitBudget].
   @visibleForTesting
-  static Duration resendDelay(int resend, Random random) {
-    final base = _resendDelays[min(resend, _resendDelays.length - 1)];
-    return base * (1 + random.nextDouble() * _maxJitter);
-  }
+  static Duration resendDelay(int resend, Random random) =>
+      keyedResendDelay(resend, random);
 
   static const _requestTimeout = Duration(seconds: 45);
 

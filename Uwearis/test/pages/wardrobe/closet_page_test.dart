@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/features/pages/wardrobe/closet_page.dart';
+import 'package:uwearis/features/widgets/common/buttons/filter_button.dart';
 import 'package:uwearis/features/widgets/garment/category_selector.dart';
 
 import '../../helpers/fake_auth.dart';
@@ -94,8 +95,12 @@ void main() {
     expect(find.text('Item 2'), findsNothing);
     expect(find.text('1'), findsOneWidget, reason: 'title count');
 
-    await tester.tap(find.byTooltip('Show Hidden Items'));
+    await tester.tap(find.byType(FilterButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CupertinoSwitch));
     await tester.pump();
+    await tester.tapAt(const Offset(195, 40));
+    await tester.pumpAndSettle();
     expect(find.text('Item 2'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Item 2')).dx,
@@ -103,10 +108,18 @@ void main() {
       reason: 'hidden garments come first',
     );
     expect(find.text('2'), findsOneWidget, reason: 'title count');
-    expect(find.byIcon(Icons.visibility), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Hide Hidden Items'));
+    await tester.tap(find.byType(FilterButton));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch)).value,
+      isTrue,
+      reason: 'the sheet reopens with the switch on',
+    );
+    await tester.tap(find.byType(CupertinoSwitch));
     await tester.pump();
+    await tester.tapAt(const Offset(195, 40));
+    await tester.pumpAndSettle();
     expect(find.text('Item 2'), findsNothing);
   });
 

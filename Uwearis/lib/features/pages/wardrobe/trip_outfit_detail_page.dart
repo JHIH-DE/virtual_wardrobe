@@ -705,11 +705,7 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
       items: [
         AppPopupMenu.item(
           value: _TripOutfitMenuAction.edit,
-          icon: const Icon(
-            Icons.edit_outlined,
-            size: 20,
-            color: AppColors.icon,
-          ),
+          icon: Icons.edit_outlined,
           label: _l10n.editOutfitTitle,
           enabled: !locked,
         ),
@@ -718,11 +714,7 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
             value: outfit.isPinned
                 ? _TripOutfitMenuAction.unkeep
                 : _TripOutfitMenuAction.keep,
-            icon: Icon(
-              outfit.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-              size: 20,
-              color: AppColors.icon,
-            ),
+            icon: outfit.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
             label: outfit.isPinned ? _l10n.unkeepOutfit : _l10n.keepOutfit,
             enabled: !locked,
           ),
@@ -734,21 +726,13 @@ class _TripOutfitDetailPageState extends ConsumerState<TripOutfitDetailPage>
             outfit.outfitId != null)
           AppPopupMenu.item(
             value: _TripOutfitMenuAction.copy,
-            icon: const Icon(
-              Icons.bookmark_add_outlined,
-              size: 20,
-              color: AppColors.icon,
-            ),
+            icon: Icons.bookmark_add_outlined,
             label: _l10n.copyToMyOutfits,
             enabled: !locked,
           ),
         AppPopupMenu.item(
           value: _TripOutfitMenuAction.remove,
-          icon: const Icon(
-            Icons.delete_outline,
-            size: 20,
-            color: AppColors.icon,
-          ),
+          icon: Icons.delete_outline,
           label: _l10n.removeFromTrip,
           isDestructive: true,
           enabled: !locked,

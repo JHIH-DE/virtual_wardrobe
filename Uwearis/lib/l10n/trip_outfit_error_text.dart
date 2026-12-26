@@ -1,4 +1,5 @@
 import '../core/services/api_exception.dart';
+import '../core/services/trip_service.dart';
 import '../core/utils/api_error_text.dart';
 import 'generated/app_localizations.dart';
 
@@ -9,6 +10,9 @@ String tripOutfitErrorMessage(
   Object error, {
   required String fallback,
 }) {
+  if (error is TripAiOutcomeUnknown) {
+    return l10n.tripOutfitGenerateOutcomeUnknown;
+  }
   if (error is ApiException) {
     final mapped = switch (error.errorCode) {
       'TRIP_OUTFIT_ALREADY_ADDED' => l10n.tripOutfitAlreadyAdded,
@@ -21,6 +25,8 @@ String tripOutfitErrorMessage(
       'TRIP_AI_RATE_LIMITED' => l10n.tripAiRateLimited,
       'TRIP_OUTFIT_GENERATION_IN_PROGRESS' =>
         l10n.tripOutfitGenerationInProgress,
+      'TRIP_CHANGED_DURING_OUTFIT_GENERATION' =>
+        l10n.tripChangedDuringOutfitGeneration,
       'SAVED_OUTFIT_UNAVAILABLE' => l10n.savedOutfitUnavailable,
       'SAVED_OUTFIT_NOT_OWNED' => l10n.tripOutfitHasNotOwned,
       'GARMENT_NOT_OWNED' => l10n.notOwnedCannotBePacked,
