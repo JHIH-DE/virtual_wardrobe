@@ -89,6 +89,10 @@ class AssistantInputBar extends StatelessWidget {
                       onSubmitted: (_) {
                         if (!replying) onSend();
                       },
+                      // The app-wide tap-to-dismiss misses drags and taps on
+                      // buttons and cards, most of what a chat shows.
+                      onTapOutside: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
                       style: AppTextStyle.medium16,
                       decoration: InputDecoration(
                         hintText: l10n.assistantInputHint,

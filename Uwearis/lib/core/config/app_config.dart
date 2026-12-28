@@ -9,7 +9,7 @@ class AppConfig {
   static String get fullApiUrl => '$baseUrl$apiPath';
 
   static const bool enableDebugTools = false;
-  static const bool enableExplore = true;
+  static const bool enableExplore = kDebugMode;
 
   /// The assistant's conversation (backend on staging since 2026-12-26); the
   /// backend's `assistant.enabled` flag can still pause it.

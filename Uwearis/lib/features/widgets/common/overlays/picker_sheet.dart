@@ -6,8 +6,9 @@ import '../../../../app/theme/app_text_styles.dart';
 import '../app_divider.dart';
 import '../app_svg_icon.dart';
 
-/// Header for picker sheets: drag handle, title row (optional [trailing]
-/// action) and divider. Put the list after it in the same [Column].
+/// The one title style of bottom sheets, and of each section in a sheet:
+/// drag handle, title row (optional [trailing] action) and divider. Put the
+/// content after it in the same [Column].
 class PickerSheetHeader extends StatelessWidget {
   final String title;
   final String? description;
@@ -30,19 +31,34 @@ class PickerSheetHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final titleText = Text(title, style: AppTextStyle.bold16);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (dragHandle) ...[
           const SheetDragHandle(),
           const SizedBox(height: 20),
         ],
-        Row(
-          children: [
-            Expanded(child: Text(title, style: AppTextStyle.bold20)),
-            ?trailing,
-          ],
-        ),
+        if (trailing == null)
+          titleText
+        else
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              titleText,
+              // A Material button is otherwise padded to 48, taller than a
+              // chip's minTouchTarget.
+              Theme(
+                data: Theme.of(context).copyWith(
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: trailing!,
+              ),
+            ],
+          ),
         if (description != null) ...[
           const SizedBox(height: 4),
           Text(
@@ -53,7 +69,11 @@ class PickerSheetHeader extends StatelessWidget {
           ),
         ],
         if (bottom != null) ...[const SizedBox(height: 12), bottom!],
-        const AppDivider(spacing: 8, color: AppColors.dividerSubtle),
+        const AppDivider(
+          topSpacing: 8,
+          bottomSpacing: 12,
+          color: AppColors.dividerSubtle,
+        ),
       ],
     );
   }

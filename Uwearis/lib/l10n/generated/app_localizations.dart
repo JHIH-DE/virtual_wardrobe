@@ -1578,7 +1578,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantHistory.
   ///
   /// In en, this message translates to:
-  /// **'Conversations'**
+  /// **'History'**
   String get assistantHistory;
 
   /// No description provided for @assistantNewConversation.
@@ -1586,6 +1586,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New conversation'**
   String get assistantNewConversation;
+
+  /// No description provided for @assistantMenuNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get assistantMenuNewChat;
 
   /// No description provided for @assistantHistoryEmpty.
   ///
@@ -1598,6 +1604,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open now'**
   String get assistantHistoryCurrent;
+
+  /// No description provided for @assistantHistoryToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get assistantHistoryToday;
+
+  /// No description provided for @assistantHistoryYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get assistantHistoryYesterday;
+
+  /// No description provided for @assistantHistoryLastSevenDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Past 7 days'**
+  String get assistantHistoryLastSevenDays;
+
+  /// No description provided for @assistantHistoryEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get assistantHistoryEarlier;
+
+  /// No description provided for @assistantHistorySearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search conversations'**
+  String get assistantHistorySearchHint;
+
+  /// No description provided for @assistantHistoryNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching conversations.'**
+  String get assistantHistoryNoResults;
+
+  /// No description provided for @assistantRenameConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Conversation'**
+  String get assistantRenameConversation;
+
+  /// No description provided for @assistantConversationNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation name'**
+  String get assistantConversationNameHint;
+
+  /// No description provided for @assistantRenameConversationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t rename the conversation. Please try again.'**
+  String get assistantRenameConversationFailed;
+
+  /// No description provided for @assistantConversationNoLongerExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation has been deleted.'**
+  String get assistantConversationNoLongerExists;
 
   /// No description provided for @assistantDeleteConversationTitle.
   ///
@@ -1646,6 +1712,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reply incomplete'**
   String get assistantReplyIncomplete;
+
+  /// No description provided for @assistantNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get assistantNotSent;
 
   /// No description provided for @assistantSendFailed.
   ///

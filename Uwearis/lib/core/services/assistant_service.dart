@@ -52,15 +52,27 @@ class AssistantService with BaseService {
     return conversation;
   }
 
-  /// Most recently active first.
+  static const conversationNotFound = 'ASSISTANT_CONVERSATION_NOT_FOUND';
+
+  /// The backend's limits, in code points.
+  static const maxSearchLength = 100;
+  static const maxTitleLength = 60;
+
+  /// Most recently active first. [query] keeps those whose title or own
+  /// messages contain it; blank means all.
   Future<AssistantConversationPage> getConversations({
     int page = 1,
     int size = 20,
+    String query = '',
   }) async {
     debugLog('--- getConversations: page=$page size=$size ---');
-    final uri = Uri.parse(
-      '$_baseUrl/conversations',
-    ).replace(queryParameters: {'page': '$page', 'size': '$size'});
+    final uri = Uri.parse('$_baseUrl/conversations').replace(
+      queryParameters: {
+        'page': '$page',
+        'size': '$size',
+        if (query.isNotEmpty) 'q': query,
+      },
+    );
     final res = await withAuth(
       (token) => http.get(uri, headers: authHeaders(token)).timeout(_timeout),
       retryOnTimeout: true,
@@ -94,12 +106,36 @@ class AssistantService with BaseService {
     return AssistantMessagePage.fromJson(_data(res, op: 'getMessages'));
   }
 
+  /// Keeps the conversation's `updated_at`, so its place in the list.
+  Future<AssistantConversation> renameConversation(
+    int conversationId, {
+    required String title,
+  }) async {
+    debugLog('--- renameConversation: conversation=$conversationId ---');
+    final uri = Uri.parse('$_baseUrl/conversations/$conversationId');
+    final res = await withAuth(
+      (token) => http
+          .patch(
+            uri,
+            headers: authHeaders(token),
+            body: jsonEncode({'title': title}),
+          )
+          .timeout(_timeout),
+      retryOnTimeout: true,
+    );
+    final conversation = AssistantConversation.fromJson(
+      _data(res, op: 'renameConversation'),
+    );
+    if (conversation == null) throw _invalid(res);
+    return conversation;
+  }
+
   Future<void> deleteConversation(int conversationId) async {
     debugLog('--- deleteConversation: conversation=$conversationId ---');
     await deleteIdempotent(
       Uri.parse('$_baseUrl/conversations/$conversationId'),
       op: 'deleteConversation',
-      goneErrorCode: 'ASSISTANT_CONVERSATION_NOT_FOUND',
+      goneErrorCode: conversationNotFound,
     );
   }
 

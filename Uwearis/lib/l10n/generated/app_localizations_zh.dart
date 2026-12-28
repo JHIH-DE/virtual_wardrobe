@@ -785,16 +785,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantVoiceComingSoon => '語音輸入功能即將推出。';
 
   @override
-  String get assistantHistory => '對話紀錄';
+  String get assistantHistory => '歷史';
 
   @override
   String get assistantNewConversation => '新對話';
+
+  @override
+  String get assistantMenuNewChat => '新對話';
 
   @override
   String get assistantHistoryEmpty => '還沒有對話。';
 
   @override
   String get assistantHistoryCurrent => '目前對話';
+
+  @override
+  String get assistantHistoryToday => '今天';
+
+  @override
+  String get assistantHistoryYesterday => '昨天';
+
+  @override
+  String get assistantHistoryLastSevenDays => '過去 7 天';
+
+  @override
+  String get assistantHistoryEarlier => '更早';
+
+  @override
+  String get assistantHistorySearchHint => '搜尋對話';
+
+  @override
+  String get assistantHistoryNoResults => '找不到符合的對話。';
+
+  @override
+  String get assistantRenameConversation => '重新命名對話';
+
+  @override
+  String get assistantConversationNameHint => '對話名稱';
+
+  @override
+  String get assistantRenameConversationFailed => '無法重新命名對話，請再試一次。';
+
+  @override
+  String get assistantConversationNoLongerExists => '這段對話已被刪除。';
 
   @override
   String get assistantDeleteConversationTitle => '刪除對話？';
@@ -819,6 +852,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get assistantReplyIncomplete => '回覆未完成';
+
+  @override
+  String get assistantNotSent => '未送出';
 
   @override
   String get assistantSendFailed => '傳送失敗，請再試一次。';
@@ -3827,16 +3863,49 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get assistantVoiceComingSoon => '語音輸入功能即將推出。';
 
   @override
-  String get assistantHistory => '對話紀錄';
+  String get assistantHistory => '歷史';
 
   @override
   String get assistantNewConversation => '新對話';
+
+  @override
+  String get assistantMenuNewChat => '新對話';
 
   @override
   String get assistantHistoryEmpty => '還沒有對話。';
 
   @override
   String get assistantHistoryCurrent => '目前對話';
+
+  @override
+  String get assistantHistoryToday => '今天';
+
+  @override
+  String get assistantHistoryYesterday => '昨天';
+
+  @override
+  String get assistantHistoryLastSevenDays => '過去 7 天';
+
+  @override
+  String get assistantHistoryEarlier => '更早';
+
+  @override
+  String get assistantHistorySearchHint => '搜尋對話';
+
+  @override
+  String get assistantHistoryNoResults => '找不到符合的對話。';
+
+  @override
+  String get assistantRenameConversation => '重新命名對話';
+
+  @override
+  String get assistantConversationNameHint => '對話名稱';
+
+  @override
+  String get assistantRenameConversationFailed => '無法重新命名對話，請再試一次。';
+
+  @override
+  String get assistantConversationNoLongerExists => '這段對話已被刪除。';
 
   @override
   String get assistantDeleteConversationTitle => '刪除對話？';
@@ -3861,6 +3930,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get assistantReplyIncomplete => '回覆未完成';
+
+  @override
+  String get assistantNotSent => '未送出';
 
   @override
   String get assistantSendFailed => '傳送失敗，請再試一次。';

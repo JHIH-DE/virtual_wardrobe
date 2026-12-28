@@ -4,6 +4,15 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../adaptive_side_layout.dart';
+import 'category_tag.dart';
+
+enum AppListCardVariant {
+  /// Its own card.
+  card,
+
+  /// A row inside one shared card, which owns the fill, radius and shadow.
+  listItem,
+}
 
 class AppListCard extends StatelessWidget {
   final String? title;
@@ -13,6 +22,10 @@ class AppListCard extends StatelessWidget {
   final String? leadingAsset;
   final Widget? leading;
   final String? summary;
+
+  /// Shows [summary] as a tag (a state, e.g. the open conversation).
+  final bool summaryAsTag;
+  final AppListCardVariant variant;
   final double minHeight;
   final double leadingSize;
   final Widget? trailing;
@@ -29,6 +42,8 @@ class AppListCard extends StatelessWidget {
     this.leadingAsset,
     this.leading,
     this.summary,
+    this.summaryAsTag = false,
+    this.variant = AppListCardVariant.card,
     this.minHeight = 54,
     this.leadingSize = 40,
     this.trailing,
@@ -49,6 +64,8 @@ class AppListCard extends StatelessWidget {
     final tap = enabled ? onTap : null;
     final summaryText = summary == null
         ? null
+        : summaryAsTag
+        ? CategoryTag(label: summary!)
         : Text(
             summary!,
             style: AppTextStyle.regular14.copyWith(
@@ -77,7 +94,7 @@ class AppListCard extends StatelessWidget {
           ],
           child,
           if (summaryText != null && summaryBelow) ...[
-            const SizedBox(height: 2),
+            SizedBox(height: summaryAsTag ? 6 : 2),
             summaryText,
           ],
         ],
@@ -135,17 +152,19 @@ class AppListCard extends StatelessWidget {
     final card = Container(
       constraints: BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadowFaint,
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: variant == AppListCardVariant.listItem
+          ? null
+          : BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.shadowFaint,
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
       child: enabled
           ? layout
           : Opacity(opacity: _disabledOpacity, child: layout),
@@ -201,9 +220,10 @@ class AppListCard extends StatelessWidget {
       return width;
     }
 
-    final summaryWidth = widthOf(
-      TextSpan(text: summary, style: AppTextStyle.regular14),
-    );
+    final summaryWidth = summaryAsTag
+        ? widthOf(TextSpan(text: summary, style: CategoryTag.labelStyle)) +
+              CategoryTag.horizontalPadding * 2
+        : widthOf(TextSpan(text: summary, style: AppTextStyle.regular14));
     final reserved =
         (leadingWidth > 0 ? leadingWidth + _leadingGap : 0) +
         8 +

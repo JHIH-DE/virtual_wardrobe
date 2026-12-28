@@ -60,9 +60,8 @@ class AssistantMessageBubble extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppColors.accentTint,
               borderRadius: BorderRadius.circular(_bubbleRadius),
-              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

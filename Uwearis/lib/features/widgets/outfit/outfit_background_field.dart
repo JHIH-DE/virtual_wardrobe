@@ -231,7 +231,7 @@ class _BackgroundPickerState extends State<_BackgroundPicker> {
                 : null,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 4),
         SizedBox(
           height: _cardHeight,
           child: ListView.separated(

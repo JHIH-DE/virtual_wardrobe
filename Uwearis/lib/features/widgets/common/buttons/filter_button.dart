@@ -5,7 +5,6 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../app_divider.dart';
 import '../fields/selectable_chip.dart';
 import '../overlays/picker_sheet.dart';
 import 'action_disc_button.dart';
@@ -143,7 +142,7 @@ class FilterButton extends StatelessWidget {
 
 /// Grouped-chip multi-select sheet. No confirm button: selection applies
 /// through each [FilterGroup.onToggle] as the user taps. [leading] sections
-/// come before the groups (each opening with a [ChipSheetSectionHeader]) and
+/// come before the groups (each opening with a [PickerSheetHeader]) and
 /// keep their own state; the sheet then grows to fit them.
 Future<void> showChipGroupsSheet(
   BuildContext context, {
@@ -225,40 +224,6 @@ class _FilterSwitchSectionState extends State<FilterSwitchSection> {
   }
 }
 
-/// A section title in [showChipGroupsSheet]: bold label, optional
-/// [trailing] beside it, then a divider.
-class ChipSheetSectionHeader extends StatelessWidget {
-  final String label;
-  final Widget? trailing;
-
-  const ChipSheetSectionHeader(this.label, {super.key, this.trailing});
-
-  @override
-  Widget build(BuildContext context) {
-    final title = Text(label, style: AppTextStyle.bold16);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (trailing == null)
-          title
-        else
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [title, trailing!],
-          ),
-        const AppDivider(
-          topSpacing: 8,
-          bottomSpacing: 12,
-          color: AppColors.dividerSubtle,
-        ),
-      ],
-    );
-  }
-}
-
 class _ChipGroup extends StatelessWidget {
   final FilterGroup group;
   final AppLocalizations l10n;
@@ -304,8 +269,9 @@ class _ChipGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ChipSheetSectionHeader(
+        PickerSheetHeader(
           group.label,
+          dragHandle: false,
           trailing: showAll
               ? _buildChip(FilterButton.allOption, l10n.filterAll)
               : null,

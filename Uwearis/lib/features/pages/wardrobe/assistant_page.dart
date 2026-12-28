@@ -26,11 +26,11 @@ import '../../widgets/agent/agent_avatar.dart';
 import '../../widgets/agent/assistant_card_list.dart';
 import '../../widgets/agent/assistant_input_bar.dart';
 import '../../widgets/agent/assistant_message_bubble.dart';
-import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/adaptive_side_layout.dart';
 import '../../widgets/common/app_svg_icon.dart';
+import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/nav_bar_tab.dart';
@@ -94,7 +94,9 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _agentStatus.setAssistantVisible(true);
-      ref.read(assistantChatProvider.notifier).ensureLoaded();
+      ref.read(assistantChatProvider.notifier)
+        ..clearPause()
+        ..ensureLoaded();
     });
   }
 
@@ -130,7 +132,9 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      ref.read(assistantChatProvider.notifier).syncConversation();
+      ref.read(assistantChatProvider.notifier)
+        ..clearPause()
+        ..syncConversation();
     }
   }
 
@@ -187,25 +191,26 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
 
   List<Widget> _buildToolbarActions(AssistantChatState chat) {
     return [
-      if (!chat.isEmpty)
-        ActionDiscButton(
-          tooltip: _l10n.assistantNewConversation,
-          icon: const Icon(
-            LucideIcons400.squarePen,
-            size: ActionDisc.iconSize,
-            color: AppColors.icon,
+      AppPopupMenu<_ToolbarAction>(
+        variant: AppPopupMenuVariant.toolbar,
+        onSelected: (action) => switch (action) {
+          _ToolbarAction.newConversation =>
+            ref.read(assistantChatProvider.notifier).startNewConversation(),
+          _ToolbarAction.history => AssistantHistoryPage.open(context),
+        },
+        items: [
+          AppPopupMenu.item(
+            value: _ToolbarAction.newConversation,
+            icon: Icons.add_comment_outlined,
+            label: _l10n.assistantMenuNewChat,
+            enabled: !chat.isEmpty,
           ),
-          onPressed: () =>
-              ref.read(assistantChatProvider.notifier).startNewConversation(),
-        ),
-      ActionDiscButton(
-        tooltip: _l10n.assistantHistory,
-        icon: const Icon(
-          LucideIcons400.history,
-          size: ActionDisc.iconSize,
-          color: AppColors.icon,
-        ),
-        onPressed: () => AssistantHistoryPage.open(context),
+          AppPopupMenu.item(
+            value: _ToolbarAction.history,
+            icon: Icons.history,
+            label: _l10n.assistantHistory,
+          ),
+        ],
       ),
     ];
   }
@@ -361,6 +366,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
 
   String? _errorTextFor(AssistantMessage message, AssistantChatState chat) {
     if (message.status != AssistantMessageStatus.failed) return null;
+    // The pause itself is explained above the field.
+    if (message.role == AssistantRole.user &&
+        message.errorCode == featureDisabledErrorCode) {
+      return _l10n.assistantNotSent;
+    }
     final sendError = chat.sendError;
     if (message.role == AssistantRole.user &&
         message.id < 0 &&
@@ -379,10 +389,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   VoidCallback? _retryFor(AssistantMessage message, AssistantChatState chat) {
     if (message.status != AssistantMessageStatus.failed) return null;
     if (chat.replying || chat.disabled) return null;
-    if (message.errorCode == insufficientPointsErrorCode ||
-        message.errorCode == featureDisabledErrorCode) {
-      return null;
-    }
+    if (message.errorCode == insufficientPointsErrorCode) return null;
     return () => _withAiConsent(
       () => ref.read(assistantChatProvider.notifier).retryMessage(message),
     );
@@ -692,3 +699,5 @@ class _ShortcutCard extends StatelessWidget {
     );
   }
 }
+
+enum _ToolbarAction { newConversation, history }

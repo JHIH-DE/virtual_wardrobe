@@ -209,6 +209,13 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     await _loadLatest();
   }
 
+  /// Lets the next message try again after a pause: there is no way to ask
+  /// whether the backend switched the assistant back on, and a send that is
+  /// still refused pauses it again.
+  void clearPause() {
+    if (state.disabled) state = state.copyWith(disabled: false);
+  }
+
   /// Retry after a failed first load.
   Future<void> reload() => _loadLatest();
 

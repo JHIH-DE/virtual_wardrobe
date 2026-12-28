@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +19,7 @@ import 'package:uwearis/features/pages/wardrobe/assistant_navigation.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_insights_page.dart';
 import 'package:uwearis/features/widgets/agent/assistant_action_card.dart';
+import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
 import 'package:uwearis/features/widgets/common/wardrobe_nav_bar.dart';
 import 'package:uwearis/features/widgets/garment/garment_card.dart';
 import 'package:uwearis/features/widgets/outfit/outfit_card.dart';
@@ -42,6 +45,10 @@ void main() {
   late FakeAssistantService fake;
   late List<http.Request> requests;
   late List<Map<String, Object?>> historyItems;
+  late http.Response Function(http.Request request) onRename;
+
+  /// Holds a history read's reply (already read from [historyItems]).
+  Completer<void>? holdHistory;
 
   setUp(() {
     setUpFakeAuth();
@@ -53,6 +60,8 @@ void main() {
     AssistantChatNotifier.resyncDelay = Duration.zero;
     requests = [];
     historyItems = [];
+    holdHistory = null;
+    onRename = (_) => jsonResponse(envelope(null));
   });
 
   /// Points and the history page's own reads; the chat itself uses [fake].
@@ -71,18 +80,40 @@ void main() {
       );
     }
     if (path.endsWith('/assistant/conversations') && request.method == 'GET') {
+      final q = request.url.queryParameters['q'];
+      final items = [
+        for (final item in historyItems)
+          if (q == null || '${item['title']}'.contains(q)) item,
+      ];
+      final page = int.parse(request.url.queryParameters['page'] ?? '1');
+      await holdHistory?.future;
       return jsonResponse(
         envelope({
-          'items': historyItems,
-          'total': historyItems.length,
-          'page': 1,
+          'items': items.skip((page - 1) * 20).take(20).toList(),
+          'total': items.length,
+          'page': page,
           'size': 20,
         }),
       );
     }
-    if (request.method == 'DELETE') return jsonResponse(envelope(null));
+    if (request.method == 'PATCH') return onRename(request);
+    if (request.method == 'DELETE') {
+      historyItems = [
+        for (final item in historyItems)
+          if (!path.endsWith('/${item['id']}')) item,
+      ];
+      return jsonResponse(envelope(null));
+    }
     return jsonResponse({'error_code': 'X', 'message': 'x'}, status: 404);
   });
+
+  /// Picks [label] from the toolbar's ⋯ menu.
+  Future<void> chooseFromMenu(WidgetTester tester, String label) async {
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
 
   Future<void> pumpAssistant(
     WidgetTester tester, {
@@ -152,14 +183,17 @@ void main() {
       expect(find.text('A light jacket.'), findsOneWidget);
       expect(find.text('Reply incomplete'), findsOneWidget);
       expect(find.text('Add a garment'), findsNothing);
-      expect(find.byTooltip('Conversations'), findsOneWidget);
-      expect(find.byTooltip('New conversation'), findsOneWidget);
       expect(find.text('10 free messages left today'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('New conversation'));
-      await tester.pump();
-      expect(find.text('Add a garment'), findsOneWidget);
+      // One ⋯ menu holds both actions, like the other pages' toolbars.
+      expect(find.byIcon(Icons.more_vert), findsOneWidget);
+      expect(find.byTooltip('History'), findsNothing);
       expect(find.byTooltip('New conversation'), findsNothing);
+
+      await chooseFromMenu(tester, 'New chat');
+      expect(find.text('Add a garment'), findsOneWidget);
+      // Already a new conversation: the item is there but does nothing.
+      await chooseFromMenu(tester, 'New chat');
+      expect(find.text('Add a garment'), findsOneWidget);
     }, backend);
   });
 
@@ -224,6 +258,56 @@ void main() {
     }, backend);
   });
 
+  group('the keyboard closes', () {
+    Future<void> openKeyboard(WidgetTester tester) async {
+      await pumpAssistant(tester);
+      await tester.showKeyboard(find.byType(TextField));
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+    }
+
+    void seedConversation() {
+      fake.conversations.add(const AssistantConversation(id: 5));
+      fake.stored[5] = [
+        assistantMessage(1, AssistantRole.user, text: 'Hi'),
+        assistantMessage(2, AssistantRole.model, text: 'Hello.'),
+      ];
+    }
+
+    testWidgets('when a short conversation is dragged', (tester) async {
+      await http.runWithClient(() async {
+        seedConversation();
+        await openKeyboard(tester);
+        await tester.drag(find.text('Hello.'), const Offset(0, 100));
+        await tester.pumpAndSettle();
+        expect(tester.testTextInput.isVisible, isFalse);
+      }, backend);
+    });
+
+    testWidgets('on Send, which still sends', (tester) async {
+      await http.runWithClient(() async {
+        seedConversation();
+        await openKeyboard(tester);
+        await send(tester, 'What goes with it?');
+        expect(tester.testTextInput.isVisible, isFalse);
+        expect(find.text('What goes with it?'), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('when another page opens, and stays closed on return', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        await openKeyboard(tester);
+        await chooseFromMenu(tester, 'History');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(AssistantHistoryPage), findsNothing);
+        expect(tester.testTextInput.isVisible, isFalse);
+      }, backend);
+    });
+  });
+
   testWidgets('the first message asks for AI consent; declining keeps the '
       'text and sends nothing, agreeing sends it', (tester) async {
     UserAcknowledgement.debugGrantedOverride = null;
@@ -270,12 +354,16 @@ void main() {
     }, backend);
   });
 
-  testWidgets('a paused assistant says so and the field is disabled', (
+  testWidgets('a paused assistant says so once, above a disabled field; the '
+      'message only says it wasn\'t sent. Coming back lets it be retried', (
     tester,
   ) async {
     await http.runWithClient(() async {
-      fake.onCreate = () async =>
-          throw assistantApiError(503, 'FEATURE_DISABLED');
+      var paused = true;
+      fake.onCreate = () async => paused
+          ? throw assistantApiError(503, 'FEATURE_DISABLED')
+          : const AssistantConversation(id: 100);
+      fake.onSend = (_, _) => Stream.fromIterable(const [_reply, assistantEnd]);
       await pumpAssistant(tester);
       await send(tester, 'hello');
       expect(
@@ -283,10 +371,20 @@ void main() {
           'The assistant is paused right now. You can still read your '
           'conversations.',
         ),
-        findsWidgets,
+        findsOneWidget,
       );
+      expect(find.text('Not sent'), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
       expect(find.text('Retry'), findsNothing);
+
+      paused = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(fake.sends.single.text, 'hello');
     }, backend);
   });
 
@@ -303,8 +401,7 @@ void main() {
           assistantMessage(1, AssistantRole.user, text: 'Black tops?'),
         ];
         await pumpAssistant(tester);
-        await tester.tap(find.byTooltip('Conversations'));
-        await tester.pumpAndSettle();
+        await chooseFromMenu(tester, 'History');
         expect(find.byType(AssistantHistoryPage), findsOneWidget);
         expect(find.text('Black tops'), findsOneWidget);
         expect(find.text('New conversation'), findsOneWidget);
@@ -316,6 +413,327 @@ void main() {
       }, backend);
     });
 
+    testWidgets('groups conversations by day and tags the open one', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        final now = DateTime.now();
+        String at(int daysAgo) => DateTime(
+          now.year,
+          now.month,
+          now.day - daysAgo,
+          0,
+          5,
+        ).toUtc().toIso8601String();
+        historyItems = [
+          {'id': 5, 'title': 'Office look', 'updated_at': at(0)},
+          {'id': 6, 'title': 'Winter coats', 'updated_at': at(0)},
+          {'id': 7, 'title': 'Street style', 'updated_at': at(1)},
+          {'id': 8, 'title': 'Tokyo trip', 'updated_at': at(7)},
+          {'id': 9, 'title': 'Date night', 'updated_at': at(8)},
+        ];
+        fake.conversations.add(const AssistantConversation(id: 5));
+        fake.stored[5] = [
+          assistantMessage(1, AssistantRole.user, text: 'Office?'),
+        ];
+        await pumpAssistant(tester);
+        await chooseFromMenu(tester, 'History');
+
+        final order = [
+          'Today',
+          'Office look',
+          'Winter coats',
+          'Yesterday',
+          'Street style',
+          'Past 7 days',
+          'Tokyo trip',
+          'Earlier',
+          'Date night',
+        ];
+        final tops = [
+          for (final text in order) tester.getTopLeft(find.text(text)).dy,
+        ];
+        expect(tops, [...tops]..sort());
+        expect(find.widgetWithText(CategoryTag, 'Open now'), findsOneWidget);
+        expect(find.text('00:05'), findsNWidgets(2));
+      }, backend);
+    });
+
+    testWidgets('search asks the backend once typing pauses; clearing shows '
+        'everything again', (tester) async {
+      await http.runWithClient(() async {
+        historyItems = [
+          {'id': 5, 'title': 'Black tops'},
+          {'id': 6, 'title': 'Tokyo trip'},
+        ];
+        await pumpAssistant(tester);
+        await chooseFromMenu(tester, 'History');
+        Iterable<String?> searches() => requests
+            .where((r) => r.url.path.endsWith('/assistant/conversations'))
+            .map((r) => r.url.queryParameters['q']);
+
+        final field = find.byType(TextField).last;
+        await tester.enterText(field, 'Tok');
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.enterText(field, ' Tokyo ');
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        expect(searches(), [null, 'Tokyo']);
+        expect(find.text('Tokyo trip'), findsOneWidget);
+        expect(find.text('Black tops'), findsNothing);
+
+        await tester.enterText(field, 'nothing');
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        expect(find.text('No matching conversations.'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Clear'));
+        await tester.pumpAndSettle();
+        expect(find.text('Black tops'), findsOneWidget);
+        expect(find.text('Tokyo trip'), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('a swipe renames a conversation; a failure puts the old name '
+        'back and offers Retry', (tester) async {
+      await http.runWithClient(() async {
+        historyItems = [
+          {'id': 5, 'title': 'Black tops'},
+        ];
+        onRename = (_) =>
+            jsonResponse({'error_code': 'X', 'message': 'x'}, status: 500);
+        await pumpAssistant(tester);
+        await chooseFromMenu(tester, 'History');
+
+        await tester.drag(find.text('Black tops'), const Offset(-300, 0));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, 'Dark tops');
+        await tester.pump();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(find.text('Black tops'), findsOneWidget);
+        expect(find.text('Dark tops'), findsNothing);
+
+        onRename = (_) =>
+            jsonResponse(envelope({'id': 5, 'title': 'Dark tops'}));
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(find.text('Dark tops'), findsOneWidget);
+
+        final rename = requests.where((r) => r.method == 'PATCH').last;
+        expect(rename.url.path, endsWith('/assistant/conversations/5'));
+        expect(rename.body, '{"title":"Dark tops"}');
+      }, backend);
+    });
+
+    testWidgets('a read from before a delete doesn\'t bring the row back', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        historyItems = [
+          {'id': 5, 'title': 'Black tops'},
+          {'id': 6, 'title': 'Tokyo trip'},
+        ];
+        await pumpAssistant(tester);
+        await chooseFromMenu(tester, 'History');
+
+        final oldRead = holdHistory = Completer<void>();
+        await tester.fling(find.text('Tokyo trip'), const Offset(0, 400), 1000);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        await tester.drag(find.text('Black tops'), const Offset(-300, 0));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.byIcon(Icons.delete_outline));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        holdHistory = null;
+        historyItems = [
+          {'id': 6, 'title': 'Tokyo trip'},
+        ];
+        await tester.tap(find.text('Delete').last);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(requests.where((r) => r.method == 'DELETE'), hasLength(1));
+
+        oldRead.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Black tops'), findsNothing);
+        expect(find.text('Tokyo trip'), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('after a delete the next page skips no conversation', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        historyItems = [
+          for (var i = 1; i <= 45; i++) {'id': i, 'title': 'Chat #$i.'},
+        ];
+        await pumpAssistant(tester);
+        await chooseFromMenu(tester, 'History');
+        await tester.drag(find.text('Chat #2.'), const Offset(-300, 0));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.delete_outline));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete').last);
+        await tester.pumpAndSettle();
+
+        for (var i = 0; i < 6; i++) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+          await tester.pumpAndSettle();
+        }
+        for (var i = 1; i <= 45; i++) {
+          expect(
+            find.text('Chat #$i.', skipOffstage: false),
+            i == 2 ? findsNothing : findsOneWidget,
+            reason: 'conversation $i',
+          );
+        }
+      }, backend);
+    });
+
+    testWidgets('renaming a conversation deleted elsewhere drops its row, '
+        'without Retry', (tester) async {
+      await http.runWithClient(() async {
+        historyItems = [
+          {'id': 5, 'title': 'Black tops'},
+        ];
+        onRename = (_) => jsonResponse({
+          'error_code': 'ASSISTANT_CONVERSATION_NOT_FOUND',
+          'message': 'x',
+        }, status: 404);
+        await pumpAssistant(tester);
+        await chooseFromMenu(tester, 'History');
+        await tester.drag(find.text('Black tops'), const Offset(-300, 0));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, 'Dark tops');
+        await tester.pump();
+        await tester.tap(find.text('Save'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(
+          find.text('This conversation has been deleted.'),
+          findsOneWidget,
+        );
+        expect(find.text('Retry'), findsNothing);
+        expect(find.text('Black tops'), findsNothing);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }, backend);
+    });
+
+    testWidgets('a new name is capped in code points, as the backend counts', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        historyItems = [
+          {'id': 5, 'title': 'Black tops'},
+        ];
+        onRename = (_) => jsonResponse(envelope({'id': 5, 'title': 'Flags'}));
+        await pumpAssistant(tester);
+        await chooseFromMenu(tester, 'History');
+        await tester.drag(find.text('Black tops'), const Offset(-300, 0));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, '🇹🇼' * 35);
+        await tester.pump();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        final rename = requests.where((r) => r.method == 'PATCH').single;
+        final sent = (jsonDecode(rename.body) as Map)['title'] as String;
+        expect(sent, '🇹🇼' * 30);
+      }, backend);
+    });
+
+    group('search while an IME is composing', () {
+      Future<void> type(
+        WidgetTester tester,
+        String text, {
+        required bool composing,
+        required Duration wait,
+      }) async {
+        await tester.showKeyboard(find.byType(TextField).last);
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+            composing: composing
+                ? TextRange(start: 0, end: text.length)
+                : TextRange.empty,
+          ),
+        );
+        await tester.pump(wait);
+        await tester.pump();
+      }
+
+      List<String> searches() => [
+        for (final r in requests) ?r.url.queryParameters['q'],
+      ];
+
+      testWidgets('waits for the committed text', (tester) async {
+        await http.runWithClient(() async {
+          historyItems = [
+            {'id': 5, 'title': '東京穿搭'},
+          ];
+          await pumpAssistant(tester);
+          await chooseFromMenu(tester, 'History');
+          const long = Duration(seconds: 3);
+          await type(tester, 'ㄉㄨㄥ', composing: true, wait: long);
+          await type(tester, '東', composing: true, wait: long);
+          expect(searches(), isEmpty);
+          expect(find.text('東京穿搭'), findsOneWidget);
+          // The same text, now committed.
+          await type(
+            tester,
+            '東',
+            composing: false,
+            wait: const Duration(milliseconds: 500),
+          );
+          expect(searches(), ['東']);
+        }, backend);
+      });
+
+      testWidgets(
+        'Latin letters search after a longer pause on Android, '
+        'only once committed on iOS',
+        (tester) async {
+          await http.runWithClient(() async {
+            historyItems = [
+              {'id': 5, 'title': 'Tokyo trip'},
+            ];
+            await pumpAssistant(tester);
+            await chooseFromMenu(tester, 'History');
+            await type(
+              tester,
+              'Tokyo',
+              composing: true,
+              wait: const Duration(milliseconds: 600),
+            );
+            expect(searches(), isEmpty);
+            await tester.pump(const Duration(seconds: 1));
+            await tester.pump();
+            expect(
+              searches(),
+              defaultTargetPlatform == TargetPlatform.android
+                  ? ['Tokyo']
+                  : isEmpty,
+            );
+          }, backend);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
+      );
+    });
+
     testWidgets('a swipe deletes a conversation after confirming', (
       tester,
     ) async {
@@ -324,12 +742,11 @@ void main() {
           {'id': 5, 'title': 'Black tops', 'updated_at': null},
         ];
         await pumpAssistant(tester);
-        await tester.tap(find.byTooltip('Conversations'));
-        await tester.pumpAndSettle();
+        await chooseFromMenu(tester, 'History');
 
         await tester.drag(find.text('Black tops'), const Offset(-300, 0));
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(LucideIcons400.trash2));
+        await tester.tap(find.byIcon(Icons.delete_outline));
         await tester.pumpAndSettle();
         expect(find.text('Delete Conversation?'), findsOneWidget);
         await tester.tap(find.text('Delete').last);
@@ -345,6 +762,30 @@ void main() {
 
   group('layout', () {
     for (final c in layoutCases) {
+      testWidgets('history rows stay readable: ${describeCase(c)}', (
+        tester,
+      ) async {
+        await http.runWithClient(() async {
+          applyLayoutCase(tester, c);
+          const title = '微正式日常穿搭';
+          historyItems = [
+            {
+              'id': 5,
+              'title': title,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            },
+            {'id': 6, 'title': 'Winter coats', 'updated_at': '2020-12-25'},
+          ];
+          fake.conversations.add(const AssistantConversation(id: 5));
+          await pumpApp(tester, const AssistantHistoryPage());
+          await tester.pumpAndSettle();
+          for (final text in [title, 'Winter coats']) {
+            expect(isTruncated(tester, find.text(text)), isFalse);
+            expectNoBrokenWords(tester, find.text(text));
+          }
+        }, backend);
+      });
+
       testWidgets('messages, their state lines and the input caption stay '
           'whole: ${describeCase(c)}', (tester) async {
         await http.runWithClient(() async {

@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../data/outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../common/buttons/filter_button.dart';
 import '../common/fields/number_stepper.dart';
+import '../common/overlays/picker_sheet.dart';
 
 /// The suitable-temperature section of the outfit tags sheet: a lowest and a
 /// highest stepper, each able to step past its end into "No limit". Only
@@ -53,7 +53,7 @@ class _OutfitTemperatureEditorState extends State<OutfitTemperatureEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ChipSheetSectionHeader(_l10n.outfitTemperatureLabel),
+        PickerSheetHeader(_l10n.outfitTemperatureLabel, dragHandle: false),
         _buildStepperRow(
           label: _l10n.outfitTemperatureLowest,
           value: _min,

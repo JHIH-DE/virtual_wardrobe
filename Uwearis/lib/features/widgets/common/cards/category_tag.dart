@@ -12,6 +12,9 @@ enum CategoryTagVariant {
 }
 
 class CategoryTag extends StatelessWidget {
+  static const TextStyle labelStyle = AppTextStyle.bold12;
+  static const double horizontalPadding = 10;
+
   final String label;
   final Color? borderColor;
   final CategoryTagVariant variant;
@@ -37,14 +40,17 @@ class CategoryTag extends StatelessWidget {
     final isHeader = variant == CategoryTagVariant.header;
     final text = Text(
       label,
-      style: AppTextStyle.bold12.copyWith(
+      style: labelStyle.copyWith(
         color: isHeader ? AppColors.headerChipText : AppColors.tagText,
       ),
       maxLines: wrapsLabel ? null : 1,
       overflow: wrapsLabel ? null : TextOverflow.ellipsis,
     );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 4,
+      ),
       decoration: ShapeDecoration(
         color: isHeader
             ? AppColors.headerChipBackground

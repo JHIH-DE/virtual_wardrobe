@@ -30,6 +30,13 @@ class AssistantConversation {
     this.updatedAt,
   });
 
+  AssistantConversation copyWith({String? title}) => AssistantConversation(
+    id: id,
+    title: title ?? this.title,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+  );
+
   static AssistantConversation? fromJson(Map<String, dynamic> json) {
     final id = _int(json['id']);
     if (id == null) return null;

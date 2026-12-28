@@ -168,6 +168,9 @@ void main() {
       expect(read().disabled, isTrue);
       await notifier().sendMessage('again');
       expect(fake.sends, isEmpty);
+
+      notifier().clearPause();
+      expect(read().disabled, isFalse);
     });
 
     test('ASSISTANT_BUSY is resent once with the same message id', () async {

@@ -2043,7 +2043,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
           _buildColorGrid(),
         ],
       ),

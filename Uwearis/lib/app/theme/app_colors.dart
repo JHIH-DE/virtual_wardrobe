@@ -48,10 +48,10 @@ class AppColors {
   static const Color emphasisTint = Color(0x1FC63500); // emphasis @12%
 
   // E.g. a selected filter chip's background.
-  static const Color accentTint = Color(0x1F9966CC); // accent @12%
+  static const Color accentTint = Color(0x1F6455C8); // accent @12%
 
   // Attention outline (a highlighted AppListCard).
-  static const Color accentOutline = Color(0x8C9966CC); // accent @55%
+  static const Color accentOutline = Color(0x8C6455C8); // accent @55%
 
   // State
   // 4.5:1 on cream, and for white text on it.

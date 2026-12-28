@@ -4,6 +4,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimens.dart';
 import '../../../../app/theme/app_text_styles.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import 'code_point_limit_formatter.dart';
 
 /// Pill-shaped search input with a leading search glyph and a clear button
 /// that appears once there is text.
@@ -21,6 +22,9 @@ class AppSearchBar extends StatelessWidget {
   /// Null keeps the standard field height.
   final double? height;
 
+  /// In code points, like the backend's limits.
+  final int? maxLength;
+
   const AppSearchBar({
     super.key,
     required this.controller,
@@ -30,6 +34,7 @@ class AppSearchBar extends StatelessWidget {
     this.autofocus = false,
     this.showClearButton = true,
     this.height,
+    this.maxLength,
   });
 
   @override
@@ -44,6 +49,9 @@ class AppSearchBar extends StatelessWidget {
       autofocus: autofocus,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
+      inputFormatters: [
+        if (maxLength != null) CodePointLimitFormatter(maxLength!),
+      ],
       textInputAction: TextInputAction.search,
       // Lets the fill and border take the full fixed height.
       expands: height != null,

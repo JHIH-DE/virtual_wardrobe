@@ -838,16 +838,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantVoiceComingSoon => 'Voice input is coming soon.';
 
   @override
-  String get assistantHistory => 'Conversations';
+  String get assistantHistory => 'History';
 
   @override
   String get assistantNewConversation => 'New conversation';
+
+  @override
+  String get assistantMenuNewChat => 'New chat';
 
   @override
   String get assistantHistoryEmpty => 'No conversations yet.';
 
   @override
   String get assistantHistoryCurrent => 'Open now';
+
+  @override
+  String get assistantHistoryToday => 'Today';
+
+  @override
+  String get assistantHistoryYesterday => 'Yesterday';
+
+  @override
+  String get assistantHistoryLastSevenDays => 'Past 7 days';
+
+  @override
+  String get assistantHistoryEarlier => 'Earlier';
+
+  @override
+  String get assistantHistorySearchHint => 'Search conversations';
+
+  @override
+  String get assistantHistoryNoResults => 'No matching conversations.';
+
+  @override
+  String get assistantRenameConversation => 'Rename Conversation';
+
+  @override
+  String get assistantConversationNameHint => 'Conversation name';
+
+  @override
+  String get assistantRenameConversationFailed =>
+      'Couldn\'t rename the conversation. Please try again.';
+
+  @override
+  String get assistantConversationNoLongerExists =>
+      'This conversation has been deleted.';
 
   @override
   String get assistantDeleteConversationTitle => 'Delete Conversation?';
@@ -874,6 +909,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantReplyIncomplete => 'Reply incomplete';
+
+  @override
+  String get assistantNotSent => 'Not sent';
 
   @override
   String get assistantSendFailed => 'Couldn\'t send. Please try again.';
