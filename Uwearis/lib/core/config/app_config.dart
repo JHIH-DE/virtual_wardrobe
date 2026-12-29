@@ -19,6 +19,15 @@ class AppConfig {
   /// release never shows a control that does nothing.
   static const bool enableAssistantVoicePreview = kDebugMode;
 
+  /// The assistant's "+" (attachments). Debug builds only until the backend
+  /// that reads them is deployed: an older one answers as if nothing had been
+  /// attached.
+  static const bool enableAssistantAttachments = kDebugMode;
+
+  /// Camera and Photos in that menu: debug builds only until a photo can be
+  /// uploaded; until then a message with one isn't sent.
+  static const bool enableAssistantPhotosPreview = kDebugMode;
+
   // Live, and the mailbox receives mail. TODO(launch): the two pages still
   // show interim "under review" copy until the final text goes up.
   static const String privacyPolicyUrl = 'https://uwearis.com/privacy';

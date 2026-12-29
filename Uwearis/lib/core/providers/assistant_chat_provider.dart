@@ -136,6 +136,7 @@ final assistantChatProvider =
 /// user leaves the assistant, and only [stopReply] stops it.
 class AssistantChatNotifier extends Notifier<AssistantChatState> {
   static const maxMessageLength = 2000;
+  static const maxAttachments = 6;
   static const pageSize = 30;
 
   @visibleForTesting
@@ -364,9 +365,13 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     );
   }
 
-  /// Sends [text] as a new message. Ignored while a reply is in flight, when
-  /// the assistant is switched off, or for text the backend would refuse.
-  Future<void> sendMessage(String text) async {
+  /// Sends [text] and [attachments] as a new message. Ignored while a reply
+  /// is in flight, when the assistant is switched off, or for text the
+  /// backend would refuse.
+  Future<void> sendMessage(
+    String text, {
+    List<AssistantAttachment> attachments = const [],
+  }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || trimmed.length > maxMessageLength) return;
     if (state.replying || state.disabled) return;
@@ -374,6 +379,7 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
       id: --_nextLocalId,
       role: AssistantRole.user,
       text: trimmed,
+      attachments: attachments,
       status: AssistantMessageStatus.streaming,
       clientMessageId: newIdempotencyKey(),
     );
@@ -386,22 +392,45 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     await _deliver(local, _epoch);
   }
 
-  /// Sends a failed message's text again as a new message (a new
+  /// Sends a failed message again, attachments included, as a new one (a new
   /// `client_message_id`: a resend of the old one would replay its failure).
   /// [message] is a user message that was never answered, or a reply that
   /// failed; a local message that never reached the backend is replaced.
   Future<void> retryMessage(AssistantMessage message) async {
     if (state.replying || state.disabled) return;
-    final text = message.role == AssistantRole.user
-        ? message.text
-        : _questionOf(message)?.text;
-    if (text == null) return;
+    final question = message.role == AssistantRole.user
+        ? message
+        : _questionOf(message);
+    if (question == null) return;
     if (message.id < 0) {
       state = state.copyWith(
         messages: state.messages.where((m) => m.id != message.id).toList(),
       );
     }
-    await sendMessage(text);
+    await sendMessage(question.text, attachments: question.attachments);
+  }
+
+  /// Whether everything sent with [message] (or with the question it
+  /// replies to) still exists: the backend refuses it otherwise.
+  bool canResendAttachments(AssistantMessage message) {
+    final question = message.role == AssistantRole.user
+        ? message
+        : _questionOf(message);
+    return question?.attachments.every((a) => a.toJson() != null) ?? true;
+  }
+
+  /// The question of a failed [message], to be written again. One the backend
+  /// never stored leaves the conversation; its replacement will be sent.
+  AssistantMessage? takeForEditing(AssistantMessage message) {
+    final question = message.role == AssistantRole.user
+        ? message
+        : _questionOf(message);
+    if (question != null && question.id < 0) {
+      state = state.copyWith(
+        messages: state.messages.where((m) => m.id != question.id).toList(),
+      );
+    }
+    return question;
   }
 
   AssistantMessage? _questionOf(AssistantMessage reply) {
@@ -536,6 +565,7 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
           conversationId: conversationId,
           text: local.text,
           clientMessageId: local.clientMessageId!,
+          attachments: local.attachments,
           timezone: device.timezone,
           latitude: device.latitude,
           longitude: device.longitude,
@@ -643,6 +673,18 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     } else {
       debugLog('assistant: send failed (${error.runtimeType})');
     }
+    var attachments = local.attachments;
+    if (error is ApiException &&
+        error.errorCode == attachmentUnavailableErrorCode) {
+      attachments = _withoutGone(attachments, error.params);
+      // The pickers offered it from an outdated list.
+      if (ref.exists(garmentsProvider)) {
+        unawaited(ref.read(garmentsProvider.notifier).refresh());
+      }
+      if (ref.exists(outfitsProvider)) {
+        unawaited(ref.read(outfitsProvider.notifier).refresh());
+      }
+    }
     state = state.copyWith(
       replying: false,
       clearToolStatus: true,
@@ -653,10 +695,30 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
               ? m.copyWith(
                   status: AssistantMessageStatus.failed,
                   errorCode: error is ApiException ? error.errorCode : null,
+                  attachments: attachments,
                 )
               : m,
       ],
     );
+  }
+
+  /// [attachments] with those the refusal's [params] name marked deleted.
+  static List<AssistantAttachment> _withoutGone(
+    List<AssistantAttachment> attachments,
+    Map<String, dynamic>? params,
+  ) {
+    final listed = params?['attachments'];
+    final gone = {
+      if (listed is List)
+        for (final item in listed)
+          if (item is Map) (item['type'], item['id']),
+    };
+    return [
+      for (final a in attachments)
+        gone.contains((a.toJson()?['type'], a.toJson()?['id']))
+            ? const AssistantDeletedAttachment()
+            : a,
+    ];
   }
 
   /// Re-reads the conversation once the backend has stopped the broken

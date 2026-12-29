@@ -27,7 +27,10 @@ class AssistantMessageBubble extends StatelessWidget {
   /// Offered under a failed message; null offers none.
   final VoidCallback? onRetry;
 
-  /// A reply's cards, under its text.
+  /// Puts a failed message back in the field, where a resend can't succeed.
+  final VoidCallback? onEdit;
+
+  /// A reply's cards, under its text; what the user attached, above theirs.
   final Widget? attachments;
 
   const AssistantMessageBubble({
@@ -37,6 +40,7 @@ class AssistantMessageBubble extends StatelessWidget {
     this.toolStatus,
     this.errorText,
     this.onRetry,
+    this.onEdit,
     this.attachments,
   });
 
@@ -56,6 +60,13 @@ class AssistantMessageBubble extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        if (attachments != null) ...[
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: attachments,
+          ),
+          const SizedBox(height: 8),
+        ],
         ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: DecoratedBox(
@@ -155,6 +166,14 @@ class AssistantMessageBubble extends StatelessWidget {
             icon: LucideIcons400.rotateCw,
             label: l10n.retry,
             onPressed: onRetry,
+          ),
+        ),
+      if (onEdit != null)
+        TextActionButton(
+          TextAction(
+            icon: LucideIcons400.pencil,
+            label: l10n.assistantEditMessage,
+            onPressed: onEdit,
           ),
         ),
     ];

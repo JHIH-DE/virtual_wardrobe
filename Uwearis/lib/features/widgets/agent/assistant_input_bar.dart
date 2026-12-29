@@ -5,13 +5,23 @@ import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../data/assistant.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import 'assistant_attachment_strip.dart';
 
 /// The assistant's message field: Send once there is text, Stop while a
-/// reply is streaming, and nothing to send while [enabled] is false.
+/// reply is streaming, and nothing to send while [enabled] is false. Given a
+/// maximum height, the text scrolls in less space instead of overflowing.
 class AssistantInputBar extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onSend;
+
+  /// Shown as thumbnails above the text.
+  final List<AssistantAttachment> attachments;
+  final ValueChanged<AssistantAttachment>? onRemoveAttachment;
+
+  /// Null hides the "+".
+  final VoidCallback? onAddAttachment;
 
   /// Null hides the mic.
   final VoidCallback? onVoice;
@@ -33,6 +43,9 @@ class AssistantInputBar extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onSend,
+    this.attachments = const [],
+    this.onRemoveAttachment,
+    this.onAddAttachment,
     this.onVoice,
     required this.onStop,
     this.replying = false,
@@ -42,6 +55,7 @@ class AssistantInputBar extends StatelessWidget {
   });
 
   static const double _sendSize = 40;
+  static const double _discSize = 36;
   static const Duration _sendAnimation = Duration(milliseconds: 260);
 
   @override
@@ -67,109 +81,170 @@ class AssistantInputBar extends StatelessWidget {
               ),
               const SizedBox(height: 6),
             ],
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 4, 6, 4),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppDimens.pillRadius),
-                border: Border.all(color: AppColors.borderSubtle),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: controller,
-                      enabled: enabled,
-                      minLines: 1,
-                      maxLines: 4,
-                      inputFormatters: [
-                        LengthLimitingTextInputFormatter(maxLength),
-                      ],
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) {
-                        if (!replying) onSend();
-                      },
-                      // The app-wide tap-to-dismiss misses drags and taps on
-                      // buttons and cards, most of what a chat shows.
-                      onTapOutside: (_) =>
-                          FocusManager.instance.primaryFocus?.unfocus(),
-                      style: AppTextStyle.medium16,
-                      decoration: InputDecoration(
-                        hintText: l10n.assistantInputHint,
-                        hintMaxLines: 1,
-                        hintStyle: AppTextStyle.medium16.copyWith(
-                          color: hintColor,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
-                    ),
+            Flexible(
+              child: Container(
+                padding: EdgeInsets.fromLTRB(
+                  onAddAttachment == null ? 20 : 6,
+                  4,
+                  6,
+                  4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(
+                    attachments.isEmpty
+                        ? AppDimens.pillRadius
+                        : AppDimens.dialogRadius,
                   ),
-                  if (onVoice != null)
-                    SizedBox.square(
-                      dimension: AppDimens.minTouchTarget,
-                      child: IconButton(
-                        tooltip: l10n.assistantVoiceInput,
-                        onPressed: enabled ? onVoice : null,
-                        icon: const Icon(
-                          LucideIcons400.mic,
-                          size: AppDimens.iconMediumSize,
-                          color: AppColors.iconSubtle,
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (attachments.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+                        child: AssistantAttachmentStrip(
+                          attachments: attachments,
+                          onRemove: (a) => onRemoveAttachment?.call(a),
                         ),
                       ),
-                    ),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: controller,
-                    builder: (context, value, _) {
-                      final duration = MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : _sendAnimation;
-                      final Widget trailing;
-                      if (replying) {
-                        trailing = _buildRoundButton(
-                          key: const ValueKey('stop'),
-                          tooltip: l10n.assistantStop,
-                          icon: LucideIcons400.square,
-                          onPressed: onStop,
-                        );
-                      } else if (enabled && value.text.trim().isNotEmpty) {
-                        trailing = _buildRoundButton(
-                          key: const ValueKey('send'),
-                          tooltip: l10n.assistantSend,
-                          icon: LucideIcons400.arrowUp,
-                          onPressed: onSend,
-                        );
-                      } else {
-                        trailing = const SizedBox.shrink(key: ValueKey('none'));
-                      }
-                      return AnimatedSize(
-                        duration: duration,
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.centerLeft,
-                        child: AnimatedSwitcher(
-                          duration: duration,
-                          switchInCurve: Curves.easeOutBack,
-                          switchOutCurve: Curves.easeIn,
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(
-                                opacity: animation,
-                                child: ScaleTransition(
-                                  scale: Tween(
-                                    begin: 0.6,
-                                    end: 1.0,
-                                  ).animate(animation),
-                                  child: child,
+                    Flexible(
+                      child: Row(
+                        children: [
+                          if (onAddAttachment != null) ...[
+                            _buildDiscButton(
+                              tooltip: l10n.assistantAddToMessage,
+                              icon: LucideIcons400.plus,
+                              onPressed: onAddAttachment,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: TextField(
+                              controller: controller,
+                              enabled: enabled,
+                              minLines: 1,
+                              maxLines: 4,
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(maxLength),
+                              ],
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) {
+                                if (!replying) onSend();
+                              },
+                              // The app-wide tap-to-dismiss misses drags and taps on
+                              // buttons and cards, most of what a chat shows.
+                              onTapOutside: (_) =>
+                                  FocusManager.instance.primaryFocus?.unfocus(),
+                              style: AppTextStyle.medium16,
+                              decoration: InputDecoration(
+                                hintText: l10n.assistantInputHint,
+                                hintMaxLines: 1,
+                                hintStyle: AppTextStyle.medium16.copyWith(
+                                  color: hintColor,
                                 ),
+                                border: InputBorder.none,
+                                isDense: true,
                               ),
-                          child: trailing,
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                            ),
+                          ),
+                          if (onVoice != null) ...[
+                            const SizedBox(width: 6),
+                            _buildDiscButton(
+                              tooltip: l10n.assistantVoiceInput,
+                              icon: LucideIcons400.mic,
+                              onPressed: onVoice,
+                            ),
+                          ],
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: controller,
+                            builder: (context, value, _) {
+                              final duration =
+                                  MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : _sendAnimation;
+                              final Widget trailing;
+                              if (replying) {
+                                trailing = _buildRoundButton(
+                                  key: const ValueKey('stop'),
+                                  tooltip: l10n.assistantStop,
+                                  icon: LucideIcons400.square,
+                                  onPressed: onStop,
+                                );
+                              } else if (enabled &&
+                                  value.text.trim().isNotEmpty) {
+                                trailing = _buildRoundButton(
+                                  key: const ValueKey('send'),
+                                  tooltip: l10n.assistantSend,
+                                  icon: LucideIcons400.arrowUp,
+                                  onPressed: onSend,
+                                );
+                              } else {
+                                trailing = const SizedBox.shrink(
+                                  key: ValueKey('none'),
+                                );
+                              }
+                              return AnimatedSize(
+                                duration: duration,
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment.centerLeft,
+                                child: AnimatedSwitcher(
+                                  duration: duration,
+                                  switchInCurve: Curves.easeOutBack,
+                                  switchOutCurve: Curves.easeIn,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: ScaleTransition(
+                                          scale: Tween(
+                                            begin: 0.6,
+                                            end: 1.0,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: trailing,
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDiscButton({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) {
+    return SizedBox.square(
+      dimension: AppDimens.minTouchTarget,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: enabled ? onPressed : null,
+        padding: EdgeInsets.zero,
+        icon: Container(
+          width: _discSize,
+          height: _discSize,
+          decoration: const BoxDecoration(
+            color: AppColors.placeholderSurface,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            size: AppDimens.iconSmallSize,
+            color: enabled ? AppColors.icon : AppColors.hintText,
+          ),
         ),
       ),
     );

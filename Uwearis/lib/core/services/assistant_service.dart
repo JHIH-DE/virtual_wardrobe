@@ -156,6 +156,7 @@ class AssistantService with BaseService {
     required int conversationId,
     required String text,
     required String clientMessageId,
+    List<AssistantAttachment> attachments = const [],
     String? timezone,
     double? latitude,
     double? longitude,
@@ -166,6 +167,8 @@ class AssistantService with BaseService {
     final body = jsonEncode({
       'text': text,
       'client_message_id': clientMessageId,
+      if (attachments.isNotEmpty)
+        'attachments': [for (final a in attachments) ?a.toJson()],
       'timezone': ?timezone,
       if (hasPosition) 'latitude': _round2(latitude),
       if (hasPosition) 'longitude': _round2(longitude),

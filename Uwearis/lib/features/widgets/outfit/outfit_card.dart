@@ -5,6 +5,7 @@ import '../../../app/theme/app_dimens.dart';
 import '../../../app/theme/app_text_styles.dart';
 import '../../../data/outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../common/selection_check_dot.dart';
 import 'outfit_image.dart';
 import 'outfit_title.dart';
 
@@ -13,11 +14,15 @@ class OutfitCard extends StatelessWidget {
   final String? groupName;
   final VoidCallback onTap;
 
+  /// Null shows no selection mark.
+  final bool? isSelected;
+
   const OutfitCard({
     super.key,
     required this.outfit,
     this.groupName,
     required this.onTap,
+    this.isSelected,
   });
 
   /// Same title as Outfit Details shows.
@@ -49,22 +54,39 @@ class OutfitCard extends StatelessWidget {
               ),
             ],
           ),
+          foregroundDecoration: isSelected ?? false
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+                  border: Border.all(color: AppColors.borderStrong, width: 1.5),
+                )
+              : null,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppDimens.cardRadius),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: OutfitImage(
-                    imageUrl: outfit.imageUrl,
-                    groupId: outfit.groupId,
-                    outfitId: outfit.id,
-                    cacheKey: outfit.resultImageCacheKey,
-                    garmentIds: outfit.garmentIds,
-                    fit: BoxFit.cover,
-                    alignment: Alignment.topCenter,
-                    noImageLabel: l10n.noImage,
-                    errorLabel: l10n.failedToLoad,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      OutfitImage(
+                        imageUrl: outfit.imageUrl,
+                        groupId: outfit.groupId,
+                        outfitId: outfit.id,
+                        cacheKey: outfit.resultImageCacheKey,
+                        garmentIds: outfit.garmentIds,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                        noImageLabel: l10n.noImage,
+                        errorLabel: l10n.failedToLoad,
+                      ),
+                      if (isSelected != null)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: SelectionCheckDot(selected: isSelected!),
+                        ),
+                    ],
                   ),
                 ),
                 Padding(

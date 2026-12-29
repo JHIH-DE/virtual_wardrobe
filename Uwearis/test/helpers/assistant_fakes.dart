@@ -17,6 +17,7 @@ AssistantMessage assistantMessage(
   AssistantMessageStatus status = AssistantMessageStatus.complete,
   String? clientMessageId,
   int? replyTo,
+  List<AssistantAttachment> attachments = const [],
 }) => AssistantMessage(
   id: id,
   role: role,
@@ -24,6 +25,7 @@ AssistantMessage assistantMessage(
   status: status,
   clientMessageId: clientMessageId,
   replyToMessageId: replyTo,
+  attachments: attachments,
 );
 
 AssistantAction assistantAction(
@@ -79,6 +81,9 @@ class FakeAssistantService extends AssistantService {
   /// Each conversation's messages, oldest first.
   final stored = <int, List<AssistantMessage>>{};
   final sends = <AssistantSend>[];
+
+  /// What each of [sends] carried besides its text.
+  final sentAttachments = <List<AssistantAttachment>>[];
   final created = <int>[];
   final messageReads = <({int conversationId, int? beforeId})>[];
 
@@ -87,6 +92,9 @@ class FakeAssistantService extends AssistantService {
       (_, _) => Stream.fromIterable(const [assistantStart, assistantEnd]);
 
   Future<AssistantConversation> Function()? onCreate;
+
+  /// Runs before a messages read answers; throw to fail it.
+  void Function()? onGetMessages;
 
   final confirms = <({int actionId, String key, String? timezone})>[];
   final cancels = <int>[];
@@ -120,6 +128,7 @@ class FakeAssistantService extends AssistantService {
     int? beforeId,
     int limit = 30,
   }) async {
+    onGetMessages?.call();
     messageReads.add((conversationId: conversationId, beforeId: beforeId));
     final newestFirst = (stored[conversationId] ?? const []).reversed
         .where((m) => beforeId == null || m.id < beforeId)
@@ -143,6 +152,7 @@ class FakeAssistantService extends AssistantService {
     required int conversationId,
     required String text,
     required String clientMessageId,
+    List<AssistantAttachment> attachments = const [],
     String? timezone,
     double? latitude,
     double? longitude,
@@ -153,6 +163,7 @@ class FakeAssistantService extends AssistantService {
       clientMessageId: clientMessageId,
     );
     sends.add(send);
+    sentAttachments.add(attachments);
     return onSend(sends.length, send);
   }
 

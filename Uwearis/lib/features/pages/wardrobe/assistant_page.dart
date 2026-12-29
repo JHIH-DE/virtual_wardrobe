@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -19,29 +20,36 @@ import '../../../core/services/auth_handler.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/route_observer.dart';
 import '../../../data/assistant.dart';
+import '../../../data/garment.dart';
 import '../../../data/points.dart';
 import '../../../l10n/assistant_error_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../widgets/agent/agent_avatar.dart';
+import '../../widgets/agent/assistant_attachment_sheet.dart';
+import '../../widgets/agent/assistant_attachment_strip.dart';
 import '../../widgets/agent/assistant_card_list.dart';
 import '../../widgets/agent/assistant_input_bar.dart';
 import '../../widgets/agent/assistant_message_bubble.dart';
+import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/images/app_spinner.dart';
 import '../../widgets/common/adaptive_side_layout.dart';
 import '../../widgets/common/app_svg_icon.dart';
-import '../../widgets/common/app_popup_menu.dart';
 import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/nav_bar_tab.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
 import '../../widgets/common/overlays/app_snack_bar.dart';
+import '../../widgets/common/overlays/photo_source_dialog.dart';
 import '../../widgets/common/section_title.dart';
 import '../../widgets/common/wardrobe_nav_bar.dart';
 import '../../widgets/garment/garment_upload_helper.dart';
+import '../../widgets/outfit/outfit_title.dart';
 import '../settings/my_outfit_profile_page.dart';
+import 'assistant_garment_picker_page.dart';
 import 'assistant_history_page.dart';
 import 'assistant_navigation.dart';
+import 'assistant_outfit_picker_page.dart';
 import 'outfit_insights_page.dart';
 import 'outfit_schedule_sheet.dart';
 import 'trips_page.dart';
@@ -65,8 +73,15 @@ class AssistantPage extends ConsumerStatefulWidget {
 class _AssistantPageState extends ConsumerState<AssistantPage>
     with WidgetsBindingObserver, RouteAware {
   static const double _avatarSize = 58;
+  static const _maxAttachments = AssistantChatNotifier.maxAttachments;
 
   final _inputController = TextEditingController();
+
+  // Attached to the message being written.
+  List<AssistantAttachment> _attachments = const [];
+
+  // One menu, camera, album or picker at a time.
+  bool _addingAttachment = false;
 
   // One card's navigation at a time: a double tap opens one page.
   bool _navigating = false;
@@ -166,52 +181,78 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         title: _l10n.assistantTitle,
         actions: _chatEnabled ? _buildToolbarActions(chat) : null,
       ),
-      body: Column(
-        children: [
-          Expanded(child: _buildBody(status, chat)),
-          if (_chatEnabled)
-            AssistantInputBar(
-              controller: _inputController,
-              maxLength: AssistantChatNotifier.maxMessageLength,
-              replying: chat.replying,
-              enabled: !chat.disabled,
-              caption: _inputCaption(chat),
-              onSend: _sendMessage,
-              onStop: () =>
-                  ref.read(assistantChatProvider.notifier).stopReply(),
-              onVoice: AppConfig.enableAssistantVoicePreview
-                  ? () =>
-                        showAppSnackBar(context, _l10n.assistantVoiceComingSoon)
-                  : null,
-            ),
-        ],
+      body: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(child: _buildBody(status, chat)),
+            if (_chatEnabled)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+                child: AssistantInputBar(
+                  controller: _inputController,
+                  maxLength: AssistantChatNotifier.maxMessageLength,
+                  replying: chat.replying,
+                  enabled: !chat.disabled,
+                  caption: _inputCaption(chat),
+                  attachments: _attachments,
+                  onAddAttachment: AppConfig.enableAssistantAttachments
+                      ? _addAttachment
+                      : null,
+                  onRemoveAttachment: (attachment) => setState(
+                    () => _attachments = [
+                      for (final a in _attachments)
+                        if (!identical(a, attachment)) a,
+                    ],
+                  ),
+                  onSend: _sendMessage,
+                  onStop: () =>
+                      ref.read(assistantChatProvider.notifier).stopReply(),
+                  onVoice: AppConfig.enableAssistantVoicePreview
+                      ? () => showAppSnackBar(
+                          context,
+                          _l10n.assistantVoiceComingSoon,
+                        )
+                      : null,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 
+  /// New Chat once there are messages, History on a blank conversation. One
+  /// that failed to open offers both ways out of it.
   List<Widget> _buildToolbarActions(AssistantChatState chat) {
+    // Which one isn't known until the last conversation has been read.
+    if (chat.isEmpty &&
+        (chat.loading || (!chat.loaded && chat.loadError == null))) {
+      return const [];
+    }
+    final failedToOpen =
+        chat.isEmpty && chat.loadError != null && chat.conversationId != null;
     return [
-      AppPopupMenu<_ToolbarAction>(
-        variant: AppPopupMenuVariant.toolbar,
-        onSelected: (action) => switch (action) {
-          _ToolbarAction.newConversation =>
-            ref.read(assistantChatProvider.notifier).startNewConversation(),
-          _ToolbarAction.history => AssistantHistoryPage.open(context),
-        },
-        items: [
-          AppPopupMenu.item(
-            value: _ToolbarAction.newConversation,
-            icon: Icons.add_comment_outlined,
-            label: _l10n.assistantMenuNewChat,
-            enabled: !chat.isEmpty,
+      if (chat.isEmpty)
+        ActionDiscButton(
+          icon: const Icon(
+            Icons.history,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
           ),
-          AppPopupMenu.item(
-            value: _ToolbarAction.history,
-            icon: Icons.history,
-            label: _l10n.assistantHistory,
+          tooltip: _l10n.assistantHistory,
+          onPressed: () => AssistantHistoryPage.open(context),
+        ),
+      if (!chat.isEmpty || failedToOpen)
+        ActionDiscButton(
+          icon: const Icon(
+            Icons.add_comment_outlined,
+            size: ActionDisc.iconSize,
+            color: AppColors.icon,
           ),
-        ],
-      ),
+          tooltip: _l10n.assistantMenuNewChat,
+          onPressed: () =>
+              ref.read(assistantChatProvider.notifier).startNewConversation(),
+        ),
     ];
   }
 
@@ -326,7 +367,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
               toolStatus: active ? chat.toolStatus : null,
               errorText: _errorTextFor(message, chat),
               onRetry: _retryFor(message, chat),
-              attachments: message.cards.isEmpty
+              onEdit: _editFor(message, chat),
+              attachments: message.attachments.isNotEmpty
+                  ? _buildSentAttachments(message.attachments)
+                  : message.cards.isEmpty
                   ? null
                   : AssistantCardList(
                       cards: message.cards,
@@ -364,6 +408,35 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     );
   }
 
+  Widget _buildSentAttachments(List<AssistantAttachment> attachments) {
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final attachment in attachments)
+          AssistantAttachmentThumbnail(
+            attachment: attachment,
+            onTap: switch (attachment) {
+              AssistantGarmentAttachment(:final garment) => () => _navigate(
+                () => openAssistantGarment(context, ref, garment.id),
+              ),
+              AssistantOutfitAttachment(:final outfit) => () => _navigate(
+                () => openAssistantOutfit(
+                  context,
+                  ref,
+                  outfitId: outfit.id,
+                  groupId: outfit.groupId,
+                ),
+              ),
+              AssistantPhotoAttachment() ||
+              AssistantDeletedAttachment() => null,
+            },
+          ),
+      ],
+    );
+  }
+
   String? _errorTextFor(AssistantMessage message, AssistantChatState chat) {
     if (message.status != AssistantMessageStatus.failed) return null;
     // The pause itself is explained above the field.
@@ -385,13 +458,47 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   }
 
   /// No Retry while it can't succeed: a reply in flight, the assistant
-  /// paused, or not enough points.
+  /// paused, not enough points, or something attached is gone.
   VoidCallback? _retryFor(AssistantMessage message, AssistantChatState chat) {
     if (message.status != AssistantMessageStatus.failed) return null;
     if (chat.replying || chat.disabled) return null;
-    if (message.errorCode == insufficientPointsErrorCode) return null;
+    if (message.errorCode == insufficientPointsErrorCode ||
+        _lostAttachment(message)) {
+      return null;
+    }
     return () => _withAiConsent(
       () => ref.read(assistantChatProvider.notifier).retryMessage(message),
+    );
+  }
+
+  bool _lostAttachment(AssistantMessage message) =>
+      message.errorCode == attachmentUnavailableErrorCode ||
+      !ref.read(assistantChatProvider.notifier).canResendAttachments(message);
+
+  /// In place of Retry once something attached is gone: the text and what is
+  /// left go back in the field.
+  VoidCallback? _editFor(AssistantMessage message, AssistantChatState chat) {
+    if (message.status != AssistantMessageStatus.failed || chat.replying) {
+      return null;
+    }
+    return _lostAttachment(message) ? () => _editMessage(message) : null;
+  }
+
+  void _editMessage(AssistantMessage message) {
+    if (_inputController.text.trim().isNotEmpty || _attachments.isNotEmpty) {
+      showAppSnackBar(context, _l10n.assistantFinishDraftFirst);
+      return;
+    }
+    final question = ref
+        .read(assistantChatProvider.notifier)
+        .takeForEditing(message);
+    if (question == null) return;
+    _inputController.text = question.text;
+    setState(
+      () => _attachments = [
+        for (final a in question.attachments)
+          if (a is! AssistantDeletedAttachment) a,
+      ],
     );
   }
 
@@ -619,13 +726,141 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     }
   }
 
+  /// Only puts it in the message being written: nothing is uploaded, analysed
+  /// or charged.
+  Future<void> _addAttachment() async {
+    if (_addingAttachment) return;
+    if (_attachments.length >= _maxAttachments) {
+      showAppSnackBar(context, _l10n.assistantAttachmentLimit(_maxAttachments));
+      return;
+    }
+    _addingAttachment = true;
+    try {
+      final source = await showAssistantAttachmentSheet(
+        context,
+        photos: AppConfig.enableAssistantPhotosPreview,
+      );
+      if (source == null || !mounted) return;
+      switch (source) {
+        case AssistantAttachmentSource.camera:
+          await _attachPhoto(ImageSource.camera);
+        case AssistantAttachmentSource.photos:
+          await _attachPhoto(ImageSource.gallery);
+        case AssistantAttachmentSource.closet:
+          await _attachGarments();
+        case AssistantAttachmentSource.outfits:
+          await _attachOutfits();
+      }
+    } finally {
+      _addingAttachment = false;
+    }
+  }
+
+  Future<void> _attachPhoto(ImageSource source) async {
+    final path = await pickPhotoFrom(context, source);
+    if (path == null || !mounted) return;
+    final photo = AssistantPhotoAttachment(path);
+    setState(() => _attachments = [..._attachments, photo]);
+  }
+
+  Future<void> _attachGarments() async {
+    final before = _attachments.whereType<AssistantGarmentAttachment>();
+    final picked = await Navigator.of(context).push<List<Garment>>(
+      MaterialPageRoute(
+        builder: (_) => AssistantGarmentPickerPage(
+          initial: {for (final a in before) a.garment.id},
+          limit: _maxAttachments - _attachments.length + before.length,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _replaceAttachments<AssistantGarmentAttachment>([
+      for (final g in picked)
+        AssistantGarmentAttachment(
+          AssistantGarment(
+            id: g.id!,
+            name: g.name.isEmpty ? null : g.name,
+            category: g.category.apiValue,
+            color: g.color,
+            image: AssistantImage.fromJson(g.imageUrl, g.imageCacheKey),
+          ),
+        ),
+    ], idOf: (a) => a.garment.id);
+  }
+
+  Future<void> _attachOutfits() async {
+    final before = _attachments.whereType<AssistantOutfitAttachment>();
+    final picked = await Navigator.of(context).push<List<PickedOutfit>>(
+      MaterialPageRoute(
+        builder: (_) => AssistantOutfitPickerPage(
+          initial: {for (final a in before) a.outfit.id},
+          limit: _maxAttachments - _attachments.length + before.length,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _replaceAttachments<AssistantOutfitAttachment>([
+      for (final (:outfit, :groupName) in picked)
+        AssistantOutfitAttachment(
+          AssistantOutfit(
+            id: outfit.id,
+            groupId: outfit.groupId,
+            name: outfitDisplayTitle(
+              _l10n,
+              groupName: groupName,
+              name: outfit.name,
+              seasons: outfit.seasons,
+              style: outfit.style,
+            ),
+            garmentIds: outfit.garmentIds,
+            image: AssistantImage.fromJson(
+              outfit.imageUrl,
+              outfit.resultImageCacheKey,
+            ),
+          ),
+        ),
+    ], idOf: (a) => a.outfit.id);
+  }
+
+  /// Makes [picked] the message's attachments of type [T]: one still picked
+  /// keeps its place, a new one goes last.
+  void _replaceAttachments<T extends AssistantAttachment>(
+    List<T> picked, {
+    required int Function(T) idOf,
+  }) {
+    final ids = picked.map(idOf).toSet();
+    final kept = [
+      for (final a in _attachments)
+        if (a is! T || ids.contains(idOf(a))) a,
+    ];
+    final keptIds = kept.whereType<T>().map(idOf).toSet();
+    setState(
+      () => _attachments = [
+        ...kept,
+        for (final a in picked)
+          if (!keptIds.contains(idOf(a))) a,
+      ],
+    );
+  }
+
   void _sendMessage() {
     final text = _inputController.text;
     if (text.trim().isEmpty) return;
+    final attachments = _attachments;
+    // Never sent without it: the reply would ignore what the user attached.
+    if (attachments.any((a) => a is AssistantPhotoAttachment)) {
+      showAppSnackBar(context, _l10n.assistantPhotosNotSendable);
+      return;
+    }
     _withAiConsent(() {
       // Cleared only once it goes: declining keeps what was typed.
       if (_inputController.text == text) _inputController.clear();
-      return ref.read(assistantChatProvider.notifier).sendMessage(text);
+      if (identical(_attachments, attachments)) {
+        setState(() => _attachments = const []);
+      }
+      return ref
+          .read(assistantChatProvider.notifier)
+          .sendMessage(text, attachments: attachments);
     });
   }
 
@@ -699,5 +934,3 @@ class _ShortcutCard extends StatelessWidget {
     );
   }
 }
-
-enum _ToolbarAction { newConversation, history }

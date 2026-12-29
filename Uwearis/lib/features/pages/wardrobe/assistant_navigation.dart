@@ -122,7 +122,8 @@ Future<void> openAssistantOutfit(
 }) async {
   final l10n = AppLocalizations.of(context);
   final groups = ref.read(outfitsProvider).value;
-  var group = groups?.where((g) => g.groupId == groupId).firstOrNull;
+  // By version: it may have moved to another outfit since [groupId].
+  var group = groupWithOutfit(groups, outfitId);
   var outfit = group?.versions.where((v) => v.id == outfitId).firstOrNull;
   if (outfit == null) {
     final loading = ModalLoadingOverlay.show(

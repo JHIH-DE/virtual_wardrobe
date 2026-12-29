@@ -1575,6 +1575,78 @@ abstract class AppLocalizations {
   /// **'Voice input is coming soon.'**
   String get assistantVoiceComingSoon;
 
+  /// No description provided for @assistantAddToMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to message'**
+  String get assistantAddToMessage;
+
+  /// No description provided for @assistantAttachPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get assistantAttachPhotos;
+
+  /// No description provided for @assistantAttachmentPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get assistantAttachmentPhoto;
+
+  /// No description provided for @assistantRemoveAttachment.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String assistantRemoveAttachment(String name);
+
+  /// No description provided for @assistantAttachDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done ({count})'**
+  String assistantAttachDone(int count);
+
+  /// No description provided for @assistantAttachmentDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get assistantAttachmentDeleted;
+
+  /// No description provided for @assistantAttachmentLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve reached the attachment limit for one message.'**
+  String get assistantAttachmentLimitReached;
+
+  /// No description provided for @assistantEditMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit message'**
+  String get assistantEditMessage;
+
+  /// No description provided for @assistantFinishDraftFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Send or clear the message you\'re writing first.'**
+  String get assistantFinishDraftFirst;
+
+  /// No description provided for @assistantAttachmentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Something you attached no longer exists, so this wasn\'t sent.'**
+  String get assistantAttachmentUnavailable;
+
+  /// No description provided for @assistantPhotosNotSendable.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos can\'t be sent yet. Remove them to send your message.'**
+  String get assistantPhotosNotSendable;
+
+  /// No description provided for @assistantAttachmentLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add up to {count} attachments.'**
+  String assistantAttachmentLimit(int count);
+
   /// No description provided for @assistantHistory.
   ///
   /// In en, this message translates to:
@@ -1770,7 +1842,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantMessageCost.
   ///
   /// In en, this message translates to:
-  /// **'{count} points per message'**
+  /// **'{count, plural, =1{1 point per message} other{{count} points per message}}'**
   String assistantMessageCost(int count);
 
   /// No description provided for @assistantPointsUsed.

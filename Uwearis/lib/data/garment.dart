@@ -9,6 +9,17 @@ String garmentImageCacheKey(int garmentId) => 'garment-job-$garmentId';
 
 enum GarmentCategory { top, bottom, outer, onePiece, socks, shoes, accessory }
 
+/// The order My Closet shows the categories in.
+const garmentCategoryOrder = [
+  GarmentCategory.top,
+  GarmentCategory.bottom,
+  GarmentCategory.outer,
+  GarmentCategory.onePiece,
+  GarmentCategory.shoes,
+  GarmentCategory.socks,
+  GarmentCategory.accessory,
+];
+
 extension GarmentCategoryX on GarmentCategory {
   String get label {
     switch (this) {

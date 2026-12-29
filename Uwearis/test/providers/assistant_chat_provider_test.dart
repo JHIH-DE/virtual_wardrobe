@@ -124,6 +124,44 @@ void main() {
       expect(read().freeLeftToday, 8);
     });
 
+    test('attachments show at once, and Retry sends them again', () async {
+      const shirt = AssistantGarmentAttachment(AssistantGarment(id: 12));
+      fake.onSend = (n, _) => n == 1
+          ? Stream.error(assistantApiError(500, 'INTERNAL_SERVER_ERROR'))
+          : Stream.fromIterable(const [assistantStart, assistantEnd]);
+      await notifier().ensureLoaded();
+      final sending = notifier().sendMessage(
+        'Style this',
+        attachments: const [shirt],
+      );
+      expect(read().messages.single.attachments, [shirt]);
+      await sending;
+
+      final failed = read().messages.firstWhere(
+        (m) => m.role == AssistantRole.user,
+      );
+      expect(notifier().canResendAttachments(failed), isTrue);
+      await notifier().retryMessage(failed);
+      expect(fake.sentAttachments, [
+        [shirt],
+        [shirt],
+      ]);
+      expect(read().messages.first.attachments, [shirt]);
+    });
+
+    test('a message whose attachment was deleted cannot be resent', () {
+      expect(
+        notifier().canResendAttachments(
+          assistantMessage(
+            1,
+            AssistantRole.user,
+            attachments: const [AssistantDeletedAttachment()],
+          ),
+        ),
+        isFalse,
+      );
+    });
+
     test('one message at a time; blank or too long text is not sent', () async {
       final events = StreamController<AssistantStreamEvent>();
       fake.onSend = (_, _) => events.stream;

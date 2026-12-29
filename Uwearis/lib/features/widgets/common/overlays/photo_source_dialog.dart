@@ -77,6 +77,16 @@ Future<String?> showPhotoSourceDialog(
   );
   if (source == null || !context.mounted) return null;
 
+  return pickPhotoFrom(context, source, cameraFrameRatio: cameraFrameRatio);
+}
+
+/// Opens the camera or the album; returns the photo's local path, or null if
+/// cancelled or the album couldn't be opened (which says so).
+Future<String?> pickPhotoFrom(
+  BuildContext context,
+  ImageSource source, {
+  CameraFrameRatio cameraFrameRatio = CameraFrameRatio.square,
+}) async {
   if (source == ImageSource.camera) {
     return Navigator.push<String>(
       context,
@@ -91,7 +101,7 @@ Future<String?> showPhotoSourceDialog(
   } on PlatformException catch (e) {
     // The plugin's documented failures: photo access denied, already open,
     // an unreadable image. Anything else is a bug and propagates.
-    debugLog('showPhotoSourceDialog album pick failed: ${e.code}');
+    debugLog('pickPhotoFrom album pick failed: ${e.code}');
     if (context.mounted) {
       showErrorDialog(
         context,

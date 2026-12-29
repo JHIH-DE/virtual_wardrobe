@@ -838,6 +838,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantVoiceComingSoon => 'Voice input is coming soon.';
 
   @override
+  String get assistantAddToMessage => 'Add to message';
+
+  @override
+  String get assistantAttachPhotos => 'Photos';
+
+  @override
+  String get assistantAttachmentPhoto => 'Photo';
+
+  @override
+  String assistantRemoveAttachment(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String assistantAttachDone(int count) {
+    return 'Done ($count)';
+  }
+
+  @override
+  String get assistantAttachmentDeleted => 'Deleted';
+
+  @override
+  String get assistantAttachmentLimitReached =>
+      'You\'ve reached the attachment limit for one message.';
+
+  @override
+  String get assistantEditMessage => 'Edit message';
+
+  @override
+  String get assistantFinishDraftFirst =>
+      'Send or clear the message you\'re writing first.';
+
+  @override
+  String get assistantAttachmentUnavailable =>
+      'Something you attached no longer exists, so this wasn\'t sent.';
+
+  @override
+  String get assistantPhotosNotSendable =>
+      'Photos can\'t be sent yet. Remove them to send your message.';
+
+  @override
+  String assistantAttachmentLimit(int count) {
+    return 'You can add up to $count attachments.';
+  }
+
+  @override
   String get assistantHistory => 'History';
 
   @override
@@ -947,7 +993,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String assistantMessageCost(int count) {
-    return '$count points per message';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count points per message',
+      one: '1 point per message',
+    );
+    return '$_temp0';
   }
 
   @override

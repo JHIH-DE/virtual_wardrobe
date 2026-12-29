@@ -785,6 +785,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantVoiceComingSoon => '語音輸入功能即將推出。';
 
   @override
+  String get assistantAddToMessage => '加入訊息';
+
+  @override
+  String get assistantAttachPhotos => '照片';
+
+  @override
+  String get assistantAttachmentPhoto => '照片';
+
+  @override
+  String assistantRemoveAttachment(String name) {
+    return '移除$name';
+  }
+
+  @override
+  String assistantAttachDone(int count) {
+    return '完成（$count）';
+  }
+
+  @override
+  String get assistantAttachmentDeleted => '已刪除';
+
+  @override
+  String get assistantAttachmentLimitReached => '已達一則訊息的附件上限。';
+
+  @override
+  String get assistantEditMessage => '編輯訊息';
+
+  @override
+  String get assistantFinishDraftFirst => '請先送出或清空正在輸入的訊息。';
+
+  @override
+  String get assistantAttachmentUnavailable => '附加的項目已不存在，訊息沒有送出。';
+
+  @override
+  String get assistantPhotosNotSendable => '目前還不能傳送照片，請先移除照片再送出訊息。';
+
+  @override
+  String assistantAttachmentLimit(int count) {
+    return '最多可加入 $count 個附件。';
+  }
+
+  @override
   String get assistantHistory => '歷史';
 
   @override
@@ -3861,6 +3903,48 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get assistantVoiceComingSoon => '語音輸入功能即將推出。';
+
+  @override
+  String get assistantAddToMessage => '加入訊息';
+
+  @override
+  String get assistantAttachPhotos => '照片';
+
+  @override
+  String get assistantAttachmentPhoto => '照片';
+
+  @override
+  String assistantRemoveAttachment(String name) {
+    return '移除$name';
+  }
+
+  @override
+  String assistantAttachDone(int count) {
+    return '完成（$count）';
+  }
+
+  @override
+  String get assistantAttachmentDeleted => '已刪除';
+
+  @override
+  String get assistantAttachmentLimitReached => '已達一則訊息的附件上限。';
+
+  @override
+  String get assistantEditMessage => '編輯訊息';
+
+  @override
+  String get assistantFinishDraftFirst => '請先送出或清空正在輸入的訊息。';
+
+  @override
+  String get assistantAttachmentUnavailable => '附加的項目已不存在，訊息沒有送出。';
+
+  @override
+  String get assistantPhotosNotSendable => '目前還不能傳送照片，請先移除照片再送出訊息。';
+
+  @override
+  String assistantAttachmentLimit(int count) {
+    return '最多可加入 $count 個附件。';
+  }
 
   @override
   String get assistantHistory => '歷史';

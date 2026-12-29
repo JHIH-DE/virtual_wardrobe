@@ -54,18 +54,8 @@ class _ClosetPageState extends ConsumerState<ClosetPage> {
     });
   }
 
-  static const _allCategories = [
-    GarmentCategory.top,
-    GarmentCategory.bottom,
-    GarmentCategory.outer,
-    GarmentCategory.onePiece,
-    GarmentCategory.shoes,
-    GarmentCategory.socks,
-    GarmentCategory.accessory,
-  ];
-
   List<GarmentCategory> _availableCategories(List<Garment> allGarments) =>
-      _allCategories
+      garmentCategoryOrder
           .where((c) => allGarments.any((g) => g.category == c))
           .toList();
 

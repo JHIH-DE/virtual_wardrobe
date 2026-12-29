@@ -4,42 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/overlays/photo_source_dialog.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
 
+import '../helpers/fake_image_picker.dart';
 import '../helpers/widget_harness.dart';
 
-/// The album: answers with [next] (null = cancelled), fails with [error],
-/// or holds the pick until the test completes [held].
-class _FakeImagePicker extends ImagePickerPlatform
-    with MockPlatformInterfaceMixin {
-  String? next;
-  Object? error;
-  bool hold = false;
-  Completer<XFile?>? held;
-  int picks = 0;
-
-  @override
-  Future<XFile?> getImageFromSource({
-    required ImageSource source,
-    ImagePickerOptions options = const ImagePickerOptions(),
-  }) {
-    picks++;
-    if (hold) return (held = Completer<XFile?>()).future;
-    if (error != null) return Future.error(error!);
-    return Future.value(next == null ? null : XFile(next!));
-  }
-}
-
 void main() {
-  late _FakeImagePicker picker;
+  late FakeImagePicker picker;
   late ImagePickerPlatform original;
 
   setUp(() {
     original = ImagePickerPlatform.instance;
-    picker = _FakeImagePicker();
+    picker = FakeImagePicker();
     ImagePickerPlatform.instance = picker;
   });
 

@@ -124,6 +124,9 @@ class AssistantMessage {
   /// Only on user messages: what sending it cost.
   final int pointsCharged;
   final List<AssistantCard> cards;
+
+  /// Only on user messages: what was sent with the text.
+  final List<AssistantAttachment> attachments;
   final DateTime? createdAt;
 
   const AssistantMessage({
@@ -136,6 +139,7 @@ class AssistantMessage {
     this.replyToMessageId,
     this.pointsCharged = 0,
     this.cards = const [],
+    this.attachments = const [],
     this.createdAt,
   });
 
@@ -154,6 +158,7 @@ class AssistantMessage {
       replyToMessageId: _int(json['reply_to_message_id']),
       pointsCharged: _int(json['points_charged']) ?? 0,
       cards: AssistantCard.listFromJson(json['cards']),
+      attachments: AssistantAttachment.listFromJson(json['attachments']),
       createdAt: _time(json['created_at']),
     );
   }
@@ -168,6 +173,7 @@ class AssistantMessage {
     int? replyToMessageId,
     int? pointsCharged,
     List<AssistantCard>? cards,
+    List<AssistantAttachment>? attachments,
   }) {
     return AssistantMessage(
       id: id ?? this.id,
@@ -179,6 +185,7 @@ class AssistantMessage {
       replyToMessageId: replyToMessageId ?? this.replyToMessageId,
       pointsCharged: pointsCharged ?? this.pointsCharged,
       cards: cards ?? this.cards,
+      attachments: attachments ?? this.attachments,
       createdAt: createdAt,
     );
   }
@@ -294,6 +301,75 @@ class AssistantOutfit {
           .toList(),
     );
   }
+}
+
+/// An attached garment or outfit was deleted before the message was sent.
+const attachmentUnavailableErrorCode = 'ASSISTANT_ATTACHMENT_UNAVAILABLE';
+
+/// Something the user puts in a message. A garment or an outfit is a
+/// reference to the saved one, never a copy.
+sealed class AssistantAttachment {
+  const AssistantAttachment();
+
+  /// The request's `{type, id}`; null for one that can't be sent.
+  Map<String, Object>? toJson() => null;
+
+  /// Skips a type this build doesn't know.
+  static List<AssistantAttachment> listFromJson(Object? json) =>
+      _maps(json).map(_fromJson).whereType<AssistantAttachment>().toList();
+
+  static AssistantAttachment? _fromJson(Map<String, dynamic> json) {
+    final type = json['type'];
+    if (type != AssistantGarmentAttachment.type &&
+        type != AssistantOutfitAttachment.type) {
+      return null;
+    }
+    final detail = _map(json[type]);
+    if (json['available'] != true || detail == null) {
+      return const AssistantDeletedAttachment();
+    }
+    if (type == AssistantGarmentAttachment.type) {
+      final garment = AssistantGarment.fromJson(detail);
+      return garment == null
+          ? const AssistantDeletedAttachment()
+          : AssistantGarmentAttachment(garment);
+    }
+    final outfit = AssistantOutfit.fromJson(detail);
+    return outfit == null
+        ? const AssistantDeletedAttachment()
+        : AssistantOutfitAttachment(outfit);
+  }
+}
+
+/// A photo from the camera or the album, still only on this device.
+class AssistantPhotoAttachment extends AssistantAttachment {
+  final String path;
+  const AssistantPhotoAttachment(this.path);
+}
+
+class AssistantGarmentAttachment extends AssistantAttachment {
+  static const type = 'garment';
+
+  final AssistantGarment garment;
+  const AssistantGarmentAttachment(this.garment);
+
+  @override
+  Map<String, Object> toJson() => {'type': type, 'id': garment.id};
+}
+
+class AssistantOutfitAttachment extends AssistantAttachment {
+  static const type = 'outfit';
+
+  final AssistantOutfit outfit;
+  const AssistantOutfitAttachment(this.outfit);
+
+  @override
+  Map<String, Object> toJson() => {'type': type, 'id': outfit.id};
+}
+
+/// A garment or outfit in an earlier message that no longer exists.
+class AssistantDeletedAttachment extends AssistantAttachment {
+  const AssistantDeletedAttachment();
 }
 
 /// The App screens a navigate card can open.

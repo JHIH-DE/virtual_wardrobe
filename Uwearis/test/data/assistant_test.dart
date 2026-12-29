@@ -13,6 +13,62 @@ Map<String, dynamic> _action({String status = 'pending', Object? kind}) => {
 };
 
 void main() {
+  group('AssistantAttachment.listFromJson', () {
+    test('reads what was sent, in order', () {
+      final attachments = AssistantAttachment.listFromJson([
+        {
+          'type': 'outfit',
+          'id': 410,
+          'available': true,
+          'outfit': {
+            'id': 410,
+            'group_id': 88,
+            'name': 'Office',
+            'garment_ids': [1, 2],
+            'image_url': null,
+            'image_cache_key': null,
+          },
+        },
+        {
+          'type': 'garment',
+          'id': 12,
+          'available': true,
+          'garment': {'id': 12, 'name': 'Tee'},
+        },
+      ]);
+      final outfit = attachments[0] as AssistantOutfitAttachment;
+      expect(outfit.outfit.name, 'Office');
+      expect(outfit.outfit.garmentIds, [1, 2]);
+      expect(outfit.toJson(), {'type': 'outfit', 'id': 410});
+      expect((attachments[1] as AssistantGarmentAttachment).garment.id, 12);
+    });
+
+    test('one that is gone, or came without its detail, is deleted; an '
+        'unknown type is left out', () {
+      final attachments = AssistantAttachment.listFromJson([
+        {'type': 'garment', 'id': 12, 'available': false, 'garment': null},
+        {'type': 'outfit', 'id': 410, 'available': true},
+        {'type': 'image', 'id': 3, 'available': true},
+      ]);
+      expect(attachments, hasLength(2));
+      expect(attachments, everyElement(isA<AssistantDeletedAttachment>()));
+      expect(attachments.first.toJson(), isNull);
+    });
+
+    test('a backend without the field gives none', () {
+      expect(AssistantAttachment.listFromJson(null), isEmpty);
+      expect(
+        AssistantMessage.fromJson({
+          'id': 1,
+          'role': 'user',
+          'text': 'hi',
+          'status': 'complete',
+        })!.attachments,
+        isEmpty,
+      );
+    });
+  });
+
   group('AssistantMessage.fromJson', () {
     test('reads every field and its cards in order', () {
       final message = AssistantMessage.fromJson({

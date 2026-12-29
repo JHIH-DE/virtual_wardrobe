@@ -54,15 +54,20 @@ Map<String, Object?> _apiError(String code) => {
 
 bool _isRefresh(http.BaseRequest r) => r.url.path.endsWith('/auth/refresh');
 
-Stream<AssistantStreamEvent> _send({double? lat, double? lon, String? tz}) =>
-    AssistantService().sendMessage(
-      conversationId: 1,
-      text: '我有幾件黑色上衣？',
-      clientMessageId: 'client-message-1',
-      timezone: tz,
-      latitude: lat,
-      longitude: lon,
-    );
+Stream<AssistantStreamEvent> _send({
+  double? lat,
+  double? lon,
+  String? tz,
+  List<AssistantAttachment> attachments = const [],
+}) => AssistantService().sendMessage(
+  conversationId: 1,
+  text: '我有幾件黑色上衣？',
+  clientMessageId: 'client-message-1',
+  attachments: attachments,
+  timezone: tz,
+  latitude: lat,
+  longitude: lon,
+);
 
 class _TestService with BaseService {}
 
@@ -115,6 +120,26 @@ void main() {
         AssistantCardEvent,
         AssistantTextDelta,
         AssistantMessageEnd,
+      ]);
+    });
+
+    test('attachments go out as type and id only', () async {
+      late http.Request sent;
+      await http.runWithClient(
+        () => _send(
+          attachments: const [
+            AssistantGarmentAttachment(AssistantGarment(id: 12, name: 'Tee')),
+            AssistantOutfitAttachment(AssistantOutfit(id: 410, groupId: 88)),
+          ],
+        ).toList(),
+        () => MockClient.streaming((request, body) async {
+          sent = request as http.Request;
+          return _streamOf(Stream.fromIterable([_start, _end]));
+        }),
+      );
+      expect((jsonDecode(sent.body) as Map)['attachments'], [
+        {'type': 'garment', 'id': 12},
+        {'type': 'outfit', 'id': 410},
       ]);
     });
 

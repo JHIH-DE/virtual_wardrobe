@@ -139,22 +139,36 @@ class SheetAction<T> {
 }
 
 /// A titled list of actions (icon + label); resolves to the tapped one's
-/// value, or `null` if dismissed.
+/// value, or `null` if dismissed. [compact] puts the rows closer together.
 Future<T?> showActionListSheet<T>(
   BuildContext context, {
   required String title,
   required List<SheetAction<T>> actions,
+  bool compact = false,
 }) {
   return showPickerSheet<T>(
     context,
+    fitContent: true,
+    padding: SingleChoiceList.sheetPadding,
     builder: (sheetContext) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PickerSheetHeader(title),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SingleChoiceList.rowInset,
+          ),
+          child: PickerSheetHeader(title),
+        ),
         for (final action in actions)
           ListTile(
-            contentPadding: EdgeInsets.zero,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: SingleChoiceList.rowInset,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+            ),
+            minTileHeight: compact ? 48 : null,
             leading: action.iconAsset != null
                 ? AppSvgIcon(action.iconAsset!, color: AppColors.icon)
                 : Icon(action.icon, color: AppColors.icon),

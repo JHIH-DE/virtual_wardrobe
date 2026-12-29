@@ -3,22 +3,29 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uwearis/core/providers/assistant_chat_provider.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
+import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/utils/user_acknowledgement.dart';
 import 'package:uwearis/data/assistant.dart';
 import 'package:uwearis/data/garment.dart';
+import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_history_page.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_navigation.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_page.dart';
+import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
+import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_insights_page.dart';
 import 'package:uwearis/features/widgets/agent/assistant_action_card.dart';
+import 'package:uwearis/features/widgets/agent/assistant_attachment_strip.dart';
 import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
 import 'package:uwearis/features/widgets/common/wardrobe_nav_bar.dart';
 import 'package:uwearis/features/widgets/garment/garment_card.dart';
@@ -27,6 +34,7 @@ import 'package:uwearis/l10n/generated/app_localizations.dart';
 
 import '../../helpers/assistant_fakes.dart';
 import '../../helpers/fake_auth.dart';
+import '../../helpers/fake_image_picker.dart';
 import '../../helpers/mock_http.dart';
 import '../../helpers/points_fixture.dart';
 import '../../helpers/seeded_notifiers.dart';
@@ -107,17 +115,15 @@ void main() {
     return jsonResponse({'error_code': 'X', 'message': 'x'}, status: 404);
   });
 
-  /// Picks [label] from the toolbar's ⋯ menu.
-  Future<void> chooseFromMenu(WidgetTester tester, String label) async {
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(label).last);
+  Future<void> tapToolbar(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip(label));
     await tester.pumpAndSettle();
   }
 
   Future<void> pumpAssistant(
     WidgetTester tester, {
     List<Garment> closet = const [],
+    List<Outfit> outfits = const [],
     ValueChanged<WardrobeTab>? onSelectTab,
   }) async {
     tester.view.physicalSize = const Size(390 * 3, 900 * 3);
@@ -142,7 +148,7 @@ void main() {
               ),
             ),
       overrides: [
-        outfitsProvider.overrideWith(() => SeededOutfitsNotifier(const [])),
+        outfitsProvider.overrideWith(() => SeededOutfitsNotifier(outfits)),
         garmentsProvider.overrideWith(() => SeededGarmentsNotifier(closet)),
       ],
     );
@@ -184,16 +190,13 @@ void main() {
       expect(find.text('Reply incomplete'), findsOneWidget);
       expect(find.text('Add a garment'), findsNothing);
       expect(find.text('10 free messages left today'), findsOneWidget);
-      // One ⋯ menu holds both actions, like the other pages' toolbars.
-      expect(find.byIcon(Icons.more_vert), findsOneWidget);
+      // A conversation offers a new one; a blank one offers the old ones.
       expect(find.byTooltip('History'), findsNothing);
-      expect(find.byTooltip('New conversation'), findsNothing);
-
-      await chooseFromMenu(tester, 'New chat');
+      await tapToolbar(tester, 'New chat');
       expect(find.text('Add a garment'), findsOneWidget);
-      // Already a new conversation: the item is there but does nothing.
-      await chooseFromMenu(tester, 'New chat');
-      expect(find.text('Add a garment'), findsOneWidget);
+      expect(find.byTooltip('New chat'), findsNothing);
+      await tapToolbar(tester, 'History');
+      expect(find.byType(AssistantHistoryPage), findsOneWidget);
     }, backend);
   });
 
@@ -299,7 +302,7 @@ void main() {
     ) async {
       await http.runWithClient(() async {
         await openKeyboard(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
         await tester.pageBack();
         await tester.pumpAndSettle();
         expect(find.byType(AssistantHistoryPage), findsNothing);
@@ -401,7 +404,7 @@ void main() {
           assistantMessage(1, AssistantRole.user, text: 'Black tops?'),
         ];
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
         expect(find.byType(AssistantHistoryPage), findsOneWidget);
         expect(find.text('Black tops'), findsOneWidget);
         expect(find.text('New conversation'), findsOneWidget);
@@ -433,11 +436,8 @@ void main() {
           {'id': 9, 'title': 'Date night', 'updated_at': at(8)},
         ];
         fake.conversations.add(const AssistantConversation(id: 5));
-        fake.stored[5] = [
-          assistantMessage(1, AssistantRole.user, text: 'Office?'),
-        ];
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
 
         final order = [
           'Today',
@@ -467,7 +467,7 @@ void main() {
           {'id': 6, 'title': 'Tokyo trip'},
         ];
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
         Iterable<String?> searches() => requests
             .where((r) => r.url.path.endsWith('/assistant/conversations'))
             .map((r) => r.url.queryParameters['q']);
@@ -503,7 +503,7 @@ void main() {
         onRename = (_) =>
             jsonResponse({'error_code': 'X', 'message': 'x'}, status: 500);
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
 
         await tester.drag(find.text('Black tops'), const Offset(-300, 0));
         await tester.pumpAndSettle();
@@ -537,7 +537,7 @@ void main() {
           {'id': 6, 'title': 'Tokyo trip'},
         ];
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
 
         final oldRead = holdHistory = Completer<void>();
         await tester.fling(find.text('Tokyo trip'), const Offset(0, 400), 1000);
@@ -574,7 +574,7 @@ void main() {
           for (var i = 1; i <= 45; i++) {'id': i, 'title': 'Chat #$i.'},
         ];
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
         await tester.drag(find.text('Chat #2.'), const Offset(-300, 0));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.delete_outline));
@@ -607,7 +607,7 @@ void main() {
           'message': 'x',
         }, status: 404);
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
         await tester.drag(find.text('Black tops'), const Offset(-300, 0));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.edit_outlined));
@@ -637,7 +637,7 @@ void main() {
         ];
         onRename = (_) => jsonResponse(envelope({'id': 5, 'title': 'Flags'}));
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
         await tester.drag(find.text('Black tops'), const Offset(-300, 0));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.edit_outlined));
@@ -683,7 +683,7 @@ void main() {
             {'id': 5, 'title': '東京穿搭'},
           ];
           await pumpAssistant(tester);
-          await chooseFromMenu(tester, 'History');
+          await tapToolbar(tester, 'History');
           const long = Duration(seconds: 3);
           await type(tester, 'ㄉㄨㄥ', composing: true, wait: long);
           await type(tester, '東', composing: true, wait: long);
@@ -709,7 +709,7 @@ void main() {
               {'id': 5, 'title': 'Tokyo trip'},
             ];
             await pumpAssistant(tester);
-            await chooseFromMenu(tester, 'History');
+            await tapToolbar(tester, 'History');
             await type(
               tester,
               'Tokyo',
@@ -742,7 +742,7 @@ void main() {
           {'id': 5, 'title': 'Black tops', 'updated_at': null},
         ];
         await pumpAssistant(tester);
-        await chooseFromMenu(tester, 'History');
+        await tapToolbar(tester, 'History');
 
         await tester.drag(find.text('Black tops'), const Offset(-300, 0));
         await tester.pumpAndSettle();
@@ -1085,5 +1085,373 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  group('attachments', () {
+    late FakeImagePicker picker;
+
+    setUp(() {
+      final original = ImagePickerPlatform.instance;
+      picker = FakeImagePicker()..next = '/tmp/picked.jpg';
+      ImagePickerPlatform.instance = picker;
+      addTearDown(() => ImagePickerPlatform.instance = original);
+    });
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Add to message'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> addPhoto(WidgetTester tester) async {
+      await openMenu(tester);
+      await tester.tap(find.text('Photos'));
+      await tester.pumpAndSettle();
+    }
+
+    Finder removeButtons() => find.descendant(
+      of: find.byType(AssistantAttachmentStrip),
+      matching: find.byIcon(Icons.close),
+    );
+
+    String typed(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    testWidgets('"+" offers the four sources, on a blank chat and in a '
+        'conversation alike', (tester) async {
+      await http.runWithClient(() async {
+        await pumpAssistant(tester);
+        await openMenu(tester);
+        for (final label in ['Camera', 'Photos', 'Closet', 'Outfits']) {
+          expect(find.text(label), findsOneWidget);
+        }
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.text('Camera'), findsNothing);
+        expect(find.byType(AssistantAttachmentStrip), findsNothing);
+
+        fake.onSend = (_, _) => Stream.fromIterable(const [
+          _reply,
+          AssistantTextDelta('Hi.'),
+          AssistantMessageEnd(
+            messageId: 11,
+            status: AssistantMessageStatus.complete,
+          ),
+        ]);
+        await send(tester, 'Hello');
+        await tester.pumpAndSettle();
+        await openMenu(tester);
+        expect(find.text('Camera'), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('photos are added one after another, keep the typed text, and '
+        'only the tapped one is removed', (tester) async {
+      await http.runWithClient(() async {
+        await pumpAssistant(tester);
+        await tester.enterText(find.byType(TextField), 'Match this');
+        await addPhoto(tester);
+        picker.next = '/tmp/second.jpg';
+        await addPhoto(tester);
+        expect(removeButtons(), findsNWidgets(2));
+        expect(typed(tester), 'Match this');
+
+        await tester.tap(removeButtons().first);
+        await tester.pumpAndSettle();
+        final left = tester
+            .widget<AssistantAttachmentStrip>(
+              find.byType(AssistantAttachmentStrip),
+            )
+            .attachments;
+        expect((left.single as AssistantPhotoAttachment).path, picker.next);
+        expect(typed(tester), 'Match this');
+      }, backend);
+    });
+
+    testWidgets('a cancelled album adds nothing', (tester) async {
+      await http.runWithClient(() async {
+        picker.next = null;
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        expect(picker.picks, 1);
+        expect(find.byType(AssistantAttachmentStrip), findsNothing);
+      }, backend);
+    });
+
+    testWidgets('a message with a photo is not sent without it: it says so '
+        'and keeps both, and goes once it is removed', (tester) async {
+      await http.runWithClient(() async {
+        var sends = 0;
+        fake.onSend = (_, _) {
+          sends++;
+          return const Stream.empty();
+        };
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        requests.clear();
+        await send(tester, 'Add this to my closet');
+        expect(sends, 0);
+        expect(requests, isEmpty);
+        expect(
+          find.text(
+            "Photos can't be sent yet. Remove them to send your message.",
+          ),
+          findsOneWidget,
+        );
+        expect(typed(tester), 'Add this to my closet');
+        expect(removeButtons(), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+
+        await tester.tap(removeButtons());
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Send'));
+        await tester.pump();
+        await tester.pump();
+        expect(sends, 1);
+      }, backend);
+    });
+
+    testWidgets('no more than six', (tester) async {
+      await http.runWithClient(() async {
+        await pumpAssistant(tester);
+        for (var i = 0; i < 6; i++) {
+          await addPhoto(tester);
+        }
+        await openMenu(tester);
+        expect(find.text('Camera'), findsNothing);
+        expect(find.text('You can add up to 6 attachments.'), findsOneWidget);
+        expect(picker.picks, 6);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }, backend);
+    });
+
+    Garment garment(int id, String name) => Garment(
+      id: id,
+      garmentId: id,
+      name: name,
+      category: GarmentCategory.top,
+      subCategory: '',
+      uploadUrl: '',
+      objectName: '',
+    );
+    final closet = [garment(1, 'Tee'), garment(2, 'Knit')];
+    final office = Outfit.fromJson({
+      'outfit_id': 9,
+      'group_id': 90,
+      'group_type': 'general',
+      'status': 'completed',
+      'garment_ids': [1, 2],
+      'result_image_url': '',
+      'season': <String>[],
+      'style': <String>[],
+    });
+
+    Future<void> pick(
+      WidgetTester tester,
+      String source,
+      List<Finder> cards,
+    ) async {
+      await openMenu(tester);
+      await tester.tap(find.text(source).last);
+      await tester.pumpAndSettle();
+      for (final card in cards) {
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.textContaining('Done ('));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('garments and outfits come back from their pickers, go out '
+        'with the text and stay on the sent message', (tester) async {
+      await http.runWithClient(() async {
+        fake.onSend = (_, _) => Stream.fromIterable(const [_reply]);
+        await pumpAssistant(tester, closet: closet, outfits: [office]);
+        await tester.enterText(find.byType(TextField), 'Compare these');
+        await pick(tester, 'Closet', [
+          find.byType(GarmentCard).at(0),
+          find.byType(GarmentCard).at(1),
+        ]);
+        await pick(tester, 'Outfits', [find.byType(OutfitCard)]);
+        expect(removeButtons(), findsNWidgets(3));
+        expect(typed(tester), 'Compare these');
+
+        await tester.tap(find.byTooltip('Send'));
+        await tester.pump();
+        await tester.pump();
+        expect(fake.sends.single.text, 'Compare these');
+        expect(fake.sentAttachments.single.map((a) => a.toJson()), [
+          {'type': 'garment', 'id': 1},
+          {'type': 'garment', 'id': 2},
+          {'type': 'outfit', 'id': 9},
+        ]);
+        expect(typed(tester), isEmpty);
+        expect(find.byType(AssistantAttachmentStrip), findsNothing);
+        expect(find.byType(AssistantAttachmentThumbnail), findsNWidgets(3));
+      }, backend);
+    });
+
+    testWidgets('the closet picker opens on what is attached, and unchecking '
+        'it there removes it', (tester) async {
+      await http.runWithClient(() async {
+        await pumpAssistant(tester, closet: closet);
+        await pick(tester, 'Closet', [find.byType(GarmentCard).at(0)]);
+        await addPhoto(tester);
+        await pick(tester, 'Closet', [
+          find.byType(GarmentCard).at(0),
+          find.byType(GarmentCard).at(1),
+        ]);
+        final left = tester
+            .widget<AssistantAttachmentStrip>(
+              find.byType(AssistantAttachmentStrip),
+            )
+            .attachments;
+        expect(left.first, isA<AssistantPhotoAttachment>());
+        expect((left.last as AssistantGarmentAttachment).garment.id, 2);
+        expect(left, hasLength(2));
+      }, backend);
+    });
+
+    testWidgets('a stored message shows its attachments; a deleted one says '
+        'so and opens nothing', (tester) async {
+      await http.runWithClient(() async {
+        fake.conversations.add(const AssistantConversation(id: 5));
+        fake.stored[5] = [
+          assistantMessage(
+            1,
+            AssistantRole.user,
+            text: 'Compare these',
+            attachments: const [
+              AssistantGarmentAttachment(AssistantGarment(id: 1, name: 'Tee')),
+              AssistantDeletedAttachment(),
+            ],
+          ),
+          assistantMessage(2, AssistantRole.model, text: 'Sure.'),
+        ];
+        await pumpAssistant(tester, closet: closet);
+        await tester.pumpAndSettle();
+        final thumbnails = find.byType(AssistantAttachmentThumbnail);
+        expect(thumbnails, findsNWidgets(2));
+        expect(
+          tester.getBottomLeft(thumbnails.first).dy,
+          lessThan(tester.getTopLeft(find.text('Compare these')).dy),
+        );
+        await tester.tap(find.text('Deleted'));
+        await tester.pumpAndSettle();
+        expect(find.byType(GarmentDetailsPage), findsNothing);
+        // The closet's copy, once something has loaded the closet.
+        ProviderScope.containerOf(
+          tester.element(find.byType(AssistantPage)),
+        ).read(garmentsProvider);
+        await tester.pump();
+        await tester.tap(thumbnails.first);
+        await tester.pumpAndSettle();
+        expect(find.byType(GarmentDetailsPage), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('a message refused for a deleted attachment marks it, and Edit '
+        'puts the text and the rest back in the field', (tester) async {
+      await http.runWithClient(() async {
+        fake.onSend = (_, _) => Stream.error(
+          const ApiException(
+            statusCode: 422,
+            errorCode: 'ASSISTANT_ATTACHMENT_UNAVAILABLE',
+            message: 'x',
+            params: {
+              'attachments': [
+                {'type': 'garment', 'id': 1},
+              ],
+            },
+          ),
+        );
+        await pumpAssistant(tester, closet: closet);
+        await pick(tester, 'Closet', [
+          find.byType(GarmentCard).at(0),
+          find.byType(GarmentCard).at(1),
+        ]);
+        requests.clear();
+        await send(tester, 'Style this');
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            "Something you attached no longer exists, so this wasn't sent.",
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Deleted'), findsOneWidget);
+        expect(find.text('Retry'), findsNothing);
+        // The closet is read again, so the picker stops offering it.
+        expect(
+          requests.where((r) => r.url.path.contains('/garments')),
+          isNotEmpty,
+        );
+
+        // A draft is never written over.
+        await tester.enterText(find.byType(TextField), 'Another one');
+        await tester.tap(find.text('Edit message'));
+        await tester.pump();
+        expect(typed(tester), 'Another one');
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), '');
+        await tester.tap(find.text('Edit message'));
+        await tester.pumpAndSettle();
+        expect(typed(tester), 'Style this');
+        final left = tester
+            .widget<AssistantAttachmentStrip>(
+              find.byType(AssistantAttachmentStrip),
+            )
+            .attachments;
+        expect((left.single as AssistantGarmentAttachment).garment.id, 2);
+        expect(find.text('Edit message'), findsNothing);
+      }, backend);
+    });
+
+    testWidgets('a sent outfit moved to another outfit since still opens', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        fake.conversations.add(const AssistantConversation(id: 5));
+        fake.stored[5] = [
+          assistantMessage(
+            1,
+            AssistantRole.user,
+            attachments: const [
+              AssistantOutfitAttachment(AssistantOutfit(id: 9, groupId: 70)),
+            ],
+          ),
+        ];
+        await pumpAssistant(tester, closet: closet, outfits: [office]);
+        ProviderScope.containerOf(
+          tester.element(find.byType(AssistantPage)),
+        ).read(outfitsProvider);
+        await tester.pump();
+        await tester.tap(find.byType(AssistantAttachmentThumbnail));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(OutfitDetailsPage), findsOneWidget);
+      }, backend);
+    });
+  });
+
+  testWidgets('a conversation that fails to open still offers History and New '
+      'chat', (tester) async {
+    await http.runWithClient(() async {
+      await pumpAssistant(tester);
+      fake.onGetMessages = () => throw assistantApiError(500, 'X');
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AssistantPage)),
+      );
+      await container.read(assistantChatProvider.notifier).openConversation(5);
+      await tester.pump();
+      expect(find.byTooltip('History'), findsOneWidget);
+      await tapToolbar(tester, 'New chat');
+      expect(container.read(assistantChatProvider).conversationId, isNull);
+      expect(find.byTooltip('New chat'), findsNothing);
+      expect(find.byTooltip('History'), findsOneWidget);
+    }, backend);
   });
 }

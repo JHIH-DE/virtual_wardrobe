@@ -24,6 +24,9 @@ class OutfitGrid extends StatelessWidget {
 
   /// The card title's group name; versions don't carry it.
   final String? Function(Outfit outfit)? groupNameOf;
+
+  /// For a multi-select grid; null shows no selection marks.
+  final bool Function(Outfit outfit)? isSelected;
   final String emptyMessage;
   final EdgeInsets padding;
 
@@ -43,6 +46,7 @@ class OutfitGrid extends StatelessWidget {
     required this.onRefresh,
     required this.onOutfitTap,
     this.groupNameOf,
+    this.isSelected,
     required this.emptyMessage,
     this.padding = const EdgeInsets.fromLTRB(16, 16, 16, 16),
     this.emptyIcon,
@@ -79,6 +83,7 @@ class OutfitGrid extends StatelessWidget {
                 return OutfitCard(
                   outfit: outfit,
                   groupName: groupNameOf?.call(outfit),
+                  isSelected: isSelected?.call(outfit),
                   onTap: () => onOutfitTap(outfit),
                 );
               },
