@@ -15,15 +15,13 @@ class AppConfig {
   /// backend's `assistant.enabled` flag can still pause it.
   static const bool enableAssistantChat = true;
 
-  /// The assistant's mic (`VoiceDictation`). Debug builds only until it has
-  /// been tried on real phones and the privacy policy names Apple's / Google's
-  /// speech recognition, which may get the audio.
-  static const bool enableAssistantVoice = kDebugMode;
+  /// The assistant's mic (`VoiceDictation`). TODO(launch): before the store
+  /// release, publish the privacy policy text on Apple's / Google's speech
+  /// recognition and check both stores' privacy labels.
+  static const bool enableAssistantVoice = true;
 
-  /// The assistant's "+" (attachments). Debug builds only until the backend
-  /// that reads them is deployed: an older one answers as if nothing had been
-  /// attached.
-  static const bool enableAssistantAttachments = kDebugMode;
+  /// The assistant's "+" (attachments; backend on staging since 2026-12-29).
+  static const bool enableAssistantAttachments = true;
 
   /// Camera and Photos in that menu: debug builds only until a photo can be
   /// uploaded; until then a message with one isn't sent.
