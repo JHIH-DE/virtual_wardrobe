@@ -94,12 +94,14 @@ class AssistantAttachmentThumbnail extends StatelessWidget {
                 ),
               ),
             ),
-            // A product photo shot on white has no edge on the white field.
+            // Accent: what the user picked, apart from the reply's cards.
             IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-                  border: Border.all(color: AppColors.borderSubtle),
+                  border: attachment is AssistantDeletedAttachment
+                      ? Border.all(color: AppColors.borderSubtle)
+                      : Border.all(color: AppColors.accentOutline, width: 1.5),
                 ),
               ),
             ),

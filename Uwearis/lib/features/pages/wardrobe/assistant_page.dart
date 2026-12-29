@@ -413,55 +413,51 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
               onEdit: _editFor(message, chat),
               attachments: message.attachments.isNotEmpty
                   ? _buildSentAttachments(message.attachments)
-                  : message.cards.isEmpty
-                  ? null
-                  : AssistantCardList(
-                      cards: message.cards,
-                      canNavigate: (card) => canOpenAssistantScreen(
-                        card,
-                        canSelectTab: widget.onSelectTab != null,
-                      ),
-                      onNavigate: (card) => _navigate(
-                        () => openAssistantScreen(
-                          context,
-                          ref,
-                          card,
-                          onSelectTab: widget.onSelectTab,
-                          onAskAssistant: _attach,
-                        ),
-                      ),
-                      onGarmentTap: (id) => _navigate(() => _openGarment(id)),
-                      onOutfitTap: (outfit) => _navigate(
-                        () => openAssistantOutfitCard(
-                          context,
-                          ref,
-                          outfit,
-                          onAskAssistant: _attach,
-                        ),
-                      ),
-                      onGarmentLongPress: canAttach
-                          ? _showGarmentCardMenu
-                          : null,
-                      onOutfitLongPress: canAttach ? _showOutfitCardMenu : null,
-                      isActionBusy: (action) =>
-                          chat.actionsInFlight.contains(action.id),
-                      actionErrorText: (action) =>
-                          _actionErrorText(action, chat),
-                      onConfirmAction: _confirmAction,
-                      onCancelAction: (action) => ref
-                          .read(assistantChatProvider.notifier)
-                          .cancelAction(action),
-                      onReviewDraft: (draft) => _navigate(
-                        () => openAssistantGarmentDraft(
-                          context,
-                          ref,
-                          draft,
-                          onChanged: ref
-                              .read(assistantChatProvider.notifier)
-                              .applyGarmentDraft,
-                        ),
-                      ),
-                    ),
+                  : null,
+              cardsBuilder: (cards) => AssistantCardList(
+                cards: cards,
+                canNavigate: (card) => canOpenAssistantScreen(
+                  card,
+                  canSelectTab: widget.onSelectTab != null,
+                ),
+                onNavigate: (card) => _navigate(
+                  () => openAssistantScreen(
+                    context,
+                    ref,
+                    card,
+                    onSelectTab: widget.onSelectTab,
+                    onAskAssistant: _attach,
+                  ),
+                ),
+                onGarmentTap: (id) => _navigate(() => _openGarment(id)),
+                onOutfitTap: (outfit) => _navigate(
+                  () => openAssistantOutfitCard(
+                    context,
+                    ref,
+                    outfit,
+                    onAskAssistant: _attach,
+                  ),
+                ),
+                onGarmentLongPress: canAttach ? _showGarmentCardMenu : null,
+                onOutfitLongPress: canAttach ? _showOutfitCardMenu : null,
+                isActionBusy: (action) =>
+                    chat.actionsInFlight.contains(action.id),
+                actionErrorText: (action) => _actionErrorText(action, chat),
+                onConfirmAction: _confirmAction,
+                onCancelAction: (action) => ref
+                    .read(assistantChatProvider.notifier)
+                    .cancelAction(action),
+                onReviewDraft: (draft) => _navigate(
+                  () => openAssistantGarmentDraft(
+                    context,
+                    ref,
+                    draft,
+                    onChanged: ref
+                        .read(assistantChatProvider.notifier)
+                        .applyGarmentDraft,
+                  ),
+                ),
+              ),
             ),
           );
         },

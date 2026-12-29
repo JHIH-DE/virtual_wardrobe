@@ -840,14 +840,14 @@ void main() {
 
   group('cards', () {
     /// A stored reply carrying [cards].
-    void storeReply(List<AssistantCard> cards) {
+    void storeReply(List<AssistantCard> cards, {String text = 'Here you go.'}) {
       fake.conversations.add(const AssistantConversation(id: 5));
       fake.stored[5] = [
         assistantMessage(1, AssistantRole.user, text: 'Show me'),
         AssistantMessage(
           id: 2,
           role: AssistantRole.model,
-          text: 'Here you go.',
+          text: text,
           status: AssistantMessageStatus.complete,
           cards: cards,
         ),
@@ -881,6 +881,32 @@ void main() {
         expect(find.text('Closet name'), findsOneWidget);
         expect(find.text('Card name'), findsNothing);
         expect(find.text('Not in closet'), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('each suggested combination shows right under its own text', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        storeReply(const [
+          AssistantGarmentsCard([
+            AssistantGarment(id: 1, name: 'Polo'),
+            AssistantGarment(id: 2, name: 'Chinos'),
+          ]),
+          AssistantGarmentsCard([
+            AssistantGarment(id: 1, name: 'Polo'),
+            AssistantGarment(id: 3, name: 'Jeans'),
+          ]),
+        ], text: 'Two ideas:\n\n第一套是**智能休閒風**，俐落。\n\n第二套是**街頭率性風**，休閒。\n\n');
+        await pumpAssistant(tester);
+        final first = tester.getRect(find.text('第一套是智能休閒風，俐落。'));
+        final second = tester.getRect(find.text('第二套是街頭率性風，休閒。'));
+        final chinos = tester.getRect(find.text('Chinos'));
+        final jeans = tester.getRect(find.text('Jeans'));
+        expect(find.text('Polo'), findsNWidgets(2));
+        expect(chinos.top, greaterThan(first.bottom));
+        expect(chinos.bottom, lessThan(second.top));
+        expect(jeans.top, greaterThan(second.bottom));
       }, backend);
     });
 

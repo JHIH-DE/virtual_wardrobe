@@ -7,6 +7,7 @@ import '../../../data/assistant.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/buttons/text_action_bar.dart';
 import '../common/images/app_spinner.dart';
+import 'assistant_reply_layout.dart';
 
 /// One message of an assistant conversation: the user's in a bubble on the
 /// right, the assistant's as plain text across the width, each with the
@@ -30,8 +31,11 @@ class AssistantMessageBubble extends StatelessWidget {
   /// Puts a failed message back in the field, where a resend can't succeed.
   final VoidCallback? onEdit;
 
-  /// A reply's cards, under its text; what the user attached, above theirs.
+  /// What the user attached, above their text.
   final Widget? attachments;
+
+  /// Shows some of a reply's cards, under the text they belong to.
+  final Widget Function(List<AssistantCard> cards)? cardsBuilder;
 
   const AssistantMessageBubble({
     super.key,
@@ -42,6 +46,7 @@ class AssistantMessageBubble extends StatelessWidget {
     this.onRetry,
     this.onEdit,
     this.attachments,
+    this.cardsBuilder,
   });
 
   static const double _bubbleRadius = 18;
@@ -97,14 +102,18 @@ class AssistantMessageBubble extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (message.text.isNotEmpty)
-          Text(message.text, style: AppTextStyle.regular16),
-        if (attachments != null) ...[
-          if (message.text.isNotEmpty) const SizedBox(height: 8),
-          attachments!,
+        for (final (i, section) in assistantReplySections(message).indexed) ...[
+          if (section.text.isNotEmpty) ...[
+            if (i > 0) const SizedBox(height: 12),
+            Text.rich(assistantReplySpan(section.text)),
+          ],
+          if (section.cards.isNotEmpty && cardsBuilder != null) ...[
+            if (section.text.isNotEmpty) const SizedBox(height: 8),
+            cardsBuilder!(section.cards),
+          ],
         ],
         if (showsProgress) ...[
-          if (message.text.isNotEmpty || attachments != null)
+          if (message.text.isNotEmpty || message.cards.isNotEmpty)
             const SizedBox(height: 8),
           _buildProgress(l10n),
         ],

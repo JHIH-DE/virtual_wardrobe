@@ -14,6 +14,7 @@ import '../garment/garment_card.dart';
 import '../outfit/outfit_card.dart';
 import 'assistant_action_card.dart';
 import 'assistant_garment_draft_tile.dart';
+import 'assistant_reply_layout.dart';
 
 /// The cards under an assistant reply, in order: garments and outfits as
 /// the app's own cards (the closet's copy when loaded, so tags and images
@@ -97,12 +98,20 @@ class AssistantCardList extends ConsumerWidget {
   }
 
   /// The assistant may send each garment or outfit as a card of its own:
-  /// neighbours of one kind share a row, each item once.
+  /// neighbours of one kind share a row, each item once. Garments sent
+  /// together are a combination and keep a row of their own.
   static List<AssistantCard> _joinRows(List<AssistantCard> cards) {
     final joined = <AssistantCard>[];
+    AssistantCard? previous;
     for (final card in cards) {
       final last = joined.lastOrNull;
-      if (last is AssistantGarmentsCard && card is AssistantGarmentsCard) {
+      final afterCombination =
+          previous != null && isAssistantCombination(previous);
+      previous = card;
+      if (last is AssistantGarmentsCard &&
+          card is AssistantGarmentsCard &&
+          !afterCombination &&
+          !isAssistantCombination(card)) {
         final ids = {for (final g in last.garments) g.id};
         joined.last = AssistantGarmentsCard([
           ...last.garments,
