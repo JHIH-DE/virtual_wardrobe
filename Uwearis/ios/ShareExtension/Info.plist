@@ -19,12 +19,8 @@
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>
-	<!-- Not $(FLUTTER_BUILD_NAME) — this target has no baseConfigurationReference
-	     at all (it doesn't link CocoaPods or Flutter/Generated.xcconfig — see
-	     RSIShareViewController.swift's header comment for why), so that var
-	     resolves to empty here (Apple then rejects the .appex for a blank
-	     CFBundleVersion). MARKETING_VERSION/CURRENT_PROJECT_VERSION are set
-	     directly as literals on this target instead — see project.pbxproj. -->
+	<!-- Both versions must equal the app's. They come from
+	     Flutter/Generated.xcconfig, this target's base configuration. -->
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
