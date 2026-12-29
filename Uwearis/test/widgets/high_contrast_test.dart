@@ -6,6 +6,7 @@ import 'package:uwearis/features/widgets/common/buttons/action_disc_button.dart'
 import 'package:uwearis/features/widgets/common/buttons/circle_icon_button.dart';
 import 'package:uwearis/features/widgets/common/cards/card_corner_badge.dart';
 import 'package:uwearis/features/widgets/common/fields/app_search_bar.dart';
+import 'package:uwearis/features/widgets/common/nav_bar_tab.dart';
 import 'package:uwearis/features/widgets/common/overlays/dialog_glass_panel.dart';
 import 'package:uwearis/features/widgets/common/overlays/loading_overlay.dart';
 import 'package:uwearis/l10n/generated/app_localizations.dart';
@@ -35,6 +36,29 @@ void main() {
 
   for (final highContrast in [false, true]) {
     group(highContrast ? 'Increase Contrast on' : 'Increase Contrast off', () {
+      testWidgets('NavBarGlass field: even white fill, no sheen', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          host(
+            const NavBarGlass(
+              clipper: ShapeBorderClipper(shape: StadiumBorder()),
+              variant: NavBarGlassVariant.field,
+              child: SizedBox(width: 200, height: 56),
+            ),
+            highContrast: highContrast,
+          ),
+        );
+        final boxes = decorations(tester, find.byType(NavBarGlass));
+        expect(
+          boxes.first.color,
+          highContrast
+              ? AppColors.glassFieldHighContrast
+              : AppColors.glassField,
+        );
+        expect(boxes.every((d) => d.gradient == null), isTrue);
+      });
+
       testWidgets('DialogGlassPanel: fill, rim and sheen', (tester) async {
         await tester.pumpWidget(
           host(

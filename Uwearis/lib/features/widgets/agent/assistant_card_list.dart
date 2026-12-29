@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons_400.dart';
@@ -10,6 +11,7 @@ import '../../../data/garment.dart';
 import '../../../data/outfit.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/buttons/pill_button.dart';
+import '../common/buttons/text_action_bar.dart';
 import '../garment/garment_card.dart';
 import '../outfit/outfit_card.dart';
 import 'assistant_action_card.dart';
@@ -19,8 +21,9 @@ import 'assistant_reply_layout.dart';
 /// The cards under an assistant reply, in order: garments and outfits as
 /// the app's own cards (the closet's copy when loaded, so tags and images
 /// match the rest of the app), navigation as buttons, proposed actions as
-/// [AssistantActionCard] followed by what they produced. A navigation
-/// [canNavigate] refuses is skipped.
+/// [AssistantActionCard] followed by what they produced. Garments that make
+/// an outfit have their own Create Outfit, so the backend's button for exactly
+/// those is skipped, as is a navigation [canNavigate] refuses.
 class AssistantCardList extends ConsumerWidget {
   final List<AssistantCard> cards;
   final ValueChanged<int> onGarmentTap;
@@ -60,7 +63,7 @@ class AssistantCardList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shown = _joinRows([
+    final rows = _joinRows([
       for (final card in cards)
         if (card is AssistantGarmentsCard ||
             card is AssistantOutfitsCard ||
@@ -69,6 +72,18 @@ class AssistantCardList extends ConsumerWidget {
             (card is AssistantNavigateCard && canNavigate(card)))
           card,
     ]);
+    final wearable = [
+      for (final row in rows)
+        if (row is AssistantGarmentsCard && isAssistantWearable(row))
+          {for (final g in row.garments) g.id},
+    ];
+    final shown = [
+      for (final row in rows)
+        if (!(row is AssistantNavigateCard &&
+            row.screen == AssistantScreen.createOutfit &&
+            wearable.any((ids) => setEquals(ids, row.garmentIds.toSet()))))
+          row,
+    ];
     if (shown.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     return Column(
@@ -77,6 +92,13 @@ class AssistantCardList extends ConsumerWidget {
         for (final (i, card) in shown.indexed) ...[
           if (i > 0) const SizedBox(height: AppDimens.cardSpacing),
           switch (card) {
+            AssistantGarmentsCard() when isAssistantWearable(card) => Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _buildGarments(ref, card),
+                _buildCreateOutfit(l10n, card),
+              ],
+            ),
             AssistantGarmentsCard() => _buildGarments(ref, card),
             AssistantOutfitsCard() => _buildOutfits(ref, card),
             AssistantNavigateCard() => PillButton(
@@ -186,6 +208,24 @@ class AssistantCardList extends ConsumerWidget {
         garment: garments[i],
         showSelectionIndicator: false,
         onTap: () => onGarmentTap(garments[i].id!),
+      ),
+    );
+  }
+
+  Widget _buildCreateOutfit(AppLocalizations l10n, AssistantGarmentsCard card) {
+    return Transform.translate(
+      offset: const Offset(TextActionButton.labelPadding, 0),
+      child: TextActionButton(
+        TextAction(
+          icon: LucideIcons400.plus,
+          label: l10n.createOutfit,
+          onPressed: () => onNavigate(
+            AssistantNavigateCard(
+              screen: AssistantScreen.createOutfit,
+              garmentIds: [for (final g in card.garments) g.id],
+            ),
+          ),
+        ),
       ),
     );
   }

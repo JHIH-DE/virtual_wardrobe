@@ -1038,7 +1038,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String assistantFreeMessagesLeft(int count) {
-    return '$count free messages left today';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count free messages left',
+      one: '1 free message left',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1053,8 +1059,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String assistantPointsUsed(int count) {
-    return 'Used $count points';
+  String assistantMessageCostShort(int count) {
+    return '${count}P';
   }
 
   @override

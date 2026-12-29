@@ -510,21 +510,36 @@ Widget _sized({
     ? Flexible(flex: (width * 100).round(), child: child)
     : SizedBox(width: width, child: child);
 
+enum NavBarGlassVariant {
+  /// The nav bars' warm glass.
+  bar,
+
+  /// A text field's: evenly white, with a faint shadow.
+  field,
+}
+
 /// The frosted-glass surface of the bottom nav bars and [WardrobeNavBar]'s
 /// quick-action menu, in [clipper]'s outline: blurred page behind a tinted
 /// fill with a top sheen, a lit top edge and shaded bottom edge for
 /// thickness, a hairline rim, and a soft shadow.
 class NavBarGlass extends StatelessWidget {
   final CustomClipper<Path> clipper;
+  final NavBarGlassVariant variant;
   final Widget child;
 
-  const NavBarGlass({super.key, required this.clipper, required this.child});
+  const NavBarGlass({
+    super.key,
+    required this.clipper,
+    this.variant = NavBarGlassVariant.bar,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
+    final isField = variant == NavBarGlassVariant.field;
     return CustomPaint(
-      painter: _NavBarGlassShadowPainter(clipper),
+      painter: _NavBarGlassShadowPainter(clipper, variant),
       foregroundPainter: _NavBarGlassRimPainter(
         clipper,
         highContrast: highContrast,
@@ -534,13 +549,19 @@ class NavBarGlass extends StatelessWidget {
         child: BackdropFilter(
           filter: AppGlass.barBlur,
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: highContrast
-                  ? AppGlass.barFillHighContrast
-                  : AppGlass.barFill,
-            ),
+            decoration: isField
+                ? BoxDecoration(
+                    color: highContrast
+                        ? AppColors.glassFieldHighContrast
+                        : AppColors.glassField,
+                  )
+                : BoxDecoration(
+                    gradient: highContrast
+                        ? AppGlass.barFillHighContrast
+                        : AppGlass.barFill,
+                  ),
             child: DecoratedBox(
-              decoration: highContrast
+              decoration: highContrast || isField
                   ? const BoxDecoration()
                   : BoxDecoration(gradient: AppGlass.sheen),
               child: Material(type: MaterialType.transparency, child: child),
@@ -556,8 +577,9 @@ class NavBarGlass extends StatelessWidget {
 /// the translucent glass and grey it.
 class _NavBarGlassShadowPainter extends CustomPainter {
   final CustomClipper<Path> clipper;
+  final NavBarGlassVariant variant;
 
-  const _NavBarGlassShadowPainter(this.clipper);
+  const _NavBarGlassShadowPainter(this.clipper, this.variant);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -567,26 +589,26 @@ class _NavBarGlassShadowPainter extends CustomPainter {
       Path()..addRect((Offset.zero & size).inflate(48)),
       outline,
     );
+    final isField = variant == NavBarGlassVariant.field;
     canvas
       ..save()
       ..clipPath(outside)
       ..drawPath(
-        outline.shift(const Offset(0, 6)),
+        outline.shift(Offset(0, isField ? 4 : 6)),
         Paint()
-          ..color = AppColors.shadowResting
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
+          ..color = isField ? AppColors.shadowFaint : AppColors.shadowResting
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, isField ? 12 : 16),
       )
       ..restore();
   }
 
   @override
   bool shouldRepaint(_NavBarGlassShadowPainter oldDelegate) =>
-      oldDelegate.clipper != clipper;
+      oldDelegate.clipper != clipper || oldDelegate.variant != variant;
 }
 
 class _NavBarGlassRimPainter extends CustomPainter {
   final CustomClipper<Path> clipper;
-
   final bool highContrast;
 
   const _NavBarGlassRimPainter(this.clipper, {required this.highContrast});

@@ -382,6 +382,7 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
       attachments: attachments,
       status: AssistantMessageStatus.streaming,
       clientMessageId: newIdempotencyKey(),
+      createdAt: now(),
     );
     state = state.copyWith(
       messages: [...state.messages, local],

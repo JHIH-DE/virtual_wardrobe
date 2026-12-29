@@ -122,6 +122,33 @@ void main() {
     expect(outline(result, [a, b]), ['1. A [0]', ' [1]']);
   });
 
+  test('garments make an outfit by category', () {
+    AssistantGarmentsCard card(List<String> categories) =>
+        AssistantGarmentsCard([
+          for (final (i, c) in categories.indexed)
+            AssistantGarment(id: i, category: c),
+        ]);
+    for (final categories in [
+      ['Outer', 'Top', 'Bottom', 'Shoes', 'Accessory'],
+      ['Top', 'Top', 'Bottom'],
+      ['One-piece', 'Shoes'],
+    ]) {
+      expect(isAssistantWearable(card(categories)), isTrue);
+    }
+    for (final categories in [
+      ['Outer', 'Outer'],
+      ['Top', 'Top', 'Shoes'],
+      ['Top', 'Bottom', 'Bottom'],
+      ['Top', 'Bottom', 'Shoes', 'Shoes'],
+      ['One-piece'],
+      ['Top', 'Top', 'Top', 'Bottom'],
+      ['Top', 'Bottom', 'Outer', 'Outer'],
+      ['Top', 'Bottom', 'Socks', for (var i = 0; i < 4; i++) 'Accessory'],
+    ]) {
+      expect(isAssistantWearable(card(categories)), isFalse);
+    }
+  });
+
   test('bold marks aren\'t shown; an unclosed one stays as typed', () {
     expect(assistantReplySpan('a **b** c **d').toPlainText(), 'a b c **d');
   });

@@ -7,6 +7,7 @@ import 'app_colors.dart';
 /// Glass materials built from [AppColors]' `glass*` colors.
 ///
 /// - bar: bottom nav bars and the wardrobe quick-action menu ([NavBarGlass]).
+/// - field: the assistant's message bar ([NavBarGlass], `field`).
 /// - panel: dialogs and overlays ([DialogGlassPanel]).
 /// - icon disc: [CircleIconButton].
 /// - action disc: toolbar [ActionDiscButton].

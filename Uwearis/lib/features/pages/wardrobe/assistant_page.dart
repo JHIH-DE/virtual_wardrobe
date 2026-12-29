@@ -222,43 +222,49 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         title: _l10n.assistantTitle,
         actions: _chatEnabled ? _buildToolbarActions(chat) : null,
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          children: [
-            Expanded(child: _buildBody(status, chat)),
-            if (_chatEnabled)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: constraints.maxHeight),
-                child: ListenableBuilder(
-                  listenable: _voice,
-                  builder: (context, _) => AssistantInputBar(
-                    controller: _inputController,
-                    maxLength: AssistantChatNotifier.maxMessageLength,
-                    replying: chat.replying,
-                    enabled: !chat.disabled,
-                    caption: _inputCaption(chat),
-                    attachments: _attachments,
-                    onAddAttachment: AppConfig.enableAssistantAttachments
-                        ? _addAttachment
-                        : null,
-                    onRemoveAttachment: (attachment) => setState(
-                      () => _attachments = [
-                        for (final a in _attachments)
-                          if (!identical(a, attachment)) a,
-                      ],
-                    ),
-                    onSend: _sendMessage,
-                    onStop: () =>
-                        ref.read(assistantChatProvider.notifier).stopReply(),
-                    listening: _voice.active,
-                    onVoice: AppConfig.enableAssistantVoice
-                        ? () => _voice.toggle(Localizations.localeOf(context))
-                        : null,
-                  ),
-                ),
-              ),
+      // A Scaffold of its own, so the page scrolls behind the input bar and the
+      // bar still rises with the keyboard: a bottomNavigationBar doesn't.
+      body: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        bottomNavigationBar: _chatEnabled ? _buildInputBar(chat) : null,
+        body: Builder(
+          builder: (bodyContext) => _buildBody(
+            status,
+            chat,
+            bottomInset: MediaQuery.paddingOf(bodyContext).bottom,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputBar(AssistantChatState chat) {
+    return ListenableBuilder(
+      listenable: _voice,
+      builder: (context, _) => AssistantInputBar(
+        controller: _inputController,
+        maxLength: AssistantChatNotifier.maxMessageLength,
+        replying: chat.replying,
+        enabled: !chat.disabled,
+        caption: chat.disabled ? _l10n.assistantPaused : null,
+        price: _messagePrice(chat),
+        attachments: _attachments,
+        onAddAttachment: AppConfig.enableAssistantAttachments
+            ? _addAttachment
+            : null,
+        onRemoveAttachment: (attachment) => setState(
+          () => _attachments = [
+            for (final a in _attachments)
+              if (!identical(a, attachment)) a,
           ],
         ),
+        onSend: _sendMessage,
+        onStop: () => ref.read(assistantChatProvider.notifier).stopReply(),
+        listening: _voice.active,
+        onVoice: AppConfig.enableAssistantVoice
+            ? () => _voice.toggle(Localizations.localeOf(context))
+            : null,
       ),
     );
   }
@@ -298,24 +304,28 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     ];
   }
 
-  Widget _buildBody(AgentStatus status, AssistantChatState chat) {
+  /// [bottomInset]: what the input bar and the system cover.
+  Widget _buildBody(
+    AgentStatus status,
+    AssistantChatState chat, {
+    required double bottomInset,
+  }) {
     if (chat.loading && chat.isEmpty) {
       return const Center(child: AppSpinner());
     }
-    if (chat.isEmpty) return _buildStart(status, chat);
-    return _buildConversation(chat);
+    if (chat.isEmpty) return _buildStart(status, chat, bottomInset);
+    return _buildConversation(chat, bottomInset);
   }
 
-  Widget _buildStart(AgentStatus status, AssistantChatState chat) {
+  Widget _buildStart(
+    AgentStatus status,
+    AssistantChatState chat,
+    double bottomInset,
+  ) {
     // Outfit Insights has nothing to analyse without an outfit.
     final hasOutfits = ref.watch(outfitsProvider).value?.isNotEmpty ?? false;
     return ListView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        24,
-        20,
-        _chatEnabled ? 24 : 24 + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: EdgeInsets.fromLTRB(20, 24, 20, 24 + bottomInset),
       children: [
         if (chat.loadError != null &&
             chat.loadError is! AuthExpiredException) ...[
@@ -356,7 +366,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     );
   }
 
-  Widget _buildConversation(AssistantChatState chat) {
+  Widget _buildConversation(AssistantChatState chat, double bottomInset) {
     final messages = chat.messages;
     final canAttach = AppConfig.enableAssistantAttachments && !chat.disabled;
     final last = messages.last;
@@ -378,7 +388,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       },
       child: ListView.builder(
         reverse: true,
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + bottomInset),
         itemCount: count + (chat.hasOlder ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == count) {
@@ -599,19 +609,28 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     }
   }
 
-  /// The pause, today's free messages left, or once they're used up, the
-  /// price of a message.
-  String? _inputCaption(AssistantChatState chat) {
-    if (chat.disabled) return _l10n.assistantPaused;
+  /// Free while today's free messages last, then the points a message costs.
+  AssistantMessagePrice? _messagePrice(AssistantChatState chat) {
+    if (chat.disabled) return null;
     final points = ref.watch(pointsProvider).value;
     final freeLeft =
         chat.freeLeftToday ??
         points?.freeLeftTodayOf(PointsAction.assistantMessage);
     if (freeLeft == null) return null;
-    if (freeLeft > 0) return _l10n.assistantFreeMessagesLeft(freeLeft);
+    if (freeLeft > 0) {
+      return (
+        label: _l10n.pointsCostFree,
+        description: _l10n.assistantFreeMessagesLeft(freeLeft),
+        free: true,
+      );
+    }
     final cost = points?.costOf(PointsAction.assistantMessage);
     if (cost == null || cost == 0) return null;
-    return _l10n.assistantMessageCost(cost);
+    return (
+      label: _l10n.assistantMessageCostShort(cost),
+      description: _l10n.assistantMessageCost(cost),
+      free: false,
+    );
   }
 
   Widget _buildGreeting(AgentStatus status) {

@@ -46,7 +46,9 @@ void main() {
     ValueChanged<AssistantAttachment>? onRemove,
     VoidCallback? onAdd,
     bool enabled = true,
+    VoidCallback? onSend,
     bool listening = false,
+    bool replying = false,
     String text = '',
   }) async {
     final controller = TextEditingController(text: text);
@@ -68,10 +70,15 @@ void main() {
                   onAddAttachment: onAdd ?? () {},
                   onVoice: () {},
                   listening: listening,
-                  onSend: () {},
+                  replying: replying,
+                  onSend: onSend ?? () {},
                   onStop: () {},
                   enabled: enabled,
-                  caption: '10 free messages left today',
+                  price: (
+                    label: 'Free',
+                    description: '10 free messages left',
+                    free: true,
+                  ),
                   maxLength: 2000,
                 ),
               ),
@@ -201,6 +208,68 @@ void main() {
     expect(find.byTooltip('Voice input'), findsNothing);
   });
 
+  testWidgets('Send takes the mic\'s place once there is text, at its size', (
+    tester,
+  ) async {
+    final mic = find.byTooltip('Voice input');
+    final send = find.byTooltip('Send');
+    Size disc(Finder button) => tester.getSize(
+      find.descendant(of: button, matching: find.byType(Container)).last,
+    );
+    final controller = await pumpBar(tester, attachments: const []);
+    expect(send, findsNothing);
+    final micRect = tester.getRect(mic);
+    final micDisc = disc(mic);
+
+    controller.text = 'Hi';
+    await tester.pumpAndSettle();
+    expect(mic, findsNothing);
+    expect(tester.getRect(send), micRect);
+    expect(disc(send), micDisc);
+
+    controller.clear();
+    await tester.pumpAndSettle();
+    expect(mic, findsOneWidget);
+    expect(send, findsNothing);
+  });
+
+  testWidgets('while listening the mic stays beside Send, to stop it', (
+    tester,
+  ) async {
+    await pumpBar(tester, attachments: const [], listening: true, text: 'Hi');
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Stop voice input'), findsOneWidget);
+    expect(find.byTooltip('Send'), findsOneWidget);
+  });
+
+  testWidgets('a tap right after Send takes the mic\'s place does nothing', (
+    tester,
+  ) async {
+    var sent = 0;
+    final controller = await pumpBar(
+      tester,
+      attachments: const [],
+      onSend: () => sent++,
+    );
+    final spot = tester.getCenter(find.byTooltip('Voice input'));
+    controller.text = 'Hi';
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(spot);
+    expect(sent, 0);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tapAt(spot);
+    expect(sent, 1);
+  });
+
+  testWidgets('Stop takes the mic\'s place while a reply streams', (
+    tester,
+  ) async {
+    await pumpBar(tester, attachments: const [], replying: true);
+    expect(find.byTooltip('Stop'), findsOneWidget);
+    expect(find.byTooltip('Voice input'), findsNothing);
+  });
+
   testWidgets('while the assistant is paused "+" does nothing', (tester) async {
     var adds = 0;
     await pumpBar(tester, enabled: false, onAdd: () => adds++);
@@ -208,9 +277,43 @@ void main() {
     expect(adds, 0);
   });
 
+  for (final c in layoutCases) {
+    testWidgets('the price sits before the mic, and before Send: '
+        '${describeCase(c)}', (tester) async {
+      applyLayoutCase(tester, c);
+      final controller = await pumpBar(tester, attachments: const []);
+      expect(tester.takeException(), isNull);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(AssistantInputBar)),
+      );
+      final price = find.text('Free');
+      expect(isTruncated(tester, price), isFalse);
+      expect(renderedLineCount(tester, price), 1);
+      expect(find.byTooltip('10 free messages left'), findsOneWidget);
+      expect(
+        tester.getRect(price).left,
+        greaterThanOrEqualTo(tester.getRect(find.byType(TextField)).right),
+      );
+      expect(
+        tester.getRect(price).right,
+        lessThan(tester.getRect(find.byTooltip(l10n.assistantVoiceInput)).left),
+      );
+
+      controller.text = 'Hi';
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(isTruncated(tester, price), isFalse);
+      expect(
+        tester.getRect(price).right,
+        lessThan(tester.getRect(find.byTooltip(l10n.assistantSend)).left),
+      );
+    });
+  }
+
   test('one point is singular', () {
     final l10n = AppLocalizationsEn();
     expect(l10n.assistantMessageCost(1), '1 point per message');
     expect(l10n.assistantMessageCost(2), '2 points per message');
+    expect(l10n.assistantFreeMessagesLeft(1), '1 free message left');
   });
 }

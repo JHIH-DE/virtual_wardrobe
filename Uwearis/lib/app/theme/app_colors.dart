@@ -148,6 +148,9 @@ class AppColors {
   // Bar (nav bars): warm-grey tint so it stays distinct from white cards.
   static const Color glassBarTop = Color(0xBFF7F5F2); // warm white @75%
   static const Color glassBarBottom = Color(0xA6E9E5DF); // warm grey @65%
+  // Field (the assistant's message bar): whiter than the bar, and even.
+  static const Color glassField = Color(0xB8FFFFFF); // white @72%
+  static const Color glassFieldHighContrast = Color(0xFAFFFFFF); // @98%
   // Panel (dialogs): neutral white so the dimmed barrier doesn't turn it beige.
   static const Color glassPanelTop = Color(0xBFFFFFFF); // white @75%
   static const Color glassPanelBottom = Color(0xA6FFFFFF); // white @65%

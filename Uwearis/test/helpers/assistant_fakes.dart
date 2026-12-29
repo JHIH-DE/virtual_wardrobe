@@ -18,6 +18,7 @@ AssistantMessage assistantMessage(
   String? clientMessageId,
   int? replyTo,
   List<AssistantAttachment> attachments = const [],
+  DateTime? createdAt,
 }) => AssistantMessage(
   id: id,
   role: role,
@@ -26,6 +27,7 @@ AssistantMessage assistantMessage(
   clientMessageId: clientMessageId,
   replyToMessageId: replyTo,
   attachments: attachments,
+  createdAt: createdAt,
 );
 
 AssistantAction assistantAction(

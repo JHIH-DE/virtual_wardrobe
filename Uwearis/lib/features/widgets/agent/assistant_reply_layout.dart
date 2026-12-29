@@ -2,6 +2,7 @@ import 'package:flutter/painting.dart';
 
 import '../../../app/theme/app_text_styles.dart';
 import '../../../data/assistant.dart';
+import '../../pages/wardrobe/create_outfit_selection.dart';
 
 /// Part of a reply: some of its text, and the cards shown right under it.
 typedef AssistantReplySection = ({String text, List<AssistantCard> cards});
@@ -66,7 +67,12 @@ List<AssistantReplySection> _combinationSections(
       groups.add([card]);
     } else {
       final group = groups.reversed
-          .where((g) => _opensCombination(card, g))
+          .where(
+            (g) => opensAssistantCombination(
+              card,
+              g.first as AssistantGarmentsCard,
+            ),
+          )
           .firstOrNull;
       (group ?? rest).add(card);
     }
@@ -91,6 +97,33 @@ List<AssistantReplySection> _combinationSections(
 /// Garments sent together are one combination; a garment on its own isn't.
 bool isAssistantCombination(AssistantCard card) =>
     card is AssistantGarmentsCard && card.garments.length > 1;
+
+/// Whether [card]'s garments can be worn together as one outfit, unlike a
+/// list of, say, jackets, and all fit in Create Outfit.
+bool isAssistantWearable(AssistantGarmentsCard card) {
+  int count(String category) =>
+      card.garments.where((g) => g.category == category).length;
+  final onePieces = count('One-piece');
+  final bottoms = count('Bottom');
+  return isAssistantCombination(card) &&
+      count('Top') <= OutfitSelection.maxTops &&
+      count('Outer') <= 1 &&
+      count('Shoes') <= 1 &&
+      count('Accessory') + count('Socks') <= OutfitSelection.maxAccessories &&
+      (onePieces == 1
+          ? bottoms == 0
+          : onePieces == 0 && bottoms == 1 && count('Top') > 0);
+}
+
+/// Whether [card] opens Create Outfit with garments of [garments].
+bool opensAssistantCombination(
+  AssistantCard card,
+  AssistantGarmentsCard garments,
+) =>
+    card is AssistantNavigateCard &&
+    card.screen == AssistantScreen.createOutfit &&
+    card.garmentIds.isNotEmpty &&
+    {for (final g in garments.garments) g.id}.containsAll(card.garmentIds);
 
 /// [text] with its `**bold**` parts in bold.
 TextSpan assistantReplySpan(String text) {
@@ -117,18 +150,6 @@ final _ordinalLine = RegExp(
   r'|(?:the\s+)?(?:first|second|third)\b)',
   caseSensitive: false,
 );
-
-bool _opensCombination(AssistantCard card, List<AssistantCard> group) {
-  if (card is! AssistantNavigateCard ||
-      card.screen != AssistantScreen.createOutfit ||
-      card.garmentIds.isEmpty) {
-    return false;
-  }
-  final ids = {
-    for (final g in (group.first as AssistantGarmentsCard).garments) g.id,
-  };
-  return ids.containsAll(card.garmentIds);
-}
 
 /// The line after the paragraph at [start]; a title standing on its own
 /// takes the paragraph below it too.

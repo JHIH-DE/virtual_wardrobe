@@ -1926,7 +1926,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantFreeMessagesLeft.
   ///
   /// In en, this message translates to:
-  /// **'{count} free messages left today'**
+  /// **'{count, plural, =1{1 free message left} other{{count} free messages left}}'**
   String assistantFreeMessagesLeft(int count);
 
   /// No description provided for @assistantMessageCost.
@@ -1935,11 +1935,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 point per message} other{{count} points per message}}'**
   String assistantMessageCost(int count);
 
-  /// No description provided for @assistantPointsUsed.
+  /// No description provided for @assistantMessageCostShort.
   ///
   /// In en, this message translates to:
-  /// **'Used {count} points'**
-  String assistantPointsUsed(int count);
+  /// **'{count}P'**
+  String assistantMessageCostShort(int count);
 
   /// No description provided for @assistantOpenCloset.
   ///

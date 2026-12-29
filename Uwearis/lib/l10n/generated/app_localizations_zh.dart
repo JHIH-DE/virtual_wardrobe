@@ -976,8 +976,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String assistantPointsUsed(int count) {
-    return '使用 $count 點';
+  String assistantMessageCostShort(int count) {
+    return '${count}P';
   }
 
   @override
@@ -4142,8 +4142,8 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String assistantPointsUsed(int count) {
-    return '使用 $count 點';
+  String assistantMessageCostShort(int count) {
+    return '${count}P';
   }
 
   @override

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_text_styles.dart';
+import '../../../core/utils/date_locale.dart';
 import '../../../data/assistant.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../common/buttons/text_action_bar.dart';
@@ -10,8 +12,9 @@ import '../common/images/app_spinner.dart';
 import 'assistant_reply_layout.dart';
 
 /// One message of an assistant conversation: the user's in a bubble on the
-/// right, the assistant's as plain text across the width, each with the
-/// state line it needs (progress, interrupted, failed with Retry).
+/// right under when it was sent, the assistant's as plain text across the
+/// width, each with the state line it needs (progress, interrupted, failed
+/// with Retry).
 class AssistantMessageBubble extends StatelessWidget {
   final AssistantMessage message;
 
@@ -52,6 +55,9 @@ class AssistantMessageBubble extends StatelessWidget {
   static const double _bubbleRadius = 18;
   static const double _maxUserWidthFactor = 0.8;
 
+  /// What each line beside the time keeps when the text is enlarged.
+  static const double _minTimeLine = 16;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -65,6 +71,10 @@ class AssistantMessageBubble extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        if (message.createdAt case final sentAt?) ...[
+          _buildTime(context, l10n, sentAt.toLocal()),
+          const SizedBox(height: 12),
+        ],
         if (attachments != null) ...[
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxWidth),
@@ -86,11 +96,7 @@ class AssistantMessageBubble extends StatelessWidget {
           ),
         ),
         if (message.status == AssistantMessageStatus.failed)
-          ..._buildFailure(l10n)
-        else if (message.pointsCharged > 0) ...[
-          const SizedBox(height: 4),
-          _caption(l10n.assistantPointsUsed(message.pointsCharged)),
-        ],
+          ..._buildFailure(l10n),
       ],
     );
   }
@@ -186,6 +192,58 @@ class AssistantMessageBubble extends StatelessWidget {
           ),
         ),
     ];
+  }
+
+  Widget _buildTime(
+    BuildContext context,
+    AppLocalizations l10n,
+    DateTime time,
+  ) {
+    final locale = dateLocaleOf(context);
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    final day = DateUtils.isSameDay(time, now)
+        ? l10n.assistantHistoryToday
+        : DateUtils.isSameDay(time, yesterday)
+        ? l10n.assistantHistoryYesterday
+        : time.year == now.year
+        ? DateFormat.MMMd(locale).format(time)
+        : DateFormat.yMMMd(locale).format(time);
+    final clock = DateFormat(
+      locale == 'zh_TW' ? 'a h:mm' : 'h:mm a',
+      locale,
+    ).format(time);
+    final label = Text.rich(
+      TextSpan(
+        style: AppTextStyle.regular14.copyWith(color: AppColors.textSecondary),
+        children: [
+          TextSpan(
+            text: day,
+            style: AppTextStyle.bold14.copyWith(color: AppColors.textSecondary),
+          ),
+          TextSpan(text: ' $clock'),
+        ],
+      ),
+      textAlign: TextAlign.center,
+    );
+    const line = Expanded(
+      child: Divider(height: 1, thickness: 1, color: AppColors.borderSubtle),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          line,
+          Container(
+            constraints: BoxConstraints(
+              maxWidth: constraints.maxWidth - _minTimeLine * 2,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: label,
+          ),
+          line,
+        ],
+      ),
+    );
   }
 
   Widget _caption(String text) => Text(

@@ -25,6 +25,7 @@ import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_history_page.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_navigation.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_page.dart';
+import 'package:uwearis/features/pages/wardrobe/create_outfit_page.dart';
 import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_insights_page.dart';
@@ -33,6 +34,7 @@ import 'package:uwearis/features/widgets/agent/assistant_attachment_strip.dart';
 import 'package:uwearis/features/widgets/agent/assistant_garment_draft_tile.dart';
 import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
+import 'package:uwearis/features/widgets/common/nav_bar_tab.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/wardrobe_nav_bar.dart';
 import 'package:uwearis/features/widgets/garment/garment_card.dart';
@@ -169,9 +171,13 @@ void main() {
     await tester.pump();
   }
 
+  // The input bar ignores a tap right after its button changes.
+  const lateTapGuard = Duration(milliseconds: 400);
+
   Future<void> send(WidgetTester tester, String text) async {
     await tester.enterText(find.byType(TextField), text);
     await tester.pumpAndSettle();
+    await tester.pump(lateTapGuard);
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
     await tester.pump();
@@ -197,7 +203,7 @@ void main() {
       expect(find.text('A light jacket.'), findsOneWidget);
       expect(find.text('Reply incomplete'), findsOneWidget);
       expect(find.text('Add a garment'), findsNothing);
-      expect(find.text('10 free messages left today'), findsOneWidget);
+      expect(find.byTooltip('10 free messages left'), findsOneWidget);
       // A conversation offers a new one; a blank one offers the old ones.
       expect(find.byTooltip('History'), findsNothing);
       await tapToolbar(tester, 'New chat');
@@ -230,17 +236,139 @@ void main() {
       events.add(const AssistantToolStatus(label: 'Checking your closet…'));
       await tester.pump();
       expect(find.text('Checking your closet…'), findsOneWidget);
-      expect(find.text('9 free messages left today'), findsOneWidget);
+      expect(find.byTooltip('9 free messages left'), findsOneWidget);
 
       events.add(const AssistantTextDelta('You have 3.'));
       await tester.pump();
       expect(find.text('You have 3.'), findsOneWidget);
       expect(find.text('Checking your closet…'), findsNothing);
 
+      await tester.pump(lateTapGuard);
       await tester.tap(find.byTooltip('Stop'));
       await tester.pumpAndSettle();
       expect(cancelled, isTrue);
       expect(find.byTooltip('Stop'), findsNothing);
+    }, backend);
+  });
+
+  testWidgets('messages scroll behind the input bar, the last one clears it, '
+      'and it rises with the keyboard', (tester) async {
+    await http.runWithClient(() async {
+      fake.conversations.add(const AssistantConversation(id: 5));
+      fake.stored[5] = [
+        for (var i = 1; i <= 30; i++)
+          assistantMessage(
+            i,
+            i.isOdd ? AssistantRole.user : AssistantRole.model,
+            text: 'Message number $i about what to wear with this blazer',
+          ),
+      ];
+      await pumpAssistant(tester);
+      final bar = find.byType(NavBarGlass);
+      final list = find.byType(ListView).first;
+      expect(tester.getRect(list).bottom, greaterThan(tester.getRect(bar).top));
+      final last = find.textContaining('number 30 ');
+      expect(tester.getRect(last).bottom, lessThan(tester.getRect(bar).top));
+
+      await tester.drag(list, const Offset(0, 70));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(last).overlaps(tester.getRect(bar)), isTrue);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(bar).bottom, lessThanOrEqualTo(600));
+    }, backend);
+  });
+
+  testWidgets('once the free messages are used up the field shows the price', (
+    tester,
+  ) async {
+    await http.runWithClient(() async {
+      fake.onSend = (_, _) => Stream.fromIterable(const [
+        AssistantMessageStart(
+          conversationId: 100,
+          userMessageId: 10,
+          messageId: 11,
+          freeLeftToday: 0,
+        ),
+      ]);
+      await pumpAssistant(tester);
+      expect(find.text('Free'), findsOneWidget);
+      await send(tester, 'Hi');
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('1P'), findsOneWidget);
+      expect(find.byTooltip('1 point per message'), findsOneWidget);
+      expect(find.text('Free'), findsNothing);
+    }, backend);
+  });
+
+  testWidgets('each message of the user shows when it was sent, centred above '
+      'it', (tester) async {
+    await http.runWithClient(() async {
+      final now = DateTime.now();
+      DateTime at(int daysAgo) =>
+          DateTime(now.year, now.month, now.day - daysAgo, 9, 5);
+      fake.conversations.add(const AssistantConversation(id: 5));
+      fake.stored[5] = [
+        assistantMessage(
+          1,
+          AssistantRole.user,
+          text: 'Oldest',
+          createdAt: DateTime(2020, 3, 4, 21, 30),
+        ),
+        assistantMessage(2, AssistantRole.model, createdAt: at(1)),
+        assistantMessage(
+          3,
+          AssistantRole.user,
+          text: 'Before',
+          createdAt: at(1),
+        ),
+        assistantMessage(
+          4,
+          AssistantRole.user,
+          text: 'Today',
+          createdAt: at(0),
+        ),
+      ];
+      await pumpAssistant(tester);
+      expect(find.text('Mar 4, 2020 9:30 PM'), findsOneWidget);
+      expect(find.text('Yesterday 9:05 AM'), findsOneWidget);
+      final time = tester.getRect(find.text('Today 9:05 AM'));
+      expect(
+        time.center.dx,
+        moreOrLessEquals(
+          tester.getSize(find.byType(AssistantPage)).width / 2,
+          epsilon: 1,
+        ),
+      );
+      expect(time.bottom, lessThan(tester.getTopLeft(find.text('Today')).dy));
+
+      await send(tester, 'New one');
+      expect(
+        find.textContaining(RegExp(r'^Today \d+:\d\d [AP]M$')),
+        findsNWidgets(2),
+      );
+    }, backend);
+  });
+
+  testWidgets('a message\'s time in Chinese', (tester) async {
+    await http.runWithClient(() async {
+      final now = DateTime.now();
+      fake.conversations.add(const AssistantConversation(id: 5));
+      fake.stored[5] = [
+        assistantMessage(
+          1,
+          AssistantRole.user,
+          createdAt: DateTime(now.year, now.month, now.day, 11, 40),
+        ),
+      ];
+      await pumpAssistant(tester);
+      applyLayoutCase(
+        tester,
+        layoutCases.firstWhere((c) => c.locale.languageCode == 'zh'),
+        height: 900,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('今天 上午 11:40'), findsOneWidget);
     }, backend);
   });
 
@@ -331,6 +459,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pumpAndSettle();
+      await tester.pump(lateTapGuard);
       await tester.tap(find.byTooltip('Send'));
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
@@ -342,6 +471,7 @@ void main() {
         'hello',
       );
 
+      await tester.pump(lateTapGuard);
       await tester.tap(find.byTooltip('Send'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.aiConsentAgree));
@@ -803,6 +933,7 @@ void main() {
               1,
               AssistantRole.user,
               text: 'What should I wear to a wedding in Taichung tomorrow?',
+              createdAt: DateTime(2020, 12, 24, 22, 30),
             ),
             assistantMessage(
               2,
@@ -827,12 +958,26 @@ void main() {
           for (final text in [
             l10n.assistantReplyIncomplete,
             l10n.assistantReplyFailed,
-            l10n.assistantFreeMessagesLeft(10),
+            l10n.pointsCostFree,
           ]) {
             expect(isTruncated(tester, find.text(text)), isFalse);
             expectNoBrokenWords(tester, find.text(text));
           }
           expect(find.text(l10n.retry), findsOneWidget);
+          final time = find.textContaining('2020');
+          await tester.scrollUntilVisible(
+            time,
+            -200,
+            scrollable: find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          expect(isTruncated(tester, time), isFalse);
+          expectNoBrokenWords(tester, time);
+          expect(find.byType(Divider), findsNWidgets(2));
         }, backend);
       });
     }
@@ -909,6 +1054,92 @@ void main() {
         expect(jeans.top, greaterThan(second.bottom));
       }, backend);
     });
+
+    testWidgets('garments sent one by one that make an outfit offer Create '
+        'Outfit once; a button for other garments stays', (tester) async {
+      await http.runWithClient(() async {
+        storeReply(const [
+          AssistantGarmentsCard([
+            AssistantGarment(id: 1, name: 'G1', category: 'Top'),
+          ]),
+          AssistantGarmentsCard([
+            AssistantGarment(id: 2, name: 'G2', category: 'Bottom'),
+          ]),
+          AssistantNavigateCard(
+            screen: AssistantScreen.createOutfit,
+            garmentIds: [2, 1],
+          ),
+          AssistantNavigateCard(
+            screen: AssistantScreen.createOutfit,
+            garmentIds: [1],
+            label: 'Style G1',
+          ),
+        ]);
+        await pumpAssistant(tester);
+        expect(
+          find.widgetWithText(TextButton, 'Create Outfit'),
+          findsOneWidget,
+        );
+        expect(find.byType(PillButton), findsOneWidget);
+        expect(find.text('Style G1'), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets(
+      'a combination offers Create Outfit with its garments, in place '
+      'of the backend\'s button; a plain list doesn\'t',
+      (tester) async {
+        await http.runWithClient(() async {
+          Garment garment(int id, GarmentCategory category) => Garment(
+            id: id,
+            name: 'G$id',
+            category: category,
+            subCategory: '',
+            uploadUrl: '',
+            objectName: '',
+          );
+          storeReply(const [
+            AssistantGarmentsCard([
+              AssistantGarment(id: 1, name: 'G1', category: 'Top'),
+              AssistantGarment(id: 2, name: 'G2', category: 'Bottom'),
+            ]),
+            AssistantNavigateCard(
+              screen: AssistantScreen.createOutfit,
+              garmentIds: [1, 2],
+            ),
+            AssistantGarmentsCard([
+              AssistantGarment(id: 3, name: 'G3', category: 'Outer'),
+              AssistantGarment(id: 4, name: 'G4', category: 'Outer'),
+            ]),
+          ]);
+          await pumpAssistant(
+            tester,
+            closet: [
+              garment(1, GarmentCategory.top),
+              garment(2, GarmentCategory.bottom),
+            ],
+          );
+          final create = find.widgetWithText(TextButton, 'Create Outfit');
+          expect(create, findsOneWidget);
+          expect(find.byType(PillButton), findsNothing);
+          expect(
+            tester.getTopLeft(create).dy,
+            greaterThanOrEqualTo(
+              tester.getBottomLeft(find.byType(GarmentCard).first).dy,
+            ),
+          );
+          await tester.ensureVisible(create);
+          await tester.tap(create);
+          for (var i = 0; i < 10; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          final page = tester.widget<CreateOutfitPage>(
+            find.byType(CreateOutfitPage),
+          );
+          expect([for (final g in page.initialGarments) g.id], [1, 2]);
+        }, backend);
+      },
+    );
 
     testWidgets('outfits sent as separate cards share one row, each once', (
       tester,
@@ -1025,14 +1256,26 @@ void main() {
         );
         await pumpAssistant(tester);
         expect(find.text('Try on: white shirt + jeans'), findsOneWidget);
-        expect(find.text('Free'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AssistantActionCard),
+            matching: find.text('Free'),
+          ),
+          findsOneWidget,
+        );
         expect(find.byKey(AssistantActionCard.cancelKey), findsOneWidget);
 
         await tester.tap(find.byKey(AssistantActionCard.confirmKey));
         await tester.pumpAndSettle();
         expect(fake.confirms.single.actionId, 30);
         expect(find.text('Done'), findsOneWidget);
-        expect(find.text('Free'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(AssistantActionCard),
+            matching: find.text('Free'),
+          ),
+          findsNothing,
+        );
         expect(find.byKey(AssistantActionCard.confirmKey), findsNothing);
         expect(find.text('View Points'), findsOneWidget);
       }, backend);
@@ -1178,7 +1421,13 @@ void main() {
           throw assistantApiError(409, 'ASSISTANT_ACTION_COST_CHANGED');
         };
         await pumpAssistant(tester);
-        expect(find.text('Free'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AssistantActionCard),
+            matching: find.text('Free'),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(AssistantActionCard.confirmKey));
         await tester.pumpAndSettle();
         expect(find.text('Uses 2 points'), findsOneWidget);
@@ -1576,6 +1825,7 @@ void main() {
         expect(removeButtons(), findsNWidgets(3));
         expect(typed(tester), 'Compare these');
 
+        await tester.pump(lateTapGuard);
         await tester.tap(find.byTooltip('Send'));
         await tester.pump();
         await tester.pump();
@@ -1759,6 +2009,7 @@ void main() {
         expect(find.text('What should I wear'), findsOneWidget);
         expect(fake.sends, isEmpty);
 
+        await tester.pump(lateTapGuard);
         await tester.tap(find.byTooltip('Send'));
         await tester.pump();
         await tester.pump();
