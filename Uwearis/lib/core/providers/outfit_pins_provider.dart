@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/daily_outfit_pin.dart';
+import '../../data/outfit.dart';
 import '../services/daily_outfit_service.dart';
 import '../services/garment_service.dart';
 import '../services/outfit_service.dart';
@@ -35,6 +36,21 @@ class OutfitPinsNotifier extends AsyncNotifier<Map<DateTime, DailyOutfitPin>> {
   /// Every successful pin / unpin, with the re-ordered plan when that day
   /// had one (today's plan applies it).
   static Stream<DailyOutfitPinChange> get pinChanges => _pinChanges.stream;
+
+  /// A day planned without this provider (by the assistant).
+  static void announcePinnedElsewhere(DateTime date, int outfitId) {
+    final day = DateTime(date.year, date.month, date.day);
+    _pinChanges.add(
+      DailyOutfitPinChange(
+        date: day,
+        pin: DailyOutfitPin(
+          date: day,
+          status: DailyPinStatus.applied,
+          outfit: Outfit(id: outfitId, imageUrl: ''),
+        ),
+      ),
+    );
+  }
 
   // Same reasoning as DailyOutfitNotifier._generation: the instance outlives
   // a sign-in's invalidate, so work from an earlier build drops its result.

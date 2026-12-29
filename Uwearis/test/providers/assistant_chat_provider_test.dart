@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,6 +178,89 @@ void main() {
           1,
           3,
         ]);
+      });
+
+      test('are uploaded one at a time', () async {
+        final uploads = [
+          Completer<AssistantPhotoAttachment>(),
+          Completer<AssistantPhotoAttachment>(),
+        ];
+        fake.onUpload = (n, _) => uploads[n - 1].future;
+        await notifier().ensureLoaded();
+        final sending = notifier().sendMessage(
+          'Which one?',
+          attachments: const [first, second],
+        );
+        await pumpEventQueue();
+        expect(fake.uploads, ['/tmp/a.jpg']);
+        uploads[0].complete(const AssistantPhotoAttachment.uploaded(id: 1));
+        await pumpEventQueue();
+        expect(fake.uploads, ['/tmp/a.jpg', '/tmp/b.jpg']);
+        uploads[1].complete(const AssistantPhotoAttachment.uploaded(id: 2));
+        await sending;
+        expect(fake.sends, hasLength(1));
+      });
+
+      test('a paused assistant refusing the upload pauses it here', () async {
+        fake.onUpload = (_, _) async =>
+            throw assistantApiError(503, 'FEATURE_DISABLED');
+        await notifier().ensureLoaded();
+        await notifier().sendMessage('Which one?', attachments: const [first]);
+        expect(read().disabled, isTrue);
+        expect(read().messages.single.errorCode, 'FEATURE_DISABLED');
+      });
+
+      group('whose upload expired', () {
+        late Directory dir;
+        late AssistantPhotoAttachment kept;
+
+        setUp(() {
+          dir = Directory.systemTemp.createTempSync('uwearis_photo');
+          final file = File('${dir.path}/a.jpg')..writeAsBytesSync([1]);
+          kept = AssistantPhotoAttachment.uploaded(id: 7, path: file.path);
+          fake.onSend = (n, _) => n == 1
+              ? Stream.error(
+                  const ApiException(
+                    statusCode: 422,
+                    errorCode: 'ASSISTANT_ATTACHMENT_UNAVAILABLE',
+                    message: 'x',
+                    params: {
+                      'attachments': [
+                        {'type': 'image', 'id': 7},
+                      ],
+                    },
+                  ),
+                )
+              : Stream.fromIterable(const [assistantStart, assistantEnd]);
+        });
+
+        tearDown(() => dir.deleteSync(recursive: true));
+
+        test('is uploaded again by Retry', () async {
+          await notifier().ensureLoaded();
+          await notifier().sendMessage('Which one?', attachments: [kept]);
+          final failed = read().messages.single;
+          expect(failed.status, AssistantMessageStatus.failed);
+          expect(failed.errorCode, isNull);
+          expect(read().sendError, isNull);
+          expect(notifier().canResendAttachments(failed), isTrue);
+
+          await notifier().retryMessage(failed);
+          expect(fake.uploads, [kept.path]);
+          expect(fake.sentAttachments.last.single.toJson(), {
+            'type': 'image',
+            'id': 1,
+          });
+        });
+
+        test('is Deleted when its file is gone too', () async {
+          File(kept.path!).deleteSync();
+          await notifier().ensureLoaded();
+          await notifier().sendMessage('Which one?', attachments: [kept]);
+          final failed = read().messages.single;
+          expect(failed.attachments.single, isA<AssistantDeletedAttachment>());
+          expect(failed.errorCode, 'ASSISTANT_ATTACHMENT_UNAVAILABLE');
+        });
       });
 
       test('Stop during the upload sends nothing', () async {

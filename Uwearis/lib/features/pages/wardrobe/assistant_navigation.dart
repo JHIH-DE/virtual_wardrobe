@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -191,6 +193,12 @@ Future<void> openAssistantGarmentDraft(
   if (!context.mounted) return;
   if (detail.draft.status != AssistantGarmentDraftStatus.ready) {
     onChanged(detail.draft);
+    // Its Add to Closet got through although the reply was lost, so the
+    // loaded closet doesn't have it.
+    if (detail.draft.status == AssistantGarmentDraftStatus.added &&
+        ref.exists(garmentsProvider)) {
+      unawaited(ref.read(garmentsProvider.notifier).refresh());
+    }
     showAppSnackBar(
       context,
       detail.draft.status == AssistantGarmentDraftStatus.added

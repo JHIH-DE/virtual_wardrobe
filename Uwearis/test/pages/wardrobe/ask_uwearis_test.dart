@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,11 +12,13 @@ import 'package:uwearis/core/providers/assistant_chat_provider.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/data/assistant.dart';
+import 'package:uwearis/data/daily_outfit_pin.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/outfit.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_page.dart';
 import 'package:uwearis/features/pages/wardrobe/garment_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
+import 'package:uwearis/features/widgets/agent/assistant_action_card.dart';
 import 'package:uwearis/features/widgets/agent/assistant_attachment_strip.dart';
 import 'package:uwearis/features/widgets/garment/garment_card.dart';
 import 'package:uwearis/features/widgets/outfit/outfit_card.dart';
@@ -234,6 +239,139 @@ void main() {
       await settle(tester);
       expect(find.byType(GarmentDetailsPage), findsOneWidget);
     });
+  });
+
+  /// Confirms the reply's proposal, which succeeds with [result].
+  Future<void> confirmProposal(
+    WidgetTester tester,
+    AssistantActionKind kind,
+    Map<String, dynamic> result,
+  ) async {
+    fake.onSend = (_, _) => Stream.fromIterable([
+      assistantStart,
+      AssistantCardEvent(
+        AssistantPendingActionCard(
+          action: assistantAction(30, kind: kind, points: 0),
+        ),
+      ),
+      assistantEnd,
+    ]);
+    fake.onConfirm = (_, id) async => AssistantActionOutcome(
+      action: assistantAction(
+        id,
+        kind: kind,
+        status: AssistantActionStatus.succeeded,
+        result: result,
+      ),
+    );
+    await tester.enterText(find.byType(TextField).hitTestable(), 'Do it');
+    await settle(tester);
+    await tester.tap(find.byTooltip('Send'));
+    await settle(tester);
+    await tester.tap(find.byKey(AssistantActionCard.confirmKey));
+    await settle(tester);
+  }
+
+  testWidgets('a garment the assistant renamed keeps its new name through '
+      'the next edit in Garment Details', (tester) async {
+    final patches = <Map<String, dynamic>>[];
+    await http.runWithClient(
+      () async {
+        await pumpPage(tester, GarmentDetailsPage(initialGarment: _garment(1)));
+        await askFromMenu(tester);
+        await confirmProposal(tester, AssistantActionKind.updateGarment, {
+          'garment_id': 1,
+          'name': 'Linen shirt',
+          'is_hidden': true,
+        });
+        await tester.pageBack();
+        await settle(tester);
+        expect(find.text('Linen shirt'), findsOneWidget);
+        expect(find.byIcon(Icons.visibility_off), findsOneWidget);
+        expect(patches, isEmpty);
+
+        await tester.enterText(find.byType(TextField).first, 'Acme');
+        await tester.pump(const Duration(seconds: 1));
+        await settle(tester);
+        expect(patches.last['name'], 'Linen shirt');
+      },
+      () => MockClient((request) async {
+        if (request.method == 'PATCH' &&
+            request.url.path.endsWith('/garments/1')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          patches.add(body);
+          return jsonResponse(
+            envelope({
+              'id': 1,
+              'name': body['name'],
+              'category': 'Top',
+              'sub_category': 'T-Shirt',
+            }),
+          );
+        }
+        return jsonResponse({'error_code': 'X', 'message': 'x'}, status: 404);
+      }),
+    );
+  });
+
+  testWidgets('a day the assistant planned shows on Outfit Details '
+      'underneath', (tester) async {
+    await run(() async {
+      final day = DateTime.now().add(const Duration(days: 1));
+      final page = OutfitDetailsPage(
+        outfit: _outfit().copyWith(pinnedDates: const []),
+      );
+      await pumpPage(tester, page);
+      expect(find.textContaining('Planned'), findsNothing);
+      await askFromMenu(tester);
+      await confirmProposal(tester, AssistantActionKind.pinDailyOutfit, {
+        'date': dailyOutfitDateKey(day),
+        'outfit_id': 9,
+      });
+      await tester.pageBack();
+      await settle(tester);
+      expect(find.textContaining('Planned'), findsOneWidget);
+    });
+  });
+
+  group('Ask Uwearis waits for a delete in progress:', () {
+    for (final (name, page, action) in [
+      (
+        'garment',
+        GarmentDetailsPage(initialGarment: _garment(1)),
+        'Delete Garment',
+      ),
+      ('outfit', OutfitDetailsPage(outfit: _outfit()), 'Delete Outfit'),
+    ]) {
+      testWidgets(name, (tester) async {
+        final reply = Completer<http.Response>();
+        await http.runWithClient(
+          () async {
+            await pumpPage(tester, page);
+            await tester.tap(find.byIcon(Icons.more_vert));
+            await settle(tester);
+            await tester.tap(find.text(action));
+            await settle(tester);
+            await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+            await settle(tester);
+            await askFromMenu(tester);
+            expect(find.byType(AssistantPage), findsNothing);
+            reply.complete(
+              jsonResponse({'error_code': 'X', 'message': 'x'}, status: 500),
+            );
+            await settle(tester);
+          },
+          () => MockClient(
+            (request) async => request.method == 'DELETE'
+                ? reply.future
+                : jsonResponse({
+                    'error_code': 'X',
+                    'message': 'x',
+                  }, status: 404),
+          ),
+        );
+      });
+    }
   });
 
   testWidgets('closing an assistant opened over another leaves the first '

@@ -372,6 +372,7 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
           _current.groupType == OutfitGroupType.general)
         AppPopupMenu.item(
           value: _OutfitMenuAction.askAssistant,
+          enabled: !_isDeleting,
           icon: Icons.chat_bubble_outline,
           label: _l10n.assistantAskUwearis,
         ),
@@ -423,6 +424,8 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
   }
 
   void _askAssistant() {
+    // The delete closes whatever is on top when it lands.
+    if (_isDeleting) return;
     final attachment = AssistantOutfitAttachment.of(_current, title: _title);
     final onAsk = widget.onAskAssistant;
     if (onAsk == null) {

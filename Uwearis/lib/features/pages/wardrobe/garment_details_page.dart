@@ -296,10 +296,13 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   bool _isOwned = true;
   bool _isHidden = false;
   bool _isTogglingHidden = false;
+  // While its request runs; the page closes itself when it lands.
+  bool _isDeleting = false;
+  StreamSubscription<GarmentEditElsewhere>? _editsElsewhere;
 
-  /// Edit mode asks only for a garment that was "Not yet" when opened, and
-  /// keeps asking until the page closes so a mis-tap can be undone.
-  late final bool _asksOwnership;
+  /// Edit mode asks only for a garment that is or was "Not yet" while open,
+  /// and keeps asking until the page closes so a mis-tap can be undone.
+  late bool _asksOwnership;
   bool _openingAddOutfit = false;
   // Covers the confirm dialog and consent prompt, before the overlay shows.
   bool _reanalyzeInFlight = false;
@@ -442,7 +445,33 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
         (_) => _loadCachedClosetAnalysis(),
       );
       _loadOutfitCount();
+      _editsElsewhere = GarmentService.editsElsewhere.listen(
+        _applyEditElsewhere,
+      );
     }
+  }
+
+  /// The assistant changed this garment: the next auto-save sends the whole
+  /// form, so it has to hold the new values. Other fields keep what the user
+  /// has typed.
+  void _applyEditElsewhere(GarmentEditElsewhere edit) {
+    if (!mounted || edit.garmentId != _id) return;
+    setState(() {
+      _editingGarment = _editingGarment?.copyWith(
+        name: edit.name,
+        isOwned: edit.isOwned,
+        isHidden: edit.isHidden,
+      );
+      if (edit.name case final name?) {
+        _name = name;
+        _nameCtrl.text = name;
+      }
+      _isOwned = edit.isOwned ?? _isOwned;
+      _asksOwnership = _asksOwnership || !_isOwned;
+      _isHidden = edit.isHidden ?? _isHidden;
+    });
+    // One already on its way carries the old values: another follows it.
+    if (_autoSave.isSaving) _autoSave.requestSave();
   }
 
   int? get _garmentIdForOutfits =>
@@ -572,6 +601,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
 
   @override
   void dispose() {
+    _editsElsewhere?.cancel();
     _autoSave.dispose();
     _nameCtrl.dispose();
     _brandCtrl.dispose();
@@ -616,7 +646,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   }
 
   Future<void> _askAssistant() async {
-    if (_isAddMode || _editingGarment == null) return;
+    if (_isAddMode || _isDeleting || _editingGarment == null) return;
     final onAsk = widget.onAskAssistant;
     if (onAsk == null) {
       AssistantPage.ask(
@@ -735,6 +765,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
   }
 
   Future<void> _handleDelete() async {
+    if (_isDeleting) return;
     final confirm = await showConfirmDialog(
       context,
       title: _l10n.deleteGarment,
@@ -743,7 +774,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       destructive: true,
     );
 
-    if (confirm == true && _id != null) {
+    if (confirm == true && _id != null && mounted) {
+      setState(() => _isDeleting = true);
       try {
         await GarmentService().deleteGarment(_id!);
         if (!mounted) return;
@@ -766,6 +798,8 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
             fallback: _l10n.garmentDeleteFailed,
           ),
         );
+      } finally {
+        if (mounted) setState(() => _isDeleting = false);
       }
     }
   }
@@ -836,6 +870,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
               if (AssistantPage.canAsk)
                 AppPopupMenu.item(
                   value: _GarmentMenuAction.askAssistant,
+                  enabled: !_isDeleting,
                   icon: Icons.chat_bubble_outline,
                   label: _l10n.assistantAskUwearis,
                 ),
@@ -846,6 +881,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
               ),
               AppPopupMenu.item(
                 value: _GarmentMenuAction.delete,
+                enabled: !_isDeleting,
                 icon: Icons.delete_outline,
                 label: _l10n.deleteGarment,
                 isDestructive: true,

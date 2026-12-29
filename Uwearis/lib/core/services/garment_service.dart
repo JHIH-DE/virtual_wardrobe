@@ -96,6 +96,14 @@ class ClosetAnalysisOutcomeUnknown implements Exception {
 
 typedef _PendingClosetAnalysis = ({String key, String body, int at});
 
+/// What an edit made outside [GarmentService] changed; null = untouched.
+typedef GarmentEditElsewhere = ({
+  int garmentId,
+  String? name,
+  bool? isOwned,
+  bool? isHidden,
+});
+
 class GarmentService with BaseService {
   static final GarmentService _instance = GarmentService._internal();
   static final String _baseUrl = '${AppConfig.fullApiUrl}/garments';
@@ -119,10 +127,19 @@ class GarmentService with BaseService {
 
   /// A garment changed outside this service (the assistant edited it):
   /// drops its cached copy and tells the same listeners as an edit here.
-  void announceGarmentChangedElsewhere(int garmentId) {
-    _cache.remove(garmentId);
-    _announceGarmentChange(garmentId);
+  void announceGarmentChangedElsewhere(GarmentEditElsewhere edit) {
+    _cache.remove(edit.garmentId);
+    _editsElsewhere.add(edit);
+    _announceGarmentChange(edit.garmentId);
   }
+
+  static final StreamController<GarmentEditElsewhere> _editsElsewhere =
+      StreamController<GarmentEditElsewhere>.broadcast();
+
+  /// Edits made outside this service, for an open Garment Details: it saves
+  /// its whole form, which would otherwise undo them.
+  static Stream<GarmentEditElsewhere> get editsElsewhere =>
+      _editsElsewhere.stream;
 
   static final StreamController<int> _garmentAdditions =
       StreamController<int>.broadcast();

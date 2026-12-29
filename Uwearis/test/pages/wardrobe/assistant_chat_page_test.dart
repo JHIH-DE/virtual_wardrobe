@@ -1184,11 +1184,15 @@ void main() {
             const MethodChannel('plugins.flutter.io/path_provider'),
             (_) async => tempDir.path,
           );
-          await tester.runAsync(() async {
-            await tester.tap(find.text('Check & Add'));
-            await Future<void>.delayed(const Duration(milliseconds: 200));
-          });
-          await tester.pump();
+          await tester.runAsync(() => tester.tap(find.text('Check & Add')));
+          // Real file writes: how long they take depends on the machine.
+          for (var i = 0; i < 200; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 50)),
+            );
+            await tester.pump();
+            if (find.byType(GarmentDetailsPage).evaluate().isNotEmpty) break;
+          }
           await tester.pump(const Duration(milliseconds: 500));
           final page = tester.widget<GarmentDetailsPage>(
             find.byType(GarmentDetailsPage),
@@ -1206,6 +1210,40 @@ void main() {
             return http.Response.bytes([1, 2, 3], 200);
           }
           return jsonResponse(envelope(null));
+        }),
+      );
+    });
+
+    testWidgets('one found added meanwhile re-reads the closet', (
+      tester,
+    ) async {
+      var closetReads = 0;
+      await http.runWithClient(
+        () async {
+          storeDraft(ready);
+          fake.onGetDraft = (_) async => const AssistantGarmentDraftDetail(
+            draft: AssistantGarmentDraft(
+              id: 70,
+              status: AssistantGarmentDraftStatus.added,
+              garmentId: 12,
+            ),
+          );
+          await pumpAssistant(tester, closet: const []);
+          ProviderScope.containerOf(
+            tester.element(find.byType(AssistantPage)),
+          ).read(garmentsProvider);
+          await tester.pumpAndSettle();
+          closetReads = 0;
+          await tester.tap(find.text('Check & Add'));
+          await tester.pumpAndSettle();
+          expect(find.text('Check & Add'), findsNothing);
+          expect(closetReads, 1);
+          await tester.pump(const Duration(seconds: 5));
+          await tester.pumpAndSettle();
+        },
+        () => MockClient((request) async {
+          if (request.url.path.endsWith('/garments')) closetReads++;
+          return jsonResponse(envelope({'items': [], 'total': 0}));
         }),
       );
     });

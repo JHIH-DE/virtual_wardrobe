@@ -496,7 +496,7 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     final device = await readDeviceContext();
     if (!_isCurrent(epoch)) return;
     if (local.attachments.any(_needsUpload)) {
-      final (uploaded, error) = await _uploadPhotos(local);
+      final (uploaded, error) = await _uploadPhotos(local, epoch);
       if (error is SessionChangedException || !_isCurrent(epoch)) return;
       local = uploaded;
       if (error != null) {
@@ -540,8 +540,6 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
             await Future<void>.delayed(busyRetryDelay);
             if (!_isCurrent(epoch)) return;
             continue;
-          case 'FEATURE_DISABLED':
-            state = state.copyWith(disabled: true);
         }
         _failSend(local, e);
         return;
@@ -568,32 +566,26 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
   static bool _needsUpload(AssistantAttachment a) =>
       a is AssistantPhotoAttachment && a.id == null;
 
-  /// Uploads [message]'s new photos. A photo that got through keeps its id
-  /// even when another one failed (the error), so Retry doesn't send it
-  /// again.
+  /// Uploads [message]'s new photos, one at a time: each has its own time
+  /// limit, which photos sharing a slow connection would all miss. The first
+  /// failure (the error) ends it; those that got through keep their ids, so
+  /// Retry doesn't send them again.
   Future<(AssistantMessage, Object?)> _uploadPhotos(
     AssistantMessage message,
+    int epoch,
   ) async {
+    final attachments = [...message.attachments];
     Object? error;
-    final attachments = await Future.wait([
-      for (final a in message.attachments)
-        if (a is AssistantPhotoAttachment && a.id == null)
-          () async {
-            try {
-              return await service().uploadPhoto(a.path!);
-            } catch (e) {
-              // A session's end or expiry decides what happens next.
-              if (error == null ||
-                  e is SessionChangedException ||
-                  e is AuthExpiredException) {
-                error = e;
-              }
-              return a;
-            }
-          }()
-        else
-          Future<AssistantAttachment>.value(a),
-    ]);
+    for (final (i, a) in message.attachments.indexed) {
+      if (a is! AssistantPhotoAttachment || a.id != null) continue;
+      try {
+        attachments[i] = await service().uploadPhoto(a.path!);
+      } catch (e) {
+        error = e;
+        break;
+      }
+      if (!_isCurrent(epoch)) break;
+    }
     return (message.copyWith(attachments: attachments), error);
   }
 
@@ -723,27 +715,36 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
       debugLog('assistant: send failed (${error.runtimeType})');
     }
     var attachments = local.attachments;
-    if (error is ApiException &&
-        error.errorCode == attachmentUnavailableErrorCode) {
+    var errorCode = error is ApiException ? error.errorCode : null;
+    Object? sendError = error;
+    if (error is ApiException && errorCode == attachmentUnavailableErrorCode) {
       attachments = _withoutGone(attachments, error.params);
-      // The pickers offered it from an outdated list.
-      if (ref.exists(garmentsProvider)) {
-        unawaited(ref.read(garmentsProvider.notifier).refresh());
-      }
-      if (ref.exists(outfitsProvider)) {
-        unawaited(ref.read(outfitsProvider.notifier).refresh());
+      if (attachments.any(_needsUpload) &&
+          !attachments.any((a) => a is AssistantDeletedAttachment)) {
+        // Only expired uploads: nothing is lost, Retry uploads them again.
+        errorCode = null;
+        sendError = null;
+      } else {
+        // The pickers offered it from an outdated list.
+        if (ref.exists(garmentsProvider)) {
+          unawaited(ref.read(garmentsProvider.notifier).refresh());
+        }
+        if (ref.exists(outfitsProvider)) {
+          unawaited(ref.read(outfitsProvider.notifier).refresh());
+        }
       }
     }
     state = state.copyWith(
       replying: false,
       clearToolStatus: true,
-      sendError: error,
+      disabled: errorCode == 'FEATURE_DISABLED' ? true : null,
+      sendError: sendError,
       messages: [
         for (final m in state.messages)
           m.id == local.id
               ? m.copyWith(
                   status: AssistantMessageStatus.failed,
-                  errorCode: error is ApiException ? error.errorCode : null,
+                  errorCode: errorCode,
                   attachments: attachments,
                 )
               : m,
@@ -751,7 +752,9 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     );
   }
 
-  /// [attachments] with those the refusal's [params] name marked deleted.
+  /// [attachments] with those the refusal's [params] name marked deleted; a
+  /// photo still on this device goes back to not uploaded instead (the
+  /// backend keeps an unsent upload for a day).
   static List<AssistantAttachment> _withoutGone(
     List<AssistantAttachment> attachments,
     Map<String, dynamic>? params,
@@ -764,9 +767,14 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     };
     return [
       for (final a in attachments)
-        gone.contains((a.toJson()?['type'], a.toJson()?['id']))
-            ? const AssistantDeletedAttachment()
-            : a,
+        if (!gone.contains((a.toJson()?['type'], a.toJson()?['id'])))
+          a
+        else if (a case AssistantPhotoAttachment(
+          :final path?,
+        ) when File(path).existsSync())
+          AssistantPhotoAttachment(path)
+        else
+          const AssistantDeletedAttachment(),
     ];
   }
 
@@ -1051,6 +1059,9 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
         if (action.kind == AssistantActionKind.pinDailyOutfit) {
           // Outfit Details' Planned dates live in the outfits and their cache.
           OutfitService().clearGroupCache();
+          if ((result['outfit_id'] as num?)?.toInt() case final outfitId?) {
+            OutfitPinsNotifier.announcePinnedElsewhere(date, outfitId);
+          }
           ref.invalidate(outfitPinsProvider(pinMonthOf(date)));
           if (ref.exists(outfitsProvider)) {
             unawaited(ref.read(outfitsProvider.notifier).refresh());
@@ -1079,7 +1090,15 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
       case AssistantActionKind.updateGarment:
         final garmentId = (result['garment_id'] as num?)?.toInt();
         if (garmentId == null) return;
-        GarmentService().announceGarmentChangedElsewhere(garmentId);
+        final name = result['name'];
+        final isOwned = result['is_owned'];
+        final isHidden = result['is_hidden'];
+        GarmentService().announceGarmentChangedElsewhere((
+          garmentId: garmentId,
+          name: name is String ? name : null,
+          isOwned: isOwned is bool ? isOwned : null,
+          isHidden: isHidden is bool ? isHidden : null,
+        ));
         if (ref.exists(garmentsProvider)) {
           unawaited(ref.read(garmentsProvider.notifier).refresh());
         }
