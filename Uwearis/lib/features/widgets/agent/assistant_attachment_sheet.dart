@@ -44,3 +44,31 @@ Future<AssistantAttachmentSource?> showAssistantAttachmentSheet(
     ],
   );
 }
+
+enum AssistantCardAction { addToMessage, viewDetails }
+
+/// A result card's long-press menu, titled with the item's name; null if
+/// dismissed.
+Future<AssistantCardAction?> showAssistantCardSheet(
+  BuildContext context, {
+  required String title,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return showActionListSheet<AssistantCardAction>(
+    context,
+    title: title,
+    compact: true,
+    actions: [
+      SheetAction(
+        value: AssistantCardAction.addToMessage,
+        icon: LucideIcons400.plus,
+        label: l10n.assistantAddToMessage,
+      ),
+      SheetAction(
+        value: AssistantCardAction.viewDetails,
+        icon: LucideIcons400.eye,
+        label: l10n.assistantViewDetails,
+      ),
+    ],
+  );
+}

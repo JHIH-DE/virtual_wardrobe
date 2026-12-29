@@ -865,6 +865,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantAddToMessage => 'Add to message';
 
   @override
+  String get assistantViewDetails => 'View details';
+
+  @override
+  String get assistantAskUwearis => 'Ask Uwearis';
+
+  @override
+  String get assistantAlreadyAttached => 'Already added to your message.';
+
+  @override
   String get assistantAttachPhotos => 'Photos';
 
   @override
@@ -899,8 +908,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Something you attached no longer exists, so this wasn\'t sent.';
 
   @override
-  String get assistantPhotosNotSendable =>
-      'Photos can\'t be sent yet. Remove them to send your message.';
+  String get assistantPhotoInvalid =>
+      'One of the photos can\'t be used: it\'s too large or not a supported format. Edit the message to replace it.';
+
+  @override
+  String get assistantActionCostChanged =>
+      'The price has changed and nothing was charged. Check it and confirm again.';
+
+  @override
+  String get assistantDraftNotAdded => 'Not in your closet yet';
+
+  @override
+  String get assistantDraftAdded => 'Added to your closet';
+
+  @override
+  String get assistantDraftExpired =>
+      'This analysis has expired. Send the photo again to add it.';
+
+  @override
+  String get assistantDraftReview => 'Check & Add';
 
   @override
   String assistantAttachmentLimit(int count) {
@@ -2351,7 +2377,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiConsentBody(String provider) {
-    return 'To analyze your clothing, create try-on images, plan outfits and answer you in the assistant, Uwearis sends the photos you add (clothing, body and face reference photos, and Match a Look photos), the messages you send to the assistant, and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently $provider) for processing. You can delete your photos or your account in the app at any time.';
+    return 'To analyze your clothing, create try-on images, plan outfits and answer you in the assistant, Uwearis sends the photos you add (clothing, body and face reference photos, Match a Look photos, and photos you send to the assistant), the messages you send to the assistant, and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently $provider) for processing. You can delete your photos or your account in the app at any time.';
   }
 
   @override

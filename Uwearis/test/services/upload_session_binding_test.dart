@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:uwearis/core/services/api_exception.dart';
+import 'package:uwearis/core/services/assistant_service.dart';
 import 'package:uwearis/core/services/auth_storage.dart';
 import 'package:uwearis/core/services/base_service.dart';
 import 'package:uwearis/core/services/garment_service.dart';
@@ -104,6 +105,10 @@ void main() {
     'ProfileService.uploadBodyRef': (
       (p) => ProfileService().uploadBodyRef(p),
       {'object_url': 'https://cdn.test/body.jpg'},
+    ),
+    'AssistantService.uploadPhoto': (
+      (p) => AssistantService().uploadPhoto(p),
+      {'id': 7, 'image_url': 'https://cdn.test/a.jpg'},
     ),
     'GarmentService.uploadNewGarment': (
       (p) => GarmentService().uploadNewGarment(

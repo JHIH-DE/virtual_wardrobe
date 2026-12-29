@@ -207,6 +207,7 @@ class GarmentService with BaseService {
     required (Garment, Map<String, dynamic>) Function(InitUploadResult init)
     describe,
     String? analysisToken,
+    int? assistantDraftId,
   }) async {
     final ensureSession = sessionGuard();
     final init = await initUpload();
@@ -214,13 +215,22 @@ class GarmentService with BaseService {
     await putJpegToSignedUrl(init.uploadUrl, localPath);
     ensureSession();
     final (garment, metadata) = describe(init);
-    return completeUpload(garment, metadata, analysisToken: analysisToken);
+    return completeUpload(
+      garment,
+      metadata,
+      analysisToken: analysisToken,
+      assistantDraftId: assistantDraftId,
+    );
   }
 
+  /// [assistantDraftId]: the assistant's analysed photo this garment comes
+  /// from. The backend adds a draft once and answers a resend with that
+  /// garment.
   Future<Garment> completeUpload(
     Garment garment,
     Map<String, dynamic>? metaData, {
     String? analysisToken,
+    int? assistantDraftId,
   }) async {
     debugLog('--- completeUpload ---');
     final uri = Uri.parse('$_baseUrl/complete');
@@ -242,6 +252,7 @@ class GarmentService with BaseService {
       'is_owned': garment.isOwned,
       'metadata': metaData,
       'analysis_token': ?analysisToken,
+      'assistant_draft_id': ?assistantDraftId,
     };
 
     final res = await withAuth(
@@ -554,9 +565,27 @@ class GarmentService with BaseService {
     );
   }
 
+  /// Saves an analysed photo's cut-out from its signed [url]; returns the
+  /// local path.
+  Future<String> downloadProcessedImage(String url) async {
+    debugLog('--- downloadProcessedImage ---');
+    final ensureSession = sessionGuard();
+    final res = await http
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 30));
+    ensureSession();
+    if (res.statusCode != 200) {
+      throw Exception('downloadProcessedImage failed (${res.statusCode})');
+    }
+    return _writeImageFile(res.bodyBytes);
+  }
+
   Future<String?> _writeProcessedImage(Object? base64Str) async {
     if (base64Str is! String || base64Str.isEmpty) return null;
-    final bytes = base64Decode(base64Str);
+    return _writeImageFile(base64Decode(base64Str));
+  }
+
+  Future<String> _writeImageFile(List<int> bytes) async {
     final tempDir = await getTemporaryDirectory();
     final file = File(
       '${tempDir.path}/processed_${DateTime.now().millisecondsSinceEpoch}.webp',

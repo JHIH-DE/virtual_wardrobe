@@ -110,6 +110,28 @@ class FakeAssistantService extends AssistantService {
         action: assistantAction(id, status: AssistantActionStatus.cancelled),
       );
 
+  /// Paths of the photos uploaded, failed ones included.
+  final uploads = <String>[];
+
+  /// The answer to the n-th upload (1-based): image n by default.
+  Future<AssistantPhotoAttachment> Function(int n, String path) onUpload =
+      (n, path) async => AssistantPhotoAttachment.uploaded(id: n, path: path);
+
+  final draftReads = <int>[];
+  Future<AssistantGarmentDraftDetail> Function(int draftId)? onGetDraft;
+
+  @override
+  Future<AssistantPhotoAttachment> uploadPhoto(String localPath) {
+    uploads.add(localPath);
+    return onUpload(uploads.length, localPath);
+  }
+
+  @override
+  Future<AssistantGarmentDraftDetail> getGarmentDraft(int draftId) {
+    draftReads.add(draftId);
+    return onGetDraft!(draftId);
+  }
+
   @override
   Future<AssistantConversationPage> getConversations({
     int page = 1,

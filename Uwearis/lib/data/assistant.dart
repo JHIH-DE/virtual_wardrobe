@@ -4,6 +4,9 @@
 /// instead of failing the whole message.
 library;
 
+import 'garment.dart';
+import 'outfit.dart';
+
 int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : null);
 
 String? _string(Object? v) => v is String ? v : null;
@@ -306,12 +309,15 @@ class AssistantOutfit {
 /// An attached garment or outfit was deleted before the message was sent.
 const attachmentUnavailableErrorCode = 'ASSISTANT_ATTACHMENT_UNAVAILABLE';
 
+/// 422 from a photo's upload: not an image the backend reads, or too large.
+const photoInvalidErrorCode = 'ASSISTANT_IMAGE_INVALID';
+
 /// Something the user puts in a message. A garment or an outfit is a
 /// reference to the saved one, never a copy.
 sealed class AssistantAttachment {
   const AssistantAttachment();
 
-  /// The request's `{type, id}`; null for one that can't be sent.
+  /// The request's `{type, id}`; null for one that can't be sent (as it is).
   Map<String, Object>? toJson() => null;
 
   /// Skips a type this build doesn't know.
@@ -321,12 +327,17 @@ sealed class AssistantAttachment {
   static AssistantAttachment? _fromJson(Map<String, dynamic> json) {
     final type = json['type'];
     if (type != AssistantGarmentAttachment.type &&
-        type != AssistantOutfitAttachment.type) {
+        type != AssistantOutfitAttachment.type &&
+        type != AssistantPhotoAttachment.type) {
       return null;
     }
     final detail = _map(json[type]);
     if (json['available'] != true || detail == null) {
       return const AssistantDeletedAttachment();
+    }
+    if (type == AssistantPhotoAttachment.type) {
+      return AssistantPhotoAttachment.fromJson(detail) ??
+          const AssistantDeletedAttachment();
     }
     if (type == AssistantGarmentAttachment.type) {
       final garment = AssistantGarment.fromJson(detail);
@@ -341,10 +352,48 @@ sealed class AssistantAttachment {
   }
 }
 
-/// A photo from the camera or the album, still only on this device.
+/// A photo from the camera or the album. It stays on this device until its
+/// message is sent; the backend then keeps it for a limited time.
 class AssistantPhotoAttachment extends AssistantAttachment {
-  final String path;
-  const AssistantPhotoAttachment(this.path);
+  static const type = 'image';
+
+  /// The file on this device; null for one read back from the backend.
+  final String? path;
+
+  /// Null until uploaded.
+  final int? id;
+  final AssistantImage? image;
+
+  const AssistantPhotoAttachment(String this.path) : id = null, image = null;
+
+  const AssistantPhotoAttachment.uploaded({
+    required int this.id,
+    this.path,
+    this.image,
+  });
+
+  /// The backend's `AssistantImageOut`; null without an id.
+  static AssistantPhotoAttachment? fromJson(
+    Map<String, dynamic> json, {
+    String? path,
+  }) {
+    final id = _int(json['id']);
+    if (id == null) return null;
+    return AssistantPhotoAttachment.uploaded(
+      id: id,
+      path: path,
+      image: AssistantImage.fromJson(
+        json['image_url'],
+        json['image_cache_key'],
+      ),
+    );
+  }
+
+  @override
+  Map<String, Object>? toJson() => switch (id) {
+    final id? => {'type': type, 'id': id},
+    null => null,
+  };
 }
 
 class AssistantGarmentAttachment extends AssistantAttachment {
@@ -352,6 +401,16 @@ class AssistantGarmentAttachment extends AssistantAttachment {
 
   final AssistantGarment garment;
   const AssistantGarmentAttachment(this.garment);
+
+  /// [garment] must be saved (have an id).
+  AssistantGarmentAttachment.of(Garment garment)
+    : garment = AssistantGarment(
+        id: garment.id!,
+        name: _nonEmpty(garment.name),
+        category: garment.category.apiValue,
+        color: garment.color,
+        image: AssistantImage.fromJson(garment.imageUrl, garment.imageCacheKey),
+      );
 
   @override
   Map<String, Object> toJson() => {'type': type, 'id': garment.id};
@@ -363,11 +422,24 @@ class AssistantOutfitAttachment extends AssistantAttachment {
   final AssistantOutfit outfit;
   const AssistantOutfitAttachment(this.outfit);
 
+  /// [title] as the app shows it: a version may have no name of its own.
+  AssistantOutfitAttachment.of(Outfit outfit, {required String title})
+    : outfit = AssistantOutfit(
+        id: outfit.id,
+        groupId: outfit.groupId,
+        name: title,
+        garmentIds: outfit.garmentIds,
+        image: AssistantImage.fromJson(
+          outfit.imageUrl,
+          outfit.resultImageCacheKey,
+        ),
+      );
+
   @override
   Map<String, Object> toJson() => {'type': type, 'id': outfit.id};
 }
 
-/// A garment or outfit in an earlier message that no longer exists.
+/// A garment, outfit or photo in an earlier message that no longer exists.
 class AssistantDeletedAttachment extends AssistantAttachment {
   const AssistantDeletedAttachment();
 }
@@ -406,7 +478,8 @@ enum AssistantActionKind {
   pinDailyOutfit('pin_daily_outfit'),
   addSavedOutfitToTrip('add_saved_outfit_to_trip'),
   addToSuitcase('add_to_suitcase'),
-  updateGarment('update_garment');
+  updateGarment('update_garment'),
+  analyzeGarmentPhoto('analyze_garment_photo');
 
   final String apiValue;
   const AssistantActionKind(this.apiValue);
@@ -525,6 +598,12 @@ sealed class AssistantCard {
         return outfits.isEmpty ? null : AssistantOutfitsCard(outfits);
       case 'navigate':
         return AssistantNavigateCard._fromJson(json);
+      case 'garment_draft':
+        final draft = _map(json['draft']);
+        final parsed = draft == null
+            ? null
+            : AssistantGarmentDraft.fromJson(draft);
+        return parsed == null ? null : AssistantGarmentDraftCard(parsed);
       case 'pending_action':
         final action = _map(json['action']);
         final parsed = action == null ? null : AssistantAction.fromJson(action);
@@ -613,6 +692,100 @@ class AssistantNavigateCard extends AssistantCard {
     };
     return complete ? card : null;
   }
+}
+
+enum AssistantGarmentDraftStatus {
+  ready('ready'),
+  added('added'),
+  expired('expired'),
+
+  /// A status added after this build: shown without buttons.
+  unknown('');
+
+  final String apiValue;
+  const AssistantGarmentDraftStatus(this.apiValue);
+
+  static AssistantGarmentDraftStatus fromApiValue(Object? value) {
+    for (final status in values) {
+      if (status != unknown && status.apiValue == value) return status;
+    }
+    return unknown;
+  }
+}
+
+/// An analysed photo that isn't in the closet yet. The user checks it in
+/// Garment Details, which adds it.
+class AssistantGarmentDraft {
+  final int id;
+  final AssistantGarmentDraftStatus status;
+  final String? name;
+  final String? category;
+
+  /// The cut-out (or its flat-lay, once made); null once cleaned up.
+  final AssistantImage? image;
+
+  /// The garment it became.
+  final int? garmentId;
+
+  const AssistantGarmentDraft({
+    required this.id,
+    required this.status,
+    this.name,
+    this.category,
+    this.image,
+    this.garmentId,
+  });
+
+  static AssistantGarmentDraft? fromJson(Map<String, dynamic> json) {
+    final id = _int(json['id']);
+    if (id == null) return null;
+    return AssistantGarmentDraft(
+      id: id,
+      status: AssistantGarmentDraftStatus.fromApiValue(json['status']),
+      name: _nonEmpty(json['name']),
+      category: _nonEmpty(json['category']),
+      image: AssistantImage.fromJson(
+        json['image_url'],
+        json['image_cache_key'],
+      ),
+      garmentId: _int(json['garment_id']),
+    );
+  }
+}
+
+/// `GET /garment-drafts/{id}`: what Garment Details' add mode starts from.
+class AssistantGarmentDraftDetail {
+  final AssistantGarmentDraft draft;
+
+  /// The analysis, in analyze-instant's shape.
+  final Map<String, dynamic> metadata;
+  final String? analysisToken;
+
+  /// Set while a flat-lay can still be offered.
+  final String? flatLayToken;
+
+  const AssistantGarmentDraftDetail({
+    required this.draft,
+    this.metadata = const {},
+    this.analysisToken,
+    this.flatLayToken,
+  });
+
+  static AssistantGarmentDraftDetail? fromJson(Map<String, dynamic> json) {
+    final draft = AssistantGarmentDraft.fromJson(json);
+    if (draft == null) return null;
+    return AssistantGarmentDraftDetail(
+      draft: draft,
+      metadata: _map(json['metadata']) ?? const {},
+      analysisToken: _nonEmpty(json['analysis_token']),
+      flatLayToken: _nonEmpty(json['flat_lay_token']),
+    );
+  }
+}
+
+class AssistantGarmentDraftCard extends AssistantCard {
+  final AssistantGarmentDraft draft;
+  const AssistantGarmentDraftCard(this.draft);
 }
 
 class AssistantPendingActionCard extends AssistantCard {

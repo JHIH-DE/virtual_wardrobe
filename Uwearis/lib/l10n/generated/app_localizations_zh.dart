@@ -807,7 +807,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get openSettings => '開啟設定';
 
   @override
-  String get assistantAddToMessage => '加入訊息';
+  String get assistantAddToMessage => '新增至對話';
+
+  @override
+  String get assistantViewDetails => '查看詳情';
+
+  @override
+  String get assistantAskUwearis => '問問 Uwearis';
+
+  @override
+  String get assistantAlreadyAttached => '已經在訊息裡了。';
 
   @override
   String get assistantAttachPhotos => '照片';
@@ -841,7 +850,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantAttachmentUnavailable => '附加的項目已不存在，訊息沒有送出。';
 
   @override
-  String get assistantPhotosNotSendable => '目前還不能傳送照片，請先移除照片再送出訊息。';
+  String get assistantPhotoInvalid => '有照片無法使用：檔案太大或格式不支援。請編輯訊息並更換照片。';
+
+  @override
+  String get assistantActionCostChanged => '價格已變更，尚未扣點。請確認新的價格後再試一次。';
+
+  @override
+  String get assistantDraftNotAdded => '尚未加入衣櫃';
+
+  @override
+  String get assistantDraftAdded => '已加入衣櫃';
+
+  @override
+  String get assistantDraftExpired => '這次的分析已過期，請重新傳送照片。';
+
+  @override
+  String get assistantDraftReview => '確認並加入';
 
   @override
   String assistantAttachmentLimit(int count) {
@@ -2234,7 +2258,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String aiConsentBody(String provider) {
-    return '为了分析衣物、生成试穿图、规划穿搭和在助理中回复你，Uwearis 会把你提供的照片（衣物照、身形与脸部参考照、Match a Look 参考照）、你发给助理的消息，以及相关数据（衣物信息、身高体重、温度偏好、行程的地点、日期与天气）发送给第三方 AI 服务供应商（目前为 $provider）处理。你可以随时在 App 里删除照片或账号。';
+    return '为了分析衣物、生成试穿图、规划穿搭和在助理中回复你，Uwearis 会把你提供的照片（衣物照、身形与脸部参考照、Match a Look 参考照、你发给助理的照片）、你发给助理的消息，以及相关数据（衣物信息、身高体重、温度偏好、行程的地点、日期与天气）发送给第三方 AI 服务供应商（目前为 $provider）处理。你可以随时在 App 里删除照片或账号。';
   }
 
   @override
@@ -3949,7 +3973,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get openSettings => '開啟設定';
 
   @override
-  String get assistantAddToMessage => '加入訊息';
+  String get assistantAddToMessage => '新增至對話';
+
+  @override
+  String get assistantViewDetails => '查看詳情';
+
+  @override
+  String get assistantAskUwearis => '問問 Uwearis';
+
+  @override
+  String get assistantAlreadyAttached => '已經在訊息裡了。';
 
   @override
   String get assistantAttachPhotos => '照片';
@@ -3983,7 +4016,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get assistantAttachmentUnavailable => '附加的項目已不存在，訊息沒有送出。';
 
   @override
-  String get assistantPhotosNotSendable => '目前還不能傳送照片，請先移除照片再送出訊息。';
+  String get assistantPhotoInvalid => '有照片無法使用：檔案太大或格式不支援。請編輯訊息並更換照片。';
+
+  @override
+  String get assistantActionCostChanged => '價格已變更，尚未扣點。請確認新的價格後再試一次。';
+
+  @override
+  String get assistantDraftNotAdded => '尚未加入衣櫃';
+
+  @override
+  String get assistantDraftAdded => '已加入衣櫃';
+
+  @override
+  String get assistantDraftExpired => '這次的分析已過期，請重新傳送照片。';
+
+  @override
+  String get assistantDraftReview => '確認並加入';
 
   @override
   String assistantAttachmentLimit(int count) {
@@ -5376,7 +5424,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String aiConsentBody(String provider) {
-    return '為了分析衣物、生成試穿圖、規劃穿搭和在助理中回覆你，Uwearis 會把你提供的照片（衣物照、身形與臉部參考照、Match a Look 參考照）、你傳給助理的訊息，以及相關資料（衣物資訊、身高體重、溫度偏好、行程的地點、日期與天氣）傳送給第三方 AI 服務供應商（目前為 $provider）處理。你可以隨時在 App 裡刪除照片或帳號。';
+    return '為了分析衣物、生成試穿圖、規劃穿搭和在助理中回覆你，Uwearis 會把你提供的照片（衣物照、身形與臉部參考照、Match a Look 參考照、你傳給助理的照片）、你傳給助理的訊息，以及相關資料（衣物資訊、身高體重、溫度偏好、行程的地點、日期與天氣）傳送給第三方 AI 服務供應商（目前為 $provider）處理。你可以隨時在 App 裡刪除照片或帳號。';
   }
 
   @override

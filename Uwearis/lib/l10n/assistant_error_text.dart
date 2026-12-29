@@ -10,6 +10,8 @@ String? assistantErrorCodeMessage(AppLocalizations l10n, String? errorCode) {
     'ASSISTANT_REPLY_FAILED' => l10n.assistantReplyFailed,
     'ASSISTANT_REPLY_TIMED_OUT' => l10n.assistantReplyTimedOut,
     attachmentUnavailableErrorCode => l10n.assistantAttachmentUnavailable,
+    photoInvalidErrorCode => l10n.assistantPhotoInvalid,
+    'ASSISTANT_ACTION_COST_CHANGED' => l10n.assistantActionCostChanged,
     'ASSISTANT_RATE_LIMITED' => l10n.assistantRateLimited,
     'ASSISTANT_BUSY' => l10n.assistantBusy,
     'ASSISTANT_REPLY_IN_PROGRESS' => l10n.assistantReplyInProgress,

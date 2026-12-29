@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator;
@@ -23,6 +24,7 @@ import '../../../core/utils/route_observer.dart';
 import '../../../core/utils/voice_dictation.dart';
 import '../../../data/assistant.dart';
 import '../../../data/garment.dart';
+import '../../../data/outfit.dart';
 import '../../../data/points.dart';
 import '../../../l10n/assistant_error_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -34,7 +36,9 @@ import '../../widgets/agent/assistant_input_bar.dart';
 import '../../widgets/agent/assistant_message_bubble.dart';
 import '../../widgets/common/buttons/action_disc_button.dart';
 import '../../widgets/common/buttons/text_action_bar.dart';
+import '../../widgets/common/images/app_image.dart';
 import '../../widgets/common/images/app_spinner.dart';
+import '../../widgets/common/images/fullscreen_image_viewer.dart';
 import '../../widgets/common/adaptive_side_layout.dart';
 import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/app_tool_bar.dart';
@@ -67,7 +71,26 @@ class AssistantPage extends ConsumerStatefulWidget {
   /// Switches the shell's tab, for a card that opens one; null hides those.
   final ValueChanged<WardrobeTab>? onSelectTab;
 
-  const AssistantPage({super.key, this.onSelectTab});
+  /// Attached to the message from the start (Ask Uwearis).
+  final AssistantAttachment? initialAttachment;
+
+  const AssistantPage({super.key, this.onSelectTab, this.initialAttachment});
+
+  /// Whether a garment or outfit elsewhere in the app offers Ask Uwearis.
+  static bool get canAsk =>
+      AppConfig.enableAssistantChat && AppConfig.enableAssistantAttachments;
+
+  /// Opens the assistant over [context]'s page with [attachment] in the
+  /// message being written. Nothing is sent. Ignored once that page is
+  /// covered, so a double tap opens one.
+  static void ask(BuildContext context, AssistantAttachment attachment) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AssistantPage(initialAttachment: attachment),
+      ),
+    );
+  }
 
   @override
   ConsumerState<AssistantPage> createState() => _AssistantPageState();
@@ -78,6 +101,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   static const double _avatarSize = 58;
   static const _maxAttachments = AssistantChatNotifier.maxAttachments;
 
+  // Ask Uwearis can open a second assistant over a page the first one led
+  // to; only the last to close leaves the assistant off screen.
+  static int _openPages = 0;
+
   final _inputController = TextEditingController();
   late final _voice = VoiceDictation(
     controller: _inputController,
@@ -86,7 +113,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   );
 
   // Attached to the message being written.
-  List<AssistantAttachment> _attachments = const [];
+  late List<AssistantAttachment> _attachments = [?widget.initialAttachment];
 
   // One menu, camera, album or picker at a time.
   bool _addingAttachment = false;
@@ -113,6 +140,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     super.initState();
     _agentStatus = ref.read(agentStatusProvider.notifier);
     if (!_chatEnabled) return;
+    _openPages++;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -137,7 +165,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     if (_chatEnabled) {
       routeObserver.unsubscribe(this);
       WidgetsBinding.instance.removeObserver(this);
-      _agentStatus.setAssistantVisible(false);
+      if (--_openPages == 0) _agentStatus.setAssistantVisible(false);
     }
     _voice.dispose();
     _inputController.dispose();
@@ -330,6 +358,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
 
   Widget _buildConversation(AssistantChatState chat) {
     final messages = chat.messages;
+    final canAttach = AppConfig.enableAssistantAttachments && !chat.disabled;
     final last = messages.last;
     final activeReplyId =
         chat.replying &&
@@ -398,14 +427,22 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
                           ref,
                           card,
                           onSelectTab: widget.onSelectTab,
+                          onAskAssistant: _attach,
                         ),
                       ),
-                      onGarmentTap: (id) => _navigate(
-                        () => openAssistantGarment(context, ref, id),
-                      ),
+                      onGarmentTap: (id) => _navigate(() => _openGarment(id)),
                       onOutfitTap: (outfit) => _navigate(
-                        () => openAssistantOutfitCard(context, ref, outfit),
+                        () => openAssistantOutfitCard(
+                          context,
+                          ref,
+                          outfit,
+                          onAskAssistant: _attach,
+                        ),
                       ),
+                      onGarmentLongPress: canAttach
+                          ? _showGarmentCardMenu
+                          : null,
+                      onOutfitLongPress: canAttach ? _showOutfitCardMenu : null,
                       isActionBusy: (action) =>
                           chat.actionsInFlight.contains(action.id),
                       actionErrorText: (action) =>
@@ -414,6 +451,16 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
                       onCancelAction: (action) => ref
                           .read(assistantChatProvider.notifier)
                           .cancelAction(action),
+                      onReviewDraft: (draft) => _navigate(
+                        () => openAssistantGarmentDraft(
+                          context,
+                          ref,
+                          draft,
+                          onChanged: ref
+                              .read(assistantChatProvider.notifier)
+                              .applyGarmentDraft,
+                        ),
+                      ),
                     ),
             ),
           );
@@ -433,7 +480,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
             attachment: attachment,
             onTap: switch (attachment) {
               AssistantGarmentAttachment(:final garment) => () => _navigate(
-                () => openAssistantGarment(context, ref, garment.id),
+                () => _openGarment(garment.id),
               ),
               AssistantOutfitAttachment(:final outfit) => () => _navigate(
                 () => openAssistantOutfit(
@@ -441,9 +488,12 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
                   ref,
                   outfitId: outfit.id,
                   groupId: outfit.groupId,
+                  onAskAssistant: _attach,
                 ),
               ),
-              AssistantPhotoAttachment() ||
+              AssistantPhotoAttachment() => () => _navigate(
+                () => _viewPhoto(attachment),
+              ),
               AssistantDeletedAttachment() => null,
             },
           ),
@@ -487,10 +537,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
 
   bool _lostAttachment(AssistantMessage message) =>
       message.errorCode == attachmentUnavailableErrorCode ||
+      message.errorCode == photoInvalidErrorCode ||
       !ref.read(assistantChatProvider.notifier).canResendAttachments(message);
 
-  /// In place of Retry once something attached is gone: the text and what is
-  /// left go back in the field.
+  /// In place of Retry once something attached is gone or can't be used: the
+  /// text and what is left go back in the field.
   VoidCallback? _editFor(AssistantMessage message, AssistantChatState chat) {
     if (message.status != AssistantMessageStatus.failed || chat.replying) {
       return null;
@@ -531,15 +582,16 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         _l10n.assistantActionFailed;
   }
 
-  /// A try-on or styling advice sends photos and garments to the AI, and a
-  /// try-on needs the virtual model, as everywhere else in the app.
+  /// A try-on, styling advice or a photo's analysis sends photos and
+  /// garments to the AI, and a try-on needs the virtual model, as everywhere else in the app.
   Future<void> _confirmAction(AssistantAction action) async {
     if (_confirmingAction) return;
     _confirmingAction = true;
     try {
       final kind = action.kind;
       if (kind == AssistantActionKind.tryOn ||
-          kind == AssistantActionKind.outfitAdvice) {
+          kind == AssistantActionKind.outfitAdvice ||
+          kind == AssistantActionKind.analyzeGarmentPhoto) {
         if (!await ensureAiConsent(context) || !mounted) return;
       }
       if (kind == AssistantActionKind.tryOn) {
@@ -740,6 +792,68 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     }
   }
 
+  Future<void> _openGarment(int id) =>
+      openAssistantGarment(context, ref, id, onAskAssistant: _attach);
+
+  void _showGarmentCardMenu(Garment garment) => _showCardMenu(
+    title: garment.name.isEmpty ? _l10n.navCloset : garment.name,
+    attachment: AssistantGarmentAttachment.of(garment),
+    openDetails: () => _openGarment(garment.id!),
+  );
+
+  void _showOutfitCardMenu(Outfit outfit) {
+    final title = _outfitTitle(outfit);
+    _showCardMenu(
+      title: title,
+      attachment: AssistantOutfitAttachment.of(outfit, title: title),
+      openDetails: () => openAssistantOutfitCard(
+        context,
+        ref,
+        outfit,
+        onAskAssistant: _attach,
+      ),
+    );
+  }
+
+  void _showCardMenu({
+    required String title,
+    required AssistantAttachment attachment,
+    required Future<void> Function() openDetails,
+  }) => _navigate(() async {
+    _voice.stop();
+    final action = await showAssistantCardSheet(context, title: title);
+    if (action == null || !mounted) return;
+    switch (action) {
+      case AssistantCardAction.addToMessage:
+        _attach(attachment);
+      case AssistantCardAction.viewDetails:
+        await openDetails();
+    }
+  });
+
+  /// Adds a garment or outfit to the message being written.
+  void _attach(AssistantAttachment attachment) {
+    if (!mounted) return;
+    final json = attachment.toJson();
+    if (_attachments.any((a) => mapEquals(a.toJson(), json))) {
+      showAppSnackBar(context, _l10n.assistantAlreadyAttached);
+      return;
+    }
+    if (_attachments.length >= _maxAttachments) {
+      showAppSnackBar(context, _l10n.assistantAttachmentLimit(_maxAttachments));
+      return;
+    }
+    setState(() => _attachments = [..._attachments, attachment]);
+  }
+
+  String _outfitTitle(Outfit outfit, {String? groupName}) => outfitDisplayTitle(
+    _l10n,
+    groupName: groupName,
+    name: outfit.name,
+    seasons: outfit.seasons,
+    style: outfit.style,
+  );
+
   Future<void> _showVoiceProblem(VoiceDictationProblem problem) async {
     if (!mounted) return;
     if (problem != VoiceDictationProblem.permissionDenied) {
@@ -763,8 +877,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     if (open == true) await Geolocator.openAppSettings();
   }
 
-  /// Only puts it in the message being written: nothing is uploaded, analysed
-  /// or charged.
+  /// Only puts it in the message being written: a photo is uploaded when that
+  /// is sent, and nothing is analysed or charged.
   Future<void> _addAttachment() async {
     if (_addingAttachment) return;
     if (_attachments.length >= _maxAttachments) {
@@ -776,7 +890,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     try {
       final source = await showAssistantAttachmentSheet(
         context,
-        photos: AppConfig.enableAssistantPhotosPreview,
+        photos: AppConfig.enableAssistantPhotos,
       );
       if (source == null || !mounted) return;
       switch (source) {
@@ -801,6 +915,16 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     setState(() => _attachments = [..._attachments, photo]);
   }
 
+  Future<void> _viewPhoto(AssistantPhotoAttachment photo) =>
+      showFullscreenImageWidget(
+        context,
+        image: AppImage(
+          url: photo.path ?? photo.image?.url,
+          cacheKey: photo.path == null ? photo.image?.cacheKey : null,
+          fit: BoxFit.contain,
+        ),
+      );
+
   Future<void> _attachGarments() async {
     final before = _attachments.whereType<AssistantGarmentAttachment>();
     final picked = await Navigator.of(context).push<List<Garment>>(
@@ -813,16 +937,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     );
     if (picked == null || !mounted) return;
     _replaceAttachments<AssistantGarmentAttachment>([
-      for (final g in picked)
-        AssistantGarmentAttachment(
-          AssistantGarment(
-            id: g.id!,
-            name: g.name.isEmpty ? null : g.name,
-            category: g.category.apiValue,
-            color: g.color,
-            image: AssistantImage.fromJson(g.imageUrl, g.imageCacheKey),
-          ),
-        ),
+      for (final g in picked) AssistantGarmentAttachment.of(g),
     ], idOf: (a) => a.garment.id);
   }
 
@@ -839,23 +954,9 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     if (picked == null || !mounted) return;
     _replaceAttachments<AssistantOutfitAttachment>([
       for (final (:outfit, :groupName) in picked)
-        AssistantOutfitAttachment(
-          AssistantOutfit(
-            id: outfit.id,
-            groupId: outfit.groupId,
-            name: outfitDisplayTitle(
-              _l10n,
-              groupName: groupName,
-              name: outfit.name,
-              seasons: outfit.seasons,
-              style: outfit.style,
-            ),
-            garmentIds: outfit.garmentIds,
-            image: AssistantImage.fromJson(
-              outfit.imageUrl,
-              outfit.resultImageCacheKey,
-            ),
-          ),
+        AssistantOutfitAttachment.of(
+          outfit,
+          title: _outfitTitle(outfit, groupName: groupName),
         ),
     ], idOf: (a) => a.outfit.id);
   }
@@ -886,11 +987,6 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     final text = _inputController.text;
     if (text.trim().isEmpty) return;
     final attachments = _attachments;
-    // Never sent without it: the reply would ignore what the user attached.
-    if (attachments.any((a) => a is AssistantPhotoAttachment)) {
-      showAppSnackBar(context, _l10n.assistantPhotosNotSendable);
-      return;
-    }
     _withAiConsent(() {
       // Cleared only once it goes: declining keeps what was typed.
       if (_inputController.text == text) _inputController.clear();

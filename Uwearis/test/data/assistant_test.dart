@@ -48,7 +48,7 @@ void main() {
       final attachments = AssistantAttachment.listFromJson([
         {'type': 'garment', 'id': 12, 'available': false, 'garment': null},
         {'type': 'outfit', 'id': 410, 'available': true},
-        {'type': 'image', 'id': 3, 'available': true},
+        {'type': 'video', 'id': 3, 'available': true},
       ]);
       expect(attachments, hasLength(2));
       expect(attachments, everyElement(isA<AssistantDeletedAttachment>()));
@@ -137,6 +137,54 @@ void main() {
       expect(message.id, 3);
       expect(message.pointsCharged, 1);
     });
+  });
+
+  test('a photo reads back with its image, or as deleted once cleaned up', () {
+    final attachments = AssistantAttachment.listFromJson([
+      {
+        'type': 'image',
+        'id': 7,
+        'available': true,
+        'image': {
+          'id': 7,
+          'image_url': 'https://x/7.jpg',
+          'image_cache_key': 'i7',
+        },
+      },
+      {'type': 'image', 'id': 8, 'available': false, 'image': null},
+    ]);
+    final photo = attachments.first as AssistantPhotoAttachment;
+    expect(photo.toJson(), {'type': 'image', 'id': 7});
+    expect(photo.image?.cacheKey, 'i7');
+    expect(photo.path, isNull);
+    expect(attachments.last, isA<AssistantDeletedAttachment>());
+  });
+
+  test('a garment draft: card, and the detail that opens it', () {
+    final json = {
+      'id': 70,
+      'status': 'ready',
+      'name': 'Tee',
+      'category': 'Top',
+      'image_url': 'https://x/70.webp',
+      'image_cache_key': 'd70',
+      'garment_id': null,
+    };
+    final card =
+        AssistantCard.fromJson({'type': 'garment_draft', 'draft': json})
+            as AssistantGarmentDraftCard;
+    expect(card.draft.status, AssistantGarmentDraftStatus.ready);
+    expect(card.draft.image?.cacheKey, 'd70');
+
+    final detail = AssistantGarmentDraftDetail.fromJson({
+      ...json,
+      'metadata': {'category': 'Top'},
+      'analysis_token': 'an-1',
+      'flat_lay_token': null,
+    })!;
+    expect(detail.metadata, {'category': 'Top'});
+    expect(detail.analysisToken, 'an-1');
+    expect(detail.flatLayToken, isNull);
   });
 
   group('AssistantCard.fromJson', () {

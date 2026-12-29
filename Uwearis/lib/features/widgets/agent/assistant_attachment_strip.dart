@@ -45,7 +45,7 @@ class AssistantAttachmentStrip extends StatelessWidget {
 }
 
 /// One attachment's square picture, in the message field and in a sent
-/// message; a garment or outfit that is gone says so.
+/// message; one that is gone says so.
 class AssistantAttachmentThumbnail extends StatelessWidget {
   static const double size = 88;
 
@@ -127,8 +127,9 @@ class AssistantAttachmentThumbnail extends StatelessWidget {
     final decodeSize = (size * 2 * MediaQuery.devicePixelRatioOf(context))
         .round();
     return switch (attachment) {
-      AssistantPhotoAttachment(:final path) => AppImage(
-        url: path,
+      AssistantPhotoAttachment(:final path, :final image) => AppImage(
+        url: path ?? image?.url,
+        cacheKey: path == null ? image?.cacheKey : null,
         memCacheWidth: decodeSize,
       ),
       AssistantGarmentAttachment(:final garment) => GarmentImage(

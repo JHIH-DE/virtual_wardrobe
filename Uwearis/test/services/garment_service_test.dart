@@ -160,7 +160,8 @@ void main() {
       expect(payload['style'], 'Overshirt');
     });
 
-    test('uploadNewGarment hands the analysis token to complete', () async {
+    test('uploadNewGarment hands the analysis token and the assistant draft '
+        'to complete', () async {
       final tempFile = await _writeTempJpeg();
       addTearDown(() => tempFile.delete());
       Map<String, dynamic>? payload;
@@ -182,6 +183,7 @@ void main() {
         () => GarmentService().uploadNewGarment(
           tempFile.path,
           analysisToken: 'an-1',
+          assistantDraftId: 70,
           describe: (init) => (
             Garment(
               name: 'Tee',
@@ -198,6 +200,7 @@ void main() {
 
       expect(payload?['object_name'], 'g/103.jpg');
       expect(payload?['analysis_token'], 'an-1');
+      expect(payload?['assistant_draft_id'], 70);
     });
   });
 

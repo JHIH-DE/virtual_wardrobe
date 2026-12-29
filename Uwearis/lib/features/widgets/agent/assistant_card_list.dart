@@ -13,6 +13,7 @@ import '../common/buttons/pill_button.dart';
 import '../garment/garment_card.dart';
 import '../outfit/outfit_card.dart';
 import 'assistant_action_card.dart';
+import 'assistant_garment_draft_tile.dart';
 
 /// The cards under an assistant reply, in order: garments and outfits as
 /// the app's own cards (the closet's copy when loaded, so tags and images
@@ -23,24 +24,32 @@ class AssistantCardList extends ConsumerWidget {
   final List<AssistantCard> cards;
   final ValueChanged<int> onGarmentTap;
   final ValueChanged<Outfit> onOutfitTap;
+
+  /// Null: a card has no long press.
+  final ValueChanged<Garment>? onGarmentLongPress;
+  final ValueChanged<Outfit>? onOutfitLongPress;
   final ValueChanged<AssistantNavigateCard> onNavigate;
   final bool Function(AssistantNavigateCard card) canNavigate;
   final bool Function(AssistantAction action) isActionBusy;
   final String? Function(AssistantAction action) actionErrorText;
   final ValueChanged<AssistantAction> onConfirmAction;
   final ValueChanged<AssistantAction> onCancelAction;
+  final ValueChanged<AssistantGarmentDraft> onReviewDraft;
 
   const AssistantCardList({
     super.key,
     required this.cards,
     required this.onGarmentTap,
     required this.onOutfitTap,
+    this.onGarmentLongPress,
+    this.onOutfitLongPress,
     required this.onNavigate,
     required this.canNavigate,
     required this.isActionBusy,
     required this.actionErrorText,
     required this.onConfirmAction,
     required this.onCancelAction,
+    required this.onReviewDraft,
   });
 
   static const double _outfitCardWidth = 160;
@@ -50,14 +59,15 @@ class AssistantCardList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shown = [
+    final shown = _joinRows([
       for (final card in cards)
         if (card is AssistantGarmentsCard ||
             card is AssistantOutfitsCard ||
             card is AssistantPendingActionCard ||
+            card is AssistantGarmentDraftCard ||
             (card is AssistantNavigateCard && canNavigate(card)))
           card,
-    ];
+    ]);
     if (shown.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     return Column(
@@ -74,10 +84,41 @@ class AssistantCardList extends ConsumerWidget {
               onPressed: () => onNavigate(card),
             ),
             AssistantPendingActionCard() => _buildAction(card),
+            AssistantGarmentDraftCard(:final draft) =>
+              AssistantGarmentDraftTile(
+                draft: draft,
+                onReview: () => onReviewDraft(draft),
+                onOpenGarment: onGarmentTap,
+              ),
           },
         ],
       ],
     );
+  }
+
+  /// The assistant may send each garment or outfit as a card of its own:
+  /// neighbours of one kind share a row, each item once.
+  static List<AssistantCard> _joinRows(List<AssistantCard> cards) {
+    final joined = <AssistantCard>[];
+    for (final card in cards) {
+      final last = joined.lastOrNull;
+      if (last is AssistantGarmentsCard && card is AssistantGarmentsCard) {
+        final ids = {for (final g in last.garments) g.id};
+        joined.last = AssistantGarmentsCard([
+          ...last.garments,
+          ...card.garments.where((g) => ids.add(g.id)),
+        ]);
+      } else if (last is AssistantOutfitsCard && card is AssistantOutfitsCard) {
+        final ids = {for (final o in last.outfits) o.id};
+        joined.last = AssistantOutfitsCard([
+          ...last.outfits,
+          ...card.outfits.where((o) => ids.add(o.id)),
+        ]);
+      } else {
+        joined.add(card);
+      }
+    }
+    return joined;
   }
 
   Widget _buildAction(AssistantPendingActionCard card) {
@@ -104,12 +145,15 @@ class AssistantCardList extends ConsumerWidget {
             cards: results,
             onGarmentTap: onGarmentTap,
             onOutfitTap: onOutfitTap,
+            onGarmentLongPress: onGarmentLongPress,
+            onOutfitLongPress: onOutfitLongPress,
             onNavigate: onNavigate,
             canNavigate: canNavigate,
             isActionBusy: isActionBusy,
             actionErrorText: actionErrorText,
             onConfirmAction: onConfirmAction,
             onCancelAction: onCancelAction,
+            onReviewDraft: onReviewDraft,
           ),
         ],
       ],
@@ -128,6 +172,7 @@ class AssistantCardList extends ConsumerWidget {
       height: AppDimens.garmentCardHeight,
       itemWidth: AppDimens.garmentCardWidth,
       count: garments.length,
+      onLongPress: _onItem(onGarmentLongPress, garments),
       itemBuilder: (i) => GarmentCard(
         garment: garments[i],
         showSelectionIndicator: false,
@@ -141,20 +186,29 @@ class AssistantCardList extends ConsumerWidget {
       for (final group in ref.watch(outfitsProvider).value ?? const [])
         for (final version in group.versions) version.id: version,
     };
-    final outfits = [for (final o in card.outfits) saved[o.id] ?? _outfitOf(o)];
+    final outfits = <Outfit>[
+      for (final o in card.outfits) saved[o.id] ?? _outfitOf(o),
+    ];
     return _horizontal(
       height: AppDimens.outfitCardHeight,
       itemWidth: _outfitCardWidth,
       count: outfits.length,
+      onLongPress: _onItem(onOutfitLongPress, outfits),
       itemBuilder: (i) =>
           OutfitCard(outfit: outfits[i], onTap: () => onOutfitTap(outfits[i])),
     );
   }
 
+  static ValueChanged<int>? _onItem<T>(
+    ValueChanged<T>? action,
+    List<T> items,
+  ) => action == null ? null : (i) => action(items[i]);
+
   Widget _horizontal({
     required double height,
     required double itemWidth,
     required int count,
+    required ValueChanged<int>? onLongPress,
     required Widget Function(int i) itemBuilder,
   }) {
     return SizedBox(
@@ -166,8 +220,12 @@ class AssistantCardList extends ConsumerWidget {
         itemCount: count,
         separatorBuilder: (_, _) =>
             const SizedBox(width: AppDimens.cardSpacing),
-        itemBuilder: (_, i) =>
-            SizedBox(width: itemWidth, child: itemBuilder(i)),
+        itemBuilder: (context, i) => GestureDetector(
+          onLongPress: onLongPress == null
+              ? null
+              : Feedback.wrapForLongPress(() => onLongPress(i), context),
+          child: SizedBox(width: itemWidth, child: itemBuilder(i)),
+        ),
       ),
     );
   }

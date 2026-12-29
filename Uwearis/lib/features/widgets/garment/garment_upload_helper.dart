@@ -70,7 +70,18 @@ class GarmentUploadHelper {
   }) async {
     final result = await analyzePhoto(context, imagePath);
     if (result == null || !context.mounted) return;
+    await addAnalyzed(context, result, onAdded: onAdded);
+    onComplete?.call();
+  }
 
+  /// Garment Details' add mode over an analysed photo: the user checks it,
+  /// then adds it. [assistantDraftId] when the assistant analysed it.
+  static Future<void> addAnalyzed(
+    BuildContext context,
+    ImageEditResult result, {
+    int? assistantDraftId,
+    void Function(Garment)? onAdded,
+  }) async {
     final newGarment = await Navigator.push<Garment>(
       context,
       MaterialPageRoute(
@@ -85,6 +96,7 @@ class GarmentUploadHelper {
           ),
           initialAnalysisData: result.analysisData,
           analysisToken: result.analysisToken,
+          assistantDraftId: assistantDraftId,
         ),
       ),
     );
@@ -97,7 +109,6 @@ class GarmentUploadHelper {
         );
       }
     }
-    onComplete?.call();
   }
 
   /// Background removal + AI metadata, with retry-or-cancel on failure. No

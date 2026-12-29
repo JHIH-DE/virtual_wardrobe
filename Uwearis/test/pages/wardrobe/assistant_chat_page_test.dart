@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -28,6 +30,8 @@ import 'package:uwearis/features/pages/wardrobe/outfit_details_page.dart';
 import 'package:uwearis/features/pages/wardrobe/wardrobe_insights_page.dart';
 import 'package:uwearis/features/widgets/agent/assistant_action_card.dart';
 import 'package:uwearis/features/widgets/agent/assistant_attachment_strip.dart';
+import 'package:uwearis/features/widgets/agent/assistant_garment_draft_tile.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
 import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/wardrobe_nav_bar.dart';
@@ -880,6 +884,25 @@ void main() {
       }, backend);
     });
 
+    testWidgets('outfits sent as separate cards share one row, each once', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        const weekend = AssistantOutfit(id: 410, groupId: 253, name: 'Weekend');
+        const office = AssistantOutfit(id: 411, groupId: 254, name: 'Office');
+        storeReply(const [
+          AssistantOutfitsCard([weekend]),
+          AssistantOutfitsCard([office, weekend]),
+        ]);
+        await pumpAssistant(tester);
+        expect(find.byType(OutfitCard), findsNWidgets(2));
+        final first = tester.getRect(find.byType(OutfitCard).at(0));
+        final second = tester.getRect(find.byType(OutfitCard).at(1));
+        expect(second.top, first.top);
+        expect(second.left, greaterThan(first.right));
+      }, backend);
+    });
+
     testWidgets('an outfit no longer saved says so when tapped', (
       tester,
     ) async {
@@ -1058,6 +1081,200 @@ void main() {
     });
   });
 
+  group('an analysed photo', () {
+    const ready = AssistantGarmentDraft(
+      id: 70,
+      status: AssistantGarmentDraftStatus.ready,
+      name: 'Blue Oxford Shirt',
+      category: 'Top',
+    );
+
+    void storeDraft(AssistantGarmentDraft draft) {
+      fake.conversations.add(const AssistantConversation(id: 5));
+      fake.stored[5] = [
+        assistantMessage(1, AssistantRole.user, text: 'Add this'),
+        assistantActionMessage(
+          2,
+          assistantAction(
+            30,
+            kind: AssistantActionKind.analyzeGarmentPhoto,
+            status: AssistantActionStatus.succeeded,
+          ),
+          resultCards: [AssistantGarmentDraftCard(draft)],
+        ),
+      ];
+    }
+
+    testWidgets('its analysis asks for AI consent first', (tester) async {
+      UserAcknowledgement.debugGrantedOverride = null;
+      SharedPreferences.setMockInitialValues({});
+      addTearDown(() => UserAcknowledgement.debugGrantedOverride = true);
+      await http.runWithClient(() async {
+        fake.conversations.add(const AssistantConversation(id: 5));
+        fake.stored[5] = [
+          assistantMessage(1, AssistantRole.user, text: 'Add this'),
+          assistantActionMessage(
+            2,
+            assistantAction(30, kind: AssistantActionKind.analyzeGarmentPhoto),
+          ),
+        ];
+        await pumpAssistant(tester);
+        await tester.tap(find.byKey(AssistantActionCard.confirmKey));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).aiConsentDecline,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(fake.confirms, isEmpty);
+      }, backend);
+    });
+
+    testWidgets('a price that changed is not charged: it says so and the card '
+        'shows the new one', (tester) async {
+      await http.runWithClient(() async {
+        fake.conversations.add(const AssistantConversation(id: 5));
+        void store(int points) => fake.stored[5] = [
+          assistantMessage(1, AssistantRole.user, text: 'Add this'),
+          assistantActionMessage(
+            2,
+            assistantAction(
+              30,
+              kind: AssistantActionKind.analyzeGarmentPhoto,
+              points: points,
+            ),
+          ),
+        ];
+        store(0);
+        fake.onConfirm = (_, _) async {
+          store(2);
+          throw assistantApiError(409, 'ASSISTANT_ACTION_COST_CHANGED');
+        };
+        await pumpAssistant(tester);
+        expect(find.text('Free'), findsOneWidget);
+        await tester.tap(find.byKey(AssistantActionCard.confirmKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Uses 2 points'), findsOneWidget);
+        expect(find.textContaining('The price has changed'), findsOneWidget);
+        expect(find.byKey(AssistantActionCard.confirmKey), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('Check & Add opens Garment Details with the analysis, and '
+        'nothing is added by it', (tester) async {
+      await http.runWithClient(
+        () async {
+          storeDraft(ready);
+          fake.onGetDraft = (_) async => const AssistantGarmentDraftDetail(
+            draft: AssistantGarmentDraft(
+              id: 70,
+              status: AssistantGarmentDraftStatus.ready,
+              image: AssistantImage(url: 'https://cdn.test/cut.webp'),
+            ),
+            metadata: {'category': 'Top', 'brand': 'Acme'},
+            analysisToken: 'an-1',
+          );
+          await pumpAssistant(tester);
+          expect(find.text('Blue Oxford Shirt'), findsOneWidget);
+          expect(find.text('Not in your closet yet'), findsOneWidget);
+          final tempDir = Directory.systemTemp.createTempSync('uwearis_draft');
+          addTearDown(() => tempDir.deleteSync(recursive: true));
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (_) async => tempDir.path,
+          );
+          await tester.runAsync(() async {
+            await tester.tap(find.text('Check & Add'));
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+          });
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          final page = tester.widget<GarmentDetailsPage>(
+            find.byType(GarmentDetailsPage),
+          );
+          expect(page.assistantDraftId, 70);
+          expect(page.analysisToken, 'an-1');
+          expect(page.initialAnalysisData, {
+            'category': 'Top',
+            'brand': 'Acme',
+          });
+          expect(page.initialGarment.id, isNull);
+        },
+        () => MockClient((request) async {
+          if (request.url.host == 'cdn.test') {
+            return http.Response.bytes([1, 2, 3], 200);
+          }
+          return jsonResponse(envelope(null));
+        }),
+      );
+    });
+
+    testWidgets('an expired one says so and offers nothing', (tester) async {
+      await http.runWithClient(() async {
+        storeDraft(ready);
+        fake.onGetDraft = (_) async =>
+            throw assistantApiError(410, 'ASSISTANT_GARMENT_DRAFT_EXPIRED');
+        await pumpAssistant(tester);
+        await tester.tap(find.text('Check & Add'));
+        await tester.pumpAndSettle();
+        expect(find.byType(GarmentDetailsPage), findsNothing);
+        expect(find.text('Check & Add'), findsNothing);
+        expect(find.textContaining('has expired'), findsWidgets);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      }, backend);
+    });
+
+    testWidgets('one already added opens its garment', (tester) async {
+      await http.runWithClient(() async {
+        storeDraft(
+          const AssistantGarmentDraft(
+            id: 70,
+            status: AssistantGarmentDraftStatus.added,
+            garmentId: 1,
+          ),
+        );
+        await pumpAssistant(tester);
+        expect(find.text('Added to your closet'), findsOneWidget);
+        expect(find.text('Check & Add'), findsNothing);
+        expect(find.text('View Item'), findsOneWidget);
+      }, backend);
+    });
+
+    for (final c in layoutCases) {
+      testWidgets('its card: ${describeCase(c)}', (tester) async {
+        applyLayoutCase(tester, c);
+        await pumpApp(
+          tester,
+          Scaffold(
+            body: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                AssistantGarmentDraftTile(
+                  draft: const AssistantGarmentDraft(
+                    id: 70,
+                    status: AssistantGarmentDraftStatus.ready,
+                    name: 'Embroidered Sweatshirt',
+                    category: 'Accessory',
+                    image: AssistantImage(url: '/tmp/none.png'),
+                  ),
+                  onReview: () {},
+                  onOpenGarment: (_) {},
+                ),
+              ],
+            ),
+          ),
+        );
+        final tile = find.byType(AssistantGarmentDraftTile);
+        final name = find.text('Embroidered Sweatshirt');
+        expectWithin(tester, name, tile);
+        expectNoBrokenWords(tester, name);
+        expectWithin(tester, find.byType(PillButton), tile);
+      });
+    }
+  });
+
   group('canOpenAssistantScreen', () {
     final now = DateTime(2026, 12, 26, 9);
 
@@ -1181,37 +1398,51 @@ void main() {
       }, backend);
     });
 
-    testWidgets('a message with a photo is not sent without it: it says so '
-        'and keeps both, and goes once it is removed', (tester) async {
+    testWidgets('a photo is uploaded only when its message is sent, and the '
+        'sent one opens full screen', (tester) async {
       await http.runWithClient(() async {
-        var sends = 0;
-        fake.onSend = (_, _) {
-          sends++;
-          return const Stream.empty();
-        };
+        fake.onSend = (_, _) => Stream.fromIterable(const [
+          _reply,
+          AssistantTextDelta('Nice.'),
+          AssistantMessageEnd(
+            messageId: 11,
+            status: AssistantMessageStatus.complete,
+          ),
+        ]);
         await pumpAssistant(tester);
         await addPhoto(tester);
-        requests.clear();
-        await send(tester, 'Add this to my closet');
-        expect(sends, 0);
-        expect(requests, isEmpty);
-        expect(
-          find.text(
-            "Photos can't be sent yet. Remove them to send your message.",
-          ),
-          findsOneWidget,
-        );
-        expect(typed(tester), 'Add this to my closet');
-        expect(removeButtons(), findsOneWidget);
-        await tester.pump(const Duration(seconds: 5));
+        expect(fake.uploads, isEmpty);
+        await send(tester, 'Does this suit me?');
         await tester.pumpAndSettle();
+        expect(fake.uploads, ['/tmp/picked.jpg']);
+        expect(fake.sentAttachments.single.single.toJson(), {
+          'type': 'image',
+          'id': 1,
+        });
+        expect(find.byType(AssistantAttachmentStrip), findsNothing);
 
-        await tester.tap(removeButtons());
+        await tester.tap(find.byType(AssistantAttachmentThumbnail));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Send'));
-        await tester.pump();
-        await tester.pump();
-        expect(sends, 1);
+        expect(find.byType(InteractiveViewer), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('a photo the backend refuses offers Edit message, not Retry', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        fake.onUpload = (_, _) async =>
+            throw assistantApiError(422, 'ASSISTANT_IMAGE_INVALID');
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await send(tester, 'Does this suit me?');
+        await tester.pumpAndSettle();
+        expect(find.textContaining("One of the photos can't"), findsOneWidget);
+        expect(find.text('Retry'), findsNothing);
+        await tester.tap(find.text('Edit message'));
+        await tester.pumpAndSettle();
+        expect(typed(tester), 'Does this suit me?');
+        expect(removeButtons(), findsOneWidget);
       }, backend);
     });
 

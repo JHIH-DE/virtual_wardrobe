@@ -124,6 +124,80 @@ void main() {
       expect(read().freeLeftToday, 8);
     });
 
+    group('photos', () {
+      const first = AssistantPhotoAttachment('/tmp/a.jpg');
+      const second = AssistantPhotoAttachment('/tmp/b.jpg');
+
+      setUp(() {
+        fake.onSend = (_, _) =>
+            Stream.fromIterable(const [assistantStart, assistantEnd]);
+      });
+
+      test('are uploaded before the message, which carries their ids in '
+          'order', () async {
+        await notifier().ensureLoaded();
+        final sending = notifier().sendMessage(
+          'Which one?',
+          attachments: const [
+            first,
+            AssistantGarmentAttachment(AssistantGarment(id: 12)),
+            second,
+          ],
+        );
+        expect(read().messages.single.attachments.first, first);
+        expect(read().replying, isTrue);
+        await sending;
+        expect(fake.uploads, ['/tmp/a.jpg', '/tmp/b.jpg']);
+        expect(fake.sentAttachments.single.map((a) => a.toJson()), [
+          {'type': 'image', 'id': 1},
+          {'type': 'garment', 'id': 12},
+          {'type': 'image', 'id': 2},
+        ]);
+      });
+
+      test('one that fails stops the message; Retry uploads only that '
+          'one', () async {
+        fake.onUpload = (n, path) async => n == 2
+            ? throw Exception('PUT failed')
+            : AssistantPhotoAttachment.uploaded(id: n, path: path);
+        await notifier().ensureLoaded();
+        await notifier().sendMessage(
+          'Which one?',
+          attachments: const [first, second],
+        );
+        expect(fake.sends, isEmpty);
+        expect(fake.created, isEmpty);
+        final failed = read().messages.single;
+        expect(failed.status, AssistantMessageStatus.failed);
+        expect(notifier().canResendAttachments(failed), isTrue);
+
+        await notifier().retryMessage(failed);
+        expect(fake.uploads, ['/tmp/a.jpg', '/tmp/b.jpg', '/tmp/b.jpg']);
+        expect(fake.sentAttachments.single.map((a) => a.toJson()?['id']), [
+          1,
+          3,
+        ]);
+      });
+
+      test('Stop during the upload sends nothing', () async {
+        final upload = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (_, _) => upload.future;
+        await notifier().ensureLoaded();
+        final sending = notifier().sendMessage(
+          'Which one?',
+          attachments: const [first],
+        );
+        await pumpEventQueue();
+        await notifier().stopReply();
+        upload.complete(const AssistantPhotoAttachment.uploaded(id: 1));
+        await sending;
+        await pumpEventQueue();
+        expect(fake.sends, isEmpty);
+        expect(read().replying, isFalse);
+        expect(read().messages.single.status, AssistantMessageStatus.failed);
+      });
+    });
+
     test('attachments show at once, and Retry sends them again', () async {
       const shirt = AssistantGarmentAttachment(AssistantGarment(id: 12));
       fake.onSend = (n, _) => n == 1

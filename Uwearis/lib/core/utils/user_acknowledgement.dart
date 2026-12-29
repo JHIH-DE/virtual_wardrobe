@@ -9,7 +9,7 @@ import '../services/auth_storage.dart';
 class UserAcknowledgement {
   /// Photos and details going to the third-party AI service (App Review
   /// 5.1.2(i)); re-ask when `AppConfig.aiProviderName` changes.
-  static const aiConsent = UserAcknowledgement._('ai_consent', 2);
+  static const aiConsent = UserAcknowledgement._('ai_consent', 3);
 
   /// Meets `AppConfig.minimumAge` and adds only photos of themselves as
   /// face/body reference photos.

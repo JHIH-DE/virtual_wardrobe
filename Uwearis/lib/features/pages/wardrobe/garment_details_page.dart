@@ -21,6 +21,7 @@ import '../../../core/utils/original_photo_cache.dart';
 import '../../../core/utils/auto_save_controller.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/signed_url.dart';
+import '../../../data/assistant.dart';
 import '../../../data/bag_details.dart';
 import '../../../data/closet_analysis.dart';
 import '../../../data/garment.dart';
@@ -62,12 +63,20 @@ import '../../widgets/garment/closet_match_sheet.dart';
 import '../../widgets/garment/garment_detail_dialog.dart';
 import '../../widgets/garment/garment_image.dart';
 import '../../widgets/garment/garment_share_sheet.dart';
+import 'assistant_page.dart';
 import 'create_outfit_page.dart';
 import 'garment_outfits_page.dart';
 import '../../widgets/common/app_svg_icon.dart';
 import '../../widgets/common/swatch_dot.dart';
 
-enum _GarmentMenuAction { rename, viewOriginalPhoto, reanalyze, share, delete }
+enum _GarmentMenuAction {
+  rename,
+  viewOriginalPhoto,
+  reanalyze,
+  askAssistant,
+  share,
+  delete,
+}
 
 /// The editable form as shown: text fields as typed (untrimmed), pickers as
 /// picked. Add mode compares it with what the page opened with to gate Add
@@ -99,11 +108,20 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
   /// backend keeps the original photo.
   final String? analysisToken;
 
+  /// Add mode: the assistant's analysed photo being added.
+  final int? assistantDraftId;
+
+  /// Ask Uwearis when the assistant opened this page: it closes back to that
+  /// assistant with the garment. Null opens the assistant over it.
+  final ValueChanged<AssistantAttachment>? onAskAssistant;
+
   const GarmentDetailsPage({
     super.key,
     required this.initialGarment,
     this.initialAnalysisData,
     this.analysisToken,
+    this.assistantDraftId,
+    this.onAskAssistant,
   });
 
   /// Opens an existing garment. Edits auto-save and sync garmentsProvider
@@ -115,12 +133,16 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
     WidgetRef ref,
     Garment garment, {
     bool announceDelete = false,
+    ValueChanged<AssistantAttachment>? onAskAssistant,
   }) async {
     final garments = ref.read(garmentsProvider.notifier);
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => GarmentDetailsPage(initialGarment: garment),
+        builder: (_) => GarmentDetailsPage(
+          initialGarment: garment,
+          onAskAssistant: onAskAssistant,
+        ),
       ),
     );
     if (result != 'deleted' || garment.id == null) return false;
@@ -143,6 +165,7 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
     WidgetRef ref,
     int garmentId, {
     required VoidCallback onUnavailable,
+    ValueChanged<AssistantAttachment>? onAskAssistant,
   }) async {
     final l10n = AppLocalizations.of(context);
     try {
@@ -158,7 +181,13 @@ class GarmentDetailsPage extends ConsumerStatefulWidget {
         onUnavailable();
         return;
       }
-      await open(context, ref, garment, announceDelete: true);
+      await open(
+        context,
+        ref,
+        garment,
+        announceDelete: true,
+        onAskAssistant: onAskAssistant,
+      );
     } on AuthExpiredException {
       if (context.mounted) await AuthExpiredHandler.handle(context);
     } on SessionChangedException {
@@ -574,12 +603,29 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
       case _GarmentMenuAction.reanalyze:
         _reanalyzeGarment();
         break;
+      case _GarmentMenuAction.askAssistant:
+        _askAssistant();
+        break;
       case _GarmentMenuAction.share:
         _shareGarment();
         break;
       case _GarmentMenuAction.delete:
         _handleDelete();
         break;
+    }
+  }
+
+  Future<void> _askAssistant() async {
+    if (_isAddMode || _editingGarment == null) return;
+    final onAsk = widget.onAskAssistant;
+    if (onAsk == null) {
+      AssistantPage.ask(
+        context,
+        AssistantGarmentAttachment.of(_editingGarment!),
+      );
+    } else if (await _leave()) {
+      // Read after the last edits were saved.
+      onAsk(AssistantGarmentAttachment.of(_editingGarment!));
     }
   }
 
@@ -739,8 +785,9 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     return choice == SaveChangesChoice.discard;
   }
 
-  Future<void> _leave() async {
-    if (_leaving) return;
+  /// Whether it closed the page.
+  Future<bool> _leave() async {
+    if (_leaving || ModalRoute.of(context)?.isCurrent != true) return false;
     _leaving = true;
     try {
       final canLeave = _isAddMode
@@ -751,7 +798,9 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
               onFlushingChanged: (saving) =>
                   setState(() => _savingBeforeLeave = saving),
             );
-      if (canLeave && mounted) Navigator.pop(context);
+      if (!canLeave || !mounted) return false;
+      Navigator.pop(context);
+      return true;
     } finally {
       _leaving = false;
     }
@@ -784,6 +833,12 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
                 icon: Icons.auto_awesome_outlined,
                 label: _l10n.reanalyze,
               ),
+              if (AssistantPage.canAsk)
+                AppPopupMenu.item(
+                  value: _GarmentMenuAction.askAssistant,
+                  icon: Icons.chat_bubble_outline,
+                  label: _l10n.assistantAskUwearis,
+                ),
               AppPopupMenu.item(
                 value: _GarmentMenuAction.share,
                 icon: Icons.share_outlined,
@@ -2291,6 +2346,7 @@ class _GarmentDetailsPageState extends ConsumerState<GarmentDetailsPage> {
     _imagePathOrUrl!,
     describe: _describeUploadedGarment,
     analysisToken: _analysisToken,
+    assistantDraftId: widget.assistantDraftId,
   );
 
   /// What `complete` sends for [init]'s upload: the form as it is then.

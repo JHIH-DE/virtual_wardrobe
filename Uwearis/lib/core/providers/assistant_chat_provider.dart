@@ -410,13 +410,16 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     await sendMessage(question.text, attachments: question.attachments);
   }
 
-  /// Whether everything sent with [message] (or with the question it
-  /// replies to) still exists: the backend refuses it otherwise.
+  /// Whether nothing sent with [message] (or with the question it replies
+  /// to) is known to be gone: the backend refuses it otherwise.
   bool canResendAttachments(AssistantMessage message) {
     final question = message.role == AssistantRole.user
         ? message
         : _questionOf(message);
-    return question?.attachments.every((a) => a.toJson() != null) ?? true;
+    return question?.attachments.every(
+          (a) => a is! AssistantDeletedAttachment,
+        ) ??
+        true;
   }
 
   /// The question of a failed [message], to be written again. One the backend
@@ -492,6 +495,20 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     var busyRetried = false;
     final device = await readDeviceContext();
     if (!_isCurrent(epoch)) return;
+    if (local.attachments.any(_needsUpload)) {
+      final (uploaded, error) = await _uploadPhotos(local);
+      if (error is SessionChangedException || !_isCurrent(epoch)) return;
+      local = uploaded;
+      if (error != null) {
+        _failSend(local, error);
+        return;
+      }
+      state = state.copyWith(
+        messages: [
+          for (final m in state.messages) m.id == local.id ? local : m,
+        ],
+      );
+    }
     while (true) {
       try {
         if (conversationId == null) {
@@ -546,6 +563,38 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
         return;
       }
     }
+  }
+
+  static bool _needsUpload(AssistantAttachment a) =>
+      a is AssistantPhotoAttachment && a.id == null;
+
+  /// Uploads [message]'s new photos. A photo that got through keeps its id
+  /// even when another one failed (the error), so Retry doesn't send it
+  /// again.
+  Future<(AssistantMessage, Object?)> _uploadPhotos(
+    AssistantMessage message,
+  ) async {
+    Object? error;
+    final attachments = await Future.wait([
+      for (final a in message.attachments)
+        if (a is AssistantPhotoAttachment && a.id == null)
+          () async {
+            try {
+              return await service().uploadPhoto(a.path!);
+            } catch (e) {
+              // A session's end or expiry decides what happens next.
+              if (error == null ||
+                  e is SessionChangedException ||
+                  e is AuthExpiredException) {
+                error = e;
+              }
+              return a;
+            }
+          }()
+        else
+          Future<AssistantAttachment>.value(a),
+    ]);
+    return (message.copyWith(attachments: attachments), error);
   }
 
   static bool _isTransport(Object e) =>
@@ -961,6 +1010,31 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     }());
   }
 
+  Future<AssistantGarmentDraftDetail> readGarmentDraft(int draftId) =>
+      service().getGarmentDraft(draftId);
+
+  /// Updates [draft] wherever the conversation shows it.
+  void applyGarmentDraft(AssistantGarmentDraft draft) {
+    List<AssistantCard> patch(List<AssistantCard> cards) => [
+      for (final c in cards)
+        switch (c) {
+          AssistantGarmentDraftCard() when c.draft.id == draft.id =>
+            AssistantGarmentDraftCard(draft),
+          AssistantPendingActionCard() => AssistantPendingActionCard(
+            action: c.action,
+            resultCards: patch(c.resultCards),
+          ),
+          _ => c,
+        },
+    ];
+    state = state.copyWith(
+      messages: [
+        for (final m in state.messages)
+          m.cards.isEmpty ? m : m.copyWith(cards: patch(m.cards)),
+      ],
+    );
+  }
+
   /// Refreshes what a succeeded action changed. Points refresh on their own
   /// ([AssistantService.confirmAction]).
   void _refreshAfter(AssistantAction action) {
@@ -1009,7 +1083,10 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
         if (ref.exists(garmentsProvider)) {
           unawaited(ref.read(garmentsProvider.notifier).refresh());
         }
-      case AssistantActionKind.outfitAdvice || null:
+      // An analysed photo changes nothing until the user adds it.
+      case AssistantActionKind.outfitAdvice ||
+          AssistantActionKind.analyzeGarmentPhoto ||
+          null:
         break;
     }
   }

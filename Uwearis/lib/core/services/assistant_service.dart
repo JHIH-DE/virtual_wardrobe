@@ -139,6 +139,65 @@ class AssistantService with BaseService {
     );
   }
 
+  static const imageNotFound = 'ASSISTANT_IMAGE_NOT_FOUND';
+
+  /// Uploads a photo about to be sent: init → PUT → complete, all in the
+  /// session it started in. Free, and nothing is analysed. One that never
+  /// goes out in a message is cleaned up by the backend.
+  Future<AssistantPhotoAttachment> uploadPhoto(String localPath) async {
+    debugLog('--- uploadPhoto ---');
+    final ensureSession = sessionGuard();
+    final initRes = await withAuth(
+      (token) => http
+          .post(
+            Uri.parse('$_baseUrl/images/init-upload'),
+            headers: authHeaders(token),
+            body: jsonEncode({'content_type': 'image/jpeg'}),
+          )
+          .timeout(_timeout),
+    );
+    final init = InitUploadResult.fromJson(
+      _data(initRes, op: 'initAssistantImage'),
+    );
+    ensureSession();
+    await putJpegToSignedUrl(init.uploadUrl, localPath);
+    ensureSession();
+    // Safe to resend: the backend answers the same object with the same image.
+    final res = await withAuth(
+      (token) => http
+          .post(
+            Uri.parse('$_baseUrl/images/complete'),
+            headers: authHeaders(token),
+            body: jsonEncode({'object_name': init.objectName}),
+          )
+          .timeout(const Duration(seconds: 30)),
+      retryOnTimeout: true,
+    );
+    final photo = AssistantPhotoAttachment.fromJson(
+      _data(res, op: 'completeAssistantImage'),
+      path: localPath,
+    );
+    if (photo == null) throw _invalid(res);
+    return photo;
+  }
+
+  static const garmentDraftNotFound = 'ASSISTANT_GARMENT_DRAFT_NOT_FOUND';
+  static const garmentDraftExpired = 'ASSISTANT_GARMENT_DRAFT_EXPIRED';
+
+  Future<AssistantGarmentDraftDetail> getGarmentDraft(int draftId) async {
+    debugLog('--- getGarmentDraft: draft=$draftId ---');
+    final uri = Uri.parse('$_baseUrl/garment-drafts/$draftId');
+    final res = await withAuth(
+      (token) => http.get(uri, headers: authHeaders(token)).timeout(_timeout),
+      retryOnTimeout: true,
+    );
+    final detail = AssistantGarmentDraftDetail.fromJson(
+      _data(res, op: 'getGarmentDraft'),
+    );
+    if (detail == null) throw _invalid(res);
+    return detail;
+  }
+
   /// Sends one message and streams the reply.
   ///
   /// [clientMessageId] is one per message: a resend of the same message

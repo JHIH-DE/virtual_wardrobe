@@ -1623,6 +1623,24 @@ abstract class AppLocalizations {
   /// **'Add to message'**
   String get assistantAddToMessage;
 
+  /// No description provided for @assistantViewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View details'**
+  String get assistantViewDetails;
+
+  /// No description provided for @assistantAskUwearis.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Uwearis'**
+  String get assistantAskUwearis;
+
+  /// No description provided for @assistantAlreadyAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Already added to your message.'**
+  String get assistantAlreadyAttached;
+
   /// No description provided for @assistantAttachPhotos.
   ///
   /// In en, this message translates to:
@@ -1677,11 +1695,41 @@ abstract class AppLocalizations {
   /// **'Something you attached no longer exists, so this wasn\'t sent.'**
   String get assistantAttachmentUnavailable;
 
-  /// No description provided for @assistantPhotosNotSendable.
+  /// No description provided for @assistantPhotoInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Photos can\'t be sent yet. Remove them to send your message.'**
-  String get assistantPhotosNotSendable;
+  /// **'One of the photos can\'t be used: it\'s too large or not a supported format. Edit the message to replace it.'**
+  String get assistantPhotoInvalid;
+
+  /// No description provided for @assistantActionCostChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The price has changed and nothing was charged. Check it and confirm again.'**
+  String get assistantActionCostChanged;
+
+  /// No description provided for @assistantDraftNotAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in your closet yet'**
+  String get assistantDraftNotAdded;
+
+  /// No description provided for @assistantDraftAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your closet'**
+  String get assistantDraftAdded;
+
+  /// No description provided for @assistantDraftExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This analysis has expired. Send the photo again to add it.'**
+  String get assistantDraftExpired;
+
+  /// No description provided for @assistantDraftReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Check & Add'**
+  String get assistantDraftReview;
 
   /// No description provided for @assistantAttachmentLimit.
   ///
@@ -4362,7 +4410,7 @@ abstract class AppLocalizations {
   /// {provider} is AppConfig.aiProviderName
   ///
   /// In en, this message translates to:
-  /// **'To analyze your clothing, create try-on images, plan outfits and answer you in the assistant, Uwearis sends the photos you add (clothing, body and face reference photos, and Match a Look photos), the messages you send to the assistant, and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently {provider}) for processing. You can delete your photos or your account in the app at any time.'**
+  /// **'To analyze your clothing, create try-on images, plan outfits and answer you in the assistant, Uwearis sends the photos you add (clothing, body and face reference photos, Match a Look photos, and photos you send to the assistant), the messages you send to the assistant, and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently {provider}) for processing. You can delete your photos or your account in the app at any time.'**
   String aiConsentBody(String provider);
 
   /// No description provided for @aiConsentAgree.

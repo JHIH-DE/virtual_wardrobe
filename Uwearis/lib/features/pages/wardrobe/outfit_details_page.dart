@@ -25,6 +25,7 @@ import '../../../core/utils/image_cache_bust.dart';
 import '../../../core/utils/outfit_garments.dart';
 import '../../../core/utils/remaining_points.dart';
 import '../../../core/utils/try_on_request.dart';
+import '../../../data/assistant.dart';
 import '../../../data/daily_outfit_pin.dart';
 import '../../../data/garment.dart';
 import '../../../data/outfit.dart';
@@ -61,9 +62,10 @@ import '../../widgets/outfit/outfit_share_sheet.dart';
 import '../../widgets/outfit/outfit_tag_row.dart';
 import '../../widgets/outfit/outfit_tags_sheet.dart';
 import '../../widgets/outfit/outfit_title.dart';
+import 'assistant_page.dart';
 import 'create_outfit_page.dart';
 
-enum _OutfitMenuAction { rename, share, delete }
+enum _OutfitMenuAction { rename, askAssistant, share, delete }
 
 enum _VersionMenuAction { wearOnDay, setCover, move, tryOn, delete }
 
@@ -86,6 +88,9 @@ class OutfitDetailsPage extends ConsumerStatefulWidget {
   /// "+ New Version".
   final bool showEditOutfitWhenSaved;
 
+  /// As `GarmentDetailsPage.onAskAssistant`, with the version shown.
+  final ValueChanged<AssistantAttachment>? onAskAssistant;
+
   const OutfitDetailsPage({
     super.key,
     required this.outfit,
@@ -93,6 +98,7 @@ class OutfitDetailsPage extends ConsumerStatefulWidget {
     this.versionFilter,
     this.isNew = false,
     this.showEditOutfitWhenSaved = true,
+    this.onAskAssistant,
   });
 
   @override
@@ -359,6 +365,16 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
           icon: Icons.edit_outlined,
           label: _l10n.rename,
         ),
+      // Only a `general` version can be attached.
+      if (AssistantPage.canAsk &&
+          _isSaved &&
+          !_isRegenerating &&
+          _current.groupType == OutfitGroupType.general)
+        AppPopupMenu.item(
+          value: _OutfitMenuAction.askAssistant,
+          icon: Icons.chat_bubble_outline,
+          label: _l10n.assistantAskUwearis,
+        ),
       // The share card is built around the try-on photo.
       if (!_isRegenerating && _current.imageUrl.isNotEmpty)
         AppPopupMenu.item(
@@ -394,12 +410,26 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       case _OutfitMenuAction.rename:
         _showRenameDialog();
         break;
+      case _OutfitMenuAction.askAssistant:
+        _askAssistant();
+        break;
       case _OutfitMenuAction.share:
         _shareOutfit();
         break;
       case _OutfitMenuAction.delete:
         _deleteOutfit();
         break;
+    }
+  }
+
+  void _askAssistant() {
+    final attachment = AssistantOutfitAttachment.of(_current, title: _title);
+    final onAsk = widget.onAskAssistant;
+    if (onAsk == null) {
+      AssistantPage.ask(context, attachment);
+    } else if (ModalRoute.of(context)?.isCurrent ?? false) {
+      Navigator.pop(context);
+      onAsk(attachment);
     }
   }
 
@@ -811,7 +841,11 @@ class _OutfitDetailsPageState extends ConsumerState<OutfitDetailsPage> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => OutfitDetailsPage(outfit: moved, group: group),
+          builder: (_) => OutfitDetailsPage(
+            outfit: moved,
+            group: group,
+            onAskAssistant: widget.onAskAssistant,
+          ),
         ),
       );
       return;
