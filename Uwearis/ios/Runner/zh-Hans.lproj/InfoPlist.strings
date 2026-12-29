@@ -2,3 +2,5 @@
 "NSPhotoLibraryUsageDescription" = "Uwearis 会访问你所选的照片，让你将衣物加入衣橱、设置个人头像、选择想用 Match a Look 搭配的穿搭，以及选择用来生成虚拟试穿图的身形与脸部参考照。";
 "NSPhotoLibraryAddUsageDescription" = "当你分享穿搭或衣物图片并选择“存储图像”时，Uwearis 会将图片存到你的照片图库。";
 "NSLocationWhenInUseUsageDescription" = "Uwearis 会使用你的位置显示当地天气，并推荐合适的穿搭。";
+"NSMicrophoneUsageDescription" = "当你点麦克风、用说的输入消息给助理时，Uwearis 会使用麦克风。";
+"NSSpeechRecognitionUsageDescription" = "Uwearis 会使用语音识别，将你对助理说的话转成文字。你的语音可能会发送给 Apple 进行识别。";

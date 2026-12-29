@@ -151,7 +151,7 @@ void main() {
   });
 
   testWidgets('send shows only once there is text; the mic (debug builds) is '
-      'always there and says voice input is coming soon', (tester) async {
+      'always there', (tester) async {
     await http.runWithClient(() async {
       await pumpAssistant(tester, const []);
       expect(find.byTooltip('Voice input'), findsOneWidget);
@@ -169,11 +169,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '');
       await tester.pumpAndSettle();
       expect(find.byTooltip('Send'), findsNothing);
-
-      await tester.tap(find.byTooltip('Voice input'));
-      await tester.pump();
-      expect(find.text('Voice input is coming soon.'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
+      expect(find.byTooltip('Voice input'), findsOneWidget);
     }, () => _backend);
   });
 

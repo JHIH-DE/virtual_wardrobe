@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:image_picker/image_picker.dart' show ImageSource;
 import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 
@@ -19,6 +20,7 @@ import '../../../core/providers/points_provider.dart';
 import '../../../core/services/auth_handler.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/route_observer.dart';
+import '../../../core/utils/voice_dictation.dart';
 import '../../../data/assistant.dart';
 import '../../../data/garment.dart';
 import '../../../data/points.dart';
@@ -39,6 +41,7 @@ import '../../widgets/common/app_tool_bar.dart';
 import '../../widgets/common/cards/app_list_card.dart';
 import '../../widgets/common/nav_bar_tab.dart';
 import '../../widgets/common/overlays/ai_consent_dialog.dart';
+import '../../widgets/common/overlays/app_dialog.dart';
 import '../../widgets/common/overlays/app_snack_bar.dart';
 import '../../widgets/common/overlays/photo_source_dialog.dart';
 import '../../widgets/common/section_title.dart';
@@ -76,6 +79,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   static const _maxAttachments = AssistantChatNotifier.maxAttachments;
 
   final _inputController = TextEditingController();
+  late final _voice = VoiceDictation(
+    controller: _inputController,
+    maxLength: AssistantChatNotifier.maxMessageLength,
+    onProblem: _showVoiceProblem,
+  );
 
   // Attached to the message being written.
   List<AssistantAttachment> _attachments = const [];
@@ -131,6 +139,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       WidgetsBinding.instance.removeObserver(this);
       _agentStatus.setAssistantVisible(false);
     }
+    _voice.dispose();
     _inputController.dispose();
     super.dispose();
   }
@@ -138,7 +147,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   // A page opened from a card covers the assistant: a reply or action that
   // ends meanwhile is news again.
   @override
-  void didPushNext() => _agentStatus.setAssistantVisible(false);
+  void didPushNext() {
+    _voice.cancel();
+    _agentStatus.setAssistantVisible(false);
+  }
 
   @override
   void didPopNext() => _agentStatus.setAssistantVisible(true);
@@ -146,6 +158,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   /// A reply cut off while the app was in the background is stored by then.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _voice.cancel();
     if (state == AppLifecycleState.resumed) {
       ref.read(assistantChatProvider.notifier)
         ..clearPause()
@@ -188,31 +201,32 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
             if (_chatEnabled)
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: constraints.maxHeight),
-                child: AssistantInputBar(
-                  controller: _inputController,
-                  maxLength: AssistantChatNotifier.maxMessageLength,
-                  replying: chat.replying,
-                  enabled: !chat.disabled,
-                  caption: _inputCaption(chat),
-                  attachments: _attachments,
-                  onAddAttachment: AppConfig.enableAssistantAttachments
-                      ? _addAttachment
-                      : null,
-                  onRemoveAttachment: (attachment) => setState(
-                    () => _attachments = [
-                      for (final a in _attachments)
-                        if (!identical(a, attachment)) a,
-                    ],
+                child: ListenableBuilder(
+                  listenable: _voice,
+                  builder: (context, _) => AssistantInputBar(
+                    controller: _inputController,
+                    maxLength: AssistantChatNotifier.maxMessageLength,
+                    replying: chat.replying,
+                    enabled: !chat.disabled,
+                    caption: _inputCaption(chat),
+                    attachments: _attachments,
+                    onAddAttachment: AppConfig.enableAssistantAttachments
+                        ? _addAttachment
+                        : null,
+                    onRemoveAttachment: (attachment) => setState(
+                      () => _attachments = [
+                        for (final a in _attachments)
+                          if (!identical(a, attachment)) a,
+                      ],
+                    ),
+                    onSend: _sendMessage,
+                    onStop: () =>
+                        ref.read(assistantChatProvider.notifier).stopReply(),
+                    listening: _voice.active,
+                    onVoice: AppConfig.enableAssistantVoice
+                        ? () => _voice.toggle(Localizations.localeOf(context))
+                        : null,
                   ),
-                  onSend: _sendMessage,
-                  onStop: () =>
-                      ref.read(assistantChatProvider.notifier).stopReply(),
-                  onVoice: AppConfig.enableAssistantVoicePreview
-                      ? () => showAppSnackBar(
-                          context,
-                          _l10n.assistantVoiceComingSoon,
-                        )
-                      : null,
                 ),
               ),
           ],
@@ -726,6 +740,29 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     }
   }
 
+  Future<void> _showVoiceProblem(VoiceDictationProblem problem) async {
+    if (!mounted) return;
+    if (problem != VoiceDictationProblem.permissionDenied) {
+      showAppSnackBar(context, switch (problem) {
+        VoiceDictationProblem.unavailable => _l10n.assistantVoiceUnavailable,
+        VoiceDictationProblem.noConnection => _l10n.errorNoConnection,
+        VoiceDictationProblem.notHeard => _l10n.assistantVoiceNotHeard,
+        _ => _l10n.assistantVoiceFailed,
+      });
+      return;
+    }
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppDialog(
+        title: _l10n.assistantVoicePermissionTitle,
+        body: _l10n.assistantVoicePermissionBody,
+        primaryLabel: _l10n.openSettings,
+        onPrimary: () => Navigator.pop(dialogContext, true),
+      ),
+    );
+    if (open == true) await Geolocator.openAppSettings();
+  }
+
   /// Only puts it in the message being written: nothing is uploaded, analysed
   /// or charged.
   Future<void> _addAttachment() async {
@@ -735,6 +772,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       return;
     }
     _addingAttachment = true;
+    _voice.stop();
     try {
       final source = await showAssistantAttachmentSheet(
         context,
@@ -844,6 +882,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   }
 
   void _sendMessage() {
+    _voice.cancel();
     final text = _inputController.text;
     if (text.trim().isEmpty) return;
     final attachments = _attachments;

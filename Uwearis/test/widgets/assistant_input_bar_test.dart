@@ -46,6 +46,7 @@ void main() {
     ValueChanged<AssistantAttachment>? onRemove,
     VoidCallback? onAdd,
     bool enabled = true,
+    bool listening = false,
     String text = '',
   }) async {
     final controller = TextEditingController(text: text);
@@ -66,6 +67,7 @@ void main() {
                   onRemoveAttachment: onRemove,
                   onAddAttachment: onAdd ?? () {},
                   onVoice: () {},
+                  listening: listening,
                   onSend: () {},
                   onStop: () {},
                   enabled: enabled,
@@ -188,6 +190,15 @@ void main() {
     expect(find.text('Outfits'), findsOneWidget);
     expect(find.text('Camera'), findsNothing);
     expect(find.text('Photos'), findsNothing);
+  });
+
+  testWidgets('while listening the field says so and the mic stops it', (
+    tester,
+  ) async {
+    await pumpBar(tester, attachments: const [], listening: true);
+    expect(find.text('Listening…'), findsOneWidget);
+    expect(find.byTooltip('Stop voice input'), findsOneWidget);
+    expect(find.byTooltip('Voice input'), findsNothing);
   });
 
   testWidgets('while the assistant is paused "+" does nothing', (tester) async {

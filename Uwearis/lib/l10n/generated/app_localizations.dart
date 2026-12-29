@@ -1569,11 +1569,53 @@ abstract class AppLocalizations {
   /// **'Voice input'**
   String get assistantVoiceInput;
 
-  /// No description provided for @assistantVoiceComingSoon.
+  /// No description provided for @assistantVoiceStop.
   ///
   /// In en, this message translates to:
-  /// **'Voice input is coming soon.'**
-  String get assistantVoiceComingSoon;
+  /// **'Stop voice input'**
+  String get assistantVoiceStop;
+
+  /// No description provided for @assistantVoiceListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening…'**
+  String get assistantVoiceListening;
+
+  /// No description provided for @assistantVoicePermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Voice Input'**
+  String get assistantVoicePermissionTitle;
+
+  /// No description provided for @assistantVoicePermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To speak your message, Uwearis needs access to the microphone and speech recognition. You can turn this on in Settings.'**
+  String get assistantVoicePermissionBody;
+
+  /// No description provided for @assistantVoiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input isn\'t available on this phone.'**
+  String get assistantVoiceUnavailable;
+
+  /// No description provided for @assistantVoiceNotHeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t catch that. Please try again.'**
+  String get assistantVoiceNotHeard;
+
+  /// No description provided for @assistantVoiceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input stopped working. Please try again.'**
+  String get assistantVoiceFailed;
+
+  /// No description provided for @openSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get openSettings;
 
   /// No description provided for @assistantAddToMessage.
   ///

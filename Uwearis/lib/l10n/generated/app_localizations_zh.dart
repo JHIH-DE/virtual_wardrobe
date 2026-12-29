@@ -782,7 +782,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantVoiceInput => '語音輸入';
 
   @override
-  String get assistantVoiceComingSoon => '語音輸入功能即將推出。';
+  String get assistantVoiceStop => '停止語音輸入';
+
+  @override
+  String get assistantVoiceListening => '正在聆聽…';
+
+  @override
+  String get assistantVoicePermissionTitle => '允許語音輸入';
+
+  @override
+  String get assistantVoicePermissionBody =>
+      '要用說的輸入訊息，Uwearis 需要使用麥克風和語音辨識。你可以在「設定」中開啟。';
+
+  @override
+  String get assistantVoiceUnavailable => '這支手機無法使用語音輸入。';
+
+  @override
+  String get assistantVoiceNotHeard => '沒有聽清楚，請再試一次。';
+
+  @override
+  String get assistantVoiceFailed => '語音輸入中斷了，請再試一次。';
+
+  @override
+  String get openSettings => '開啟設定';
 
   @override
   String get assistantAddToMessage => '加入訊息';
@@ -3902,7 +3924,29 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get assistantVoiceInput => '語音輸入';
 
   @override
-  String get assistantVoiceComingSoon => '語音輸入功能即將推出。';
+  String get assistantVoiceStop => '停止語音輸入';
+
+  @override
+  String get assistantVoiceListening => '正在聆聽…';
+
+  @override
+  String get assistantVoicePermissionTitle => '允許語音輸入';
+
+  @override
+  String get assistantVoicePermissionBody =>
+      '要用說的輸入訊息，Uwearis 需要使用麥克風和語音辨識。你可以在「設定」中開啟。';
+
+  @override
+  String get assistantVoiceUnavailable => '這支手機無法使用語音輸入。';
+
+  @override
+  String get assistantVoiceNotHeard => '沒有聽清楚，請再試一次。';
+
+  @override
+  String get assistantVoiceFailed => '語音輸入中斷了，請再試一次。';
+
+  @override
+  String get openSettings => '開啟設定';
 
   @override
   String get assistantAddToMessage => '加入訊息';

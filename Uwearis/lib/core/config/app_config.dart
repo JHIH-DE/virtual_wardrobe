@@ -15,9 +15,10 @@ class AppConfig {
   /// backend's `assistant.enabled` flag can still pause it.
   static const bool enableAssistantChat = true;
 
-  /// The assistant's mic: debug builds only until voice input exists, so a
-  /// release never shows a control that does nothing.
-  static const bool enableAssistantVoicePreview = kDebugMode;
+  /// The assistant's mic (`VoiceDictation`). Debug builds only until it has
+  /// been tried on real phones and the privacy policy names Apple's / Google's
+  /// speech recognition, which may get the audio.
+  static const bool enableAssistantVoice = kDebugMode;
 
   /// The assistant's "+" (attachments). Debug builds only until the backend
   /// that reads them is deployed: an older one answers as if nothing had been

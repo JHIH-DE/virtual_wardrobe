@@ -62,10 +62,14 @@
 	<string>Uwearis uses the camera so you can photograph clothing for your closet, take a profile photo, capture outfits to match with Match a Look, and take the body and face reference photos used to create your virtual try-on images.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Uwearis uses your location to show local weather and suggest outfits that suit it.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Uwearis uses the microphone when you tap the mic to speak a message to the assistant instead of typing it.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Uwearis saves outfit and clothing images to your photo library when you choose Save Image while sharing them.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Uwearis accesses the photos you pick so you can add clothing to your closet, set a profile photo, choose outfits to match with Match a Look, and choose the body and face reference photos used to create your virtual try-on images.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Uwearis uses speech recognition to turn what you say to the assistant into text. Your voice may be sent to Apple for this.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

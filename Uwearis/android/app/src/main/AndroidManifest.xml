@@ -4,6 +4,11 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Voice input is optional: keep phones without a microphone on Play. -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
     <!-- Analytics runs without the advertising id or Privacy Sandbox ad APIs. -->
     <uses-permission
         android:name="com.google.android.gms.permission.AD_ID"
@@ -96,6 +101,10 @@
     </application>
 
     <queries>
+        <!-- speech_to_text: the phone's speech recognition. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

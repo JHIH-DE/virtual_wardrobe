@@ -25,6 +25,9 @@ class AssistantInputBar extends StatelessWidget {
 
   /// Null hides the mic.
   final VoidCallback? onVoice;
+
+  /// Voice input is on: the mic stops it.
+  final bool listening;
   final VoidCallback onStop;
 
   /// A reply is streaming: Stop replaces Send.
@@ -47,6 +50,7 @@ class AssistantInputBar extends StatelessWidget {
     this.onRemoveAttachment,
     this.onAddAttachment,
     this.onVoice,
+    this.listening = false,
     required this.onStop,
     this.replying = false,
     this.enabled = true,
@@ -139,7 +143,9 @@ class AssistantInputBar extends StatelessWidget {
                                   FocusManager.instance.primaryFocus?.unfocus(),
                               style: AppTextStyle.medium16,
                               decoration: InputDecoration(
-                                hintText: l10n.assistantInputHint,
+                                hintText: listening
+                                    ? l10n.assistantVoiceListening
+                                    : l10n.assistantInputHint,
                                 hintMaxLines: 1,
                                 hintStyle: AppTextStyle.medium16.copyWith(
                                   color: hintColor,
@@ -152,7 +158,10 @@ class AssistantInputBar extends StatelessWidget {
                           if (onVoice != null) ...[
                             const SizedBox(width: 6),
                             _buildDiscButton(
-                              tooltip: l10n.assistantVoiceInput,
+                              tooltip: listening
+                                  ? l10n.assistantVoiceStop
+                                  : l10n.assistantVoiceInput,
+                              active: listening,
                               icon: LucideIcons400.mic,
                               onPressed: onVoice,
                             ),
@@ -226,6 +235,7 @@ class AssistantInputBar extends StatelessWidget {
     required String tooltip,
     required IconData icon,
     required VoidCallback? onPressed,
+    bool active = false,
   }) {
     return SizedBox.square(
       dimension: AppDimens.minTouchTarget,
@@ -236,14 +246,18 @@ class AssistantInputBar extends StatelessWidget {
         icon: Container(
           width: _discSize,
           height: _discSize,
-          decoration: const BoxDecoration(
-            color: AppColors.placeholderSurface,
+          decoration: BoxDecoration(
+            color: active ? AppColors.accent : AppColors.placeholderSurface,
             shape: BoxShape.circle,
           ),
           child: Icon(
             icon,
             size: AppDimens.iconSmallSize,
-            color: enabled ? AppColors.icon : AppColors.hintText,
+            color: active
+                ? AppColors.textOnPrimary
+                : enabled
+                ? AppColors.icon
+                : AppColors.hintText,
           ),
         ),
       ),

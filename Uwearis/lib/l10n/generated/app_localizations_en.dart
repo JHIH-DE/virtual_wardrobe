@@ -835,7 +835,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantVoiceInput => 'Voice input';
 
   @override
-  String get assistantVoiceComingSoon => 'Voice input is coming soon.';
+  String get assistantVoiceStop => 'Stop voice input';
+
+  @override
+  String get assistantVoiceListening => 'Listening…';
+
+  @override
+  String get assistantVoicePermissionTitle => 'Allow Voice Input';
+
+  @override
+  String get assistantVoicePermissionBody =>
+      'To speak your message, Uwearis needs access to the microphone and speech recognition. You can turn this on in Settings.';
+
+  @override
+  String get assistantVoiceUnavailable =>
+      'Voice input isn\'t available on this phone.';
+
+  @override
+  String get assistantVoiceNotHeard => 'Didn\'t catch that. Please try again.';
+
+  @override
+  String get assistantVoiceFailed =>
+      'Voice input stopped working. Please try again.';
+
+  @override
+  String get openSettings => 'Open Settings';
 
   @override
   String get assistantAddToMessage => 'Add to message';

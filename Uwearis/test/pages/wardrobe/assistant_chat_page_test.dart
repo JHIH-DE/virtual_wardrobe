@@ -10,11 +10,13 @@ import 'package:http/testing.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:lucide_icons_flutter/lucide_icons_400.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uwearis/core/providers/assistant_chat_provider.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/utils/user_acknowledgement.dart';
+import 'package:uwearis/core/utils/voice_dictation.dart';
 import 'package:uwearis/data/assistant.dart';
 import 'package:uwearis/data/garment.dart';
 import 'package:uwearis/data/outfit.dart';
@@ -27,6 +29,7 @@ import 'package:uwearis/features/pages/wardrobe/wardrobe_insights_page.dart';
 import 'package:uwearis/features/widgets/agent/assistant_action_card.dart';
 import 'package:uwearis/features/widgets/agent/assistant_attachment_strip.dart';
 import 'package:uwearis/features/widgets/common/cards/category_tag.dart';
+import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 import 'package:uwearis/features/widgets/common/wardrobe_nav_bar.dart';
 import 'package:uwearis/features/widgets/garment/garment_card.dart';
 import 'package:uwearis/features/widgets/outfit/outfit_card.dart';
@@ -35,6 +38,7 @@ import 'package:uwearis/l10n/generated/app_localizations.dart';
 import '../../helpers/assistant_fakes.dart';
 import '../../helpers/fake_auth.dart';
 import '../../helpers/fake_image_picker.dart';
+import '../../helpers/fake_speech.dart';
 import '../../helpers/mock_http.dart';
 import '../../helpers/points_fixture.dart';
 import '../../helpers/seeded_notifiers.dart';
@@ -1433,6 +1437,59 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
         expect(find.byType(OutfitDetailsPage), findsOneWidget);
+      }, backend);
+    });
+  });
+
+  group('voice input', () {
+    late FakeSpeech speech;
+
+    setUp(() {
+      speech = FakeSpeech();
+      VoiceDictation.speech = () => speech;
+      addTearDown(() => VoiceDictation.speech = SpeechToText.new);
+    });
+
+    testWidgets('spoken words are typed, and sending ends the listening', (
+      tester,
+    ) async {
+      await http.runWithClient(() async {
+        await pumpAssistant(tester);
+        await tester.tap(find.byTooltip('Voice input'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.byTooltip('Stop voice input'), findsOneWidget);
+        speech.say('What should I wear');
+        await tester.pumpAndSettle();
+        expect(find.text('What should I wear'), findsOneWidget);
+        expect(fake.sends, isEmpty);
+
+        await tester.tap(find.byTooltip('Send'));
+        await tester.pump();
+        await tester.pump();
+        expect(fake.sends.single.text, 'What should I wear');
+        expect(speech.cancels, 1);
+        speech.say('What should I wear today', isFinal: true);
+        await tester.pump();
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty,
+        );
+        expect(find.byTooltip('Voice input'), findsOneWidget);
+      }, backend);
+    });
+
+    testWidgets('without permission it points to Settings', (tester) async {
+      await http.runWithClient(() async {
+        speech.allowed = false;
+        await pumpAssistant(tester);
+        await tester.tap(find.byTooltip('Voice input'));
+        await tester.pumpAndSettle();
+        expect(find.text('Allow Voice Input'), findsOneWidget);
+        expect(find.text('Open Settings'), findsOneWidget);
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Voice input'), findsOneWidget);
       }, backend);
     });
   });
