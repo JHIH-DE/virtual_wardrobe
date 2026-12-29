@@ -23,10 +23,9 @@ class AppConfig {
   /// The assistant's "+" (attachments; backend on staging since 2026-12-29).
   static const bool enableAssistantAttachments = true;
 
-  /// Camera and Photos in that menu. TODO(launch): on for release once the
-  /// backend's `/assistant/images` is deployed and the privacy policy names
-  /// photos sent to the assistant.
-  static const bool enableAssistantPhotos = kDebugMode;
+  /// Camera and Photos in that menu. TODO(launch): the published privacy
+  /// policy must name photos sent to the assistant.
+  static const bool enableAssistantPhotos = true;
 
   // Live, and the mailbox receives mail. TODO(launch): the two pages still
   // show interim "under review" copy until the final text goes up.
