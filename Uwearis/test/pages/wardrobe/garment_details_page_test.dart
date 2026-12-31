@@ -3442,6 +3442,24 @@ void main() {
         .widgetList<GarmentImage>(find.byType(GarmentImage))
         .map((i) => i.cacheKey);
 
+    /// Accepts the flat-lay and waits until its result is on the page and the
+    /// "Details Updated" overlay has closed. The flat-lay is written to a temp
+    /// file: real I/O, which takes longer on a busy machine.
+    Future<void> createFlatLay(WidgetTester tester) async {
+      await tester.tap(find.text('Create for 5 Points'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final updated = find.text('Details Updated');
+      for (var i = 0; i < 200 && updated.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      }
+      expect(updated, findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+    }
+
     testWidgets('a worn original offers a flat-lay; creating it replaces the '
         'image', (tester) async {
       final sent = <String>[];
@@ -3451,17 +3469,7 @@ void main() {
         expect(find.text('Keep Current Photo'), findsOneWidget);
         expect(shownKeys(tester), everyElement('old-key'));
 
-        await tester.tap(find.text('Create for 5 Points'));
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
-        // The flat-lay is written to a temp file: real I/O.
-        for (var i = 0; i < 5; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 50)),
-          );
-          await tester.pump();
-        }
-        await tester.pump(const Duration(seconds: 3));
+        await createFlatLay(tester);
 
         expect(sent, containsAllInOrder(['reanalyze', 'POST flat-lay']));
         expect(sent, isNot(contains('DELETE flat-lay')));
@@ -3476,16 +3484,7 @@ void main() {
       final backend = client(id: 7717, sent: sent, patchGate: gate);
       await http.runWithClient(() async {
         await openAndReanalyze(tester, 7717);
-        await tester.tap(find.text('Create for 5 Points'));
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
-        for (var i = 0; i < 5; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 50)),
-          );
-          await tester.pump();
-        }
-        await tester.pump(const Duration(seconds: 3));
+        await createFlatLay(tester);
         expect(
           sent,
           containsAllInOrder(['reanalyze', 'PATCH', 'POST flat-lay']),
@@ -3517,22 +3516,7 @@ void main() {
       final backend = client(id: 7716, sent: sent, flatLayOmitsGarment: true);
       await http.runWithClient(() async {
         await openAndReanalyze(tester, 7716);
-        await tester.tap(find.text('Create for 5 Points'));
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
-        for (var i = 0; i < 5; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 50)),
-          );
-          await tester.pump();
-        }
-        await tester.pump(const Duration(seconds: 3));
-        for (var i = 0; i < 5; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 50)),
-          );
-          await tester.pump();
-        }
+        await createFlatLay(tester);
 
         expect(
           sent,
