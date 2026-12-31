@@ -147,6 +147,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   // Uploads the attached photos one after another.
   bool _uploadingPhotos = false;
 
+  // Not tried again until their message is sent: every try counts towards the
+  // backend's hourly limit.
+  final Set<AssistantAttachment> _failedUploads = {};
+
   // AI consent was declined: photos wait until their message is sent.
   bool _uploadOnSend = false;
 
@@ -700,6 +704,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         .takeForEditing(message);
     if (question == null) return;
     _inputController.text = question.text;
+    _failedUploads.addAll(question.attachments);
     _setAttachments([
       for (final a in question.attachments)
         if (a is! AssistantDeletedAttachment) a,
@@ -1122,7 +1127,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       return;
     }
     _uploadingPhotos = true;
-    final failed = <AssistantAttachment>{};
+    var finished = false;
     try {
       final agreed = await ensureAiConsent(context);
       if (!mounted) return;
@@ -1134,13 +1139,19 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       while (true) {
         final photo = _attachments
             .whereType<AssistantPhotoAttachment>()
-            .where((a) => a.id == null && !failed.contains(a))
+            .where((a) => a.id == null && !_failedUploads.contains(a))
             .firstOrNull;
-        if (photo == null) return;
+        if (photo == null) {
+          finished = true;
+          return;
+        }
         try {
-          final uploaded = await chat.uploadPhoto(photo.path!);
+          final uploaded = await chat.uploadPhoto(
+            photo.path!,
+            wanted: () => mounted && _attachments.contains(photo),
+          );
           if (!mounted) return;
-          if (!_attachments.contains(photo)) continue;
+          if (uploaded == null || !_attachments.contains(photo)) continue;
           setState(() {
             _attachments = [
               for (final a in _attachments) identical(a, photo) ? uploaded : a,
@@ -1155,12 +1166,12 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         } catch (e) {
           debugLog('assistant: photo upload failed (${e.runtimeType})');
           if (!mounted) return;
-          failed.add(photo);
+          _failedUploads.add(photo);
         }
       }
     } finally {
       _uploadingPhotos = false;
-      if (mounted) _refineSuggestions();
+      if (finished && mounted) _refineSuggestions();
     }
   }
 

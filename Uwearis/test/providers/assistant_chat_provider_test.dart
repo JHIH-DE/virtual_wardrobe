@@ -7,6 +7,8 @@ import 'package:uwearis/core/providers/assistant_chat_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/core/services/api_exception.dart';
 import 'package:uwearis/core/services/assistant_service.dart';
+import 'package:uwearis/core/services/base_service.dart';
+import 'package:uwearis/core/services/auth_storage.dart';
 import 'package:uwearis/data/assistant.dart';
 
 import '../helpers/assistant_fakes.dart';
@@ -207,7 +209,7 @@ void main() {
           final upload = Completer<AssistantPhotoAttachment>();
           fake.onUpload = (_, _) => upload.future;
           await notifier().ensureLoaded();
-          final early = notifier().uploadPhoto(first.path!);
+          final early = notifier().uploadPhoto(first.path!, wanted: () => true);
           final sending = notifier().sendMessage(
             'Which one?',
             attachments: const [first],
@@ -215,12 +217,83 @@ void main() {
           await pumpEventQueue();
           expect(fake.sends, isEmpty);
           upload.complete(const AssistantPhotoAttachment.uploaded(id: 7));
-          expect((await early).id, 7);
+          expect((await early)?.id, 7);
           await sending;
           expect(fake.uploads, ['/tmp/a.jpg']);
           expect(fake.sentAttachments.single.single.toJson()?['id'], 7);
         },
       );
+
+      test("a message's upload waits its turn behind a draft's", () async {
+        final other = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (n, path) => n == 1
+            ? other.future
+            : Future.value(AssistantPhotoAttachment.uploaded(id: n));
+        await notifier().ensureLoaded();
+        final early = notifier().uploadPhoto(second.path!, wanted: () => true);
+        final sending = notifier().sendMessage(
+          'Which one?',
+          attachments: const [first],
+        );
+        await pumpEventQueue();
+        expect(fake.uploads, ['/tmp/b.jpg']);
+        other.completeError(TimeoutException('PUT'));
+        await expectLater(early, throwsA(isA<TimeoutException>()));
+        await sending;
+        expect(fake.uploads, ['/tmp/b.jpg', '/tmp/a.jpg']);
+        expect(fake.sentAttachments.single.single.toJson()?['id'], 2);
+      });
+
+      test('one its draft gave up on before its turn is uploaded for the '
+          'message that took it', () async {
+        final other = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (n, path) => n == 1
+            ? other.future
+            : Future.value(AssistantPhotoAttachment.uploaded(id: n));
+        await notifier().ensureLoaded();
+        unawaited(notifier().uploadPhoto(second.path!, wanted: () => true));
+        final early = notifier().uploadPhoto(first.path!, wanted: () => false);
+        final sending = notifier().sendMessage(
+          'Which one?',
+          attachments: const [first],
+        );
+        other.complete(const AssistantPhotoAttachment.uploaded(id: 1));
+        expect(await early, isNull);
+        await sending;
+        expect(fake.uploads, ['/tmp/b.jpg', '/tmp/a.jpg']);
+        expect(fake.sentAttachments.single.single.toJson()?['id'], 2);
+      });
+
+      test('one still waiting its turn is dropped by Stop', () async {
+        final other = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (_, _) => other.future;
+        await notifier().ensureLoaded();
+        unawaited(notifier().uploadPhoto(second.path!, wanted: () => true));
+        final sending = notifier().sendMessage(
+          'Which one?',
+          attachments: const [first],
+        );
+        await pumpEventQueue();
+        await notifier().stopReply();
+        other.complete(const AssistantPhotoAttachment.uploaded(id: 1));
+        await sending;
+        expect(fake.uploads, ['/tmp/b.jpg']);
+        expect(fake.sends, isEmpty);
+      });
+
+      test('one still waiting its turn is not uploaded for the next '
+          'account', () async {
+        final other = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (_, _) => other.future;
+        await notifier().ensureLoaded();
+        unawaited(notifier().uploadPhoto(second.path!, wanted: () => true));
+        final waiting = notifier().uploadPhoto(first.path!, wanted: () => true);
+        await pumpEventQueue();
+        await AuthStorage.clear();
+        other.complete(const AssistantPhotoAttachment.uploaded(id: 1));
+        await expectLater(waiting, throwsA(isA<SessionChangedException>()));
+        expect(fake.uploads, ['/tmp/b.jpg']);
+      });
 
       test('one landing before the message gets to it is still used', () async {
         final device = Completer<AssistantDeviceContext>();
@@ -228,7 +301,7 @@ void main() {
         final upload = Completer<AssistantPhotoAttachment>();
         fake.onUpload = (_, _) => upload.future;
         await notifier().ensureLoaded();
-        final early = notifier().uploadPhoto(first.path!);
+        final early = notifier().uploadPhoto(first.path!, wanted: () => true);
         final sending = notifier().sendMessage(
           'Which one?',
           attachments: const [first],
@@ -249,7 +322,7 @@ void main() {
             ? upload.future
             : Future.value(AssistantPhotoAttachment.uploaded(id: n));
         await notifier().ensureLoaded();
-        final early = notifier().uploadPhoto(first.path!);
+        final early = notifier().uploadPhoto(first.path!, wanted: () => true);
         final sending = notifier().sendMessage(
           'Which one?',
           attachments: const [first],

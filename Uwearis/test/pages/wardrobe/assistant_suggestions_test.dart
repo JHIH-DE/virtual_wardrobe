@@ -8,11 +8,14 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:uwearis/core/providers/assistant_chat_provider.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
+import 'package:uwearis/core/services/auth_handler.dart';
 import 'package:uwearis/core/utils/user_acknowledgement.dart';
 import 'package:uwearis/data/assistant.dart';
+import 'package:uwearis/features/pages/common/login_page.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_page.dart';
 import 'package:uwearis/features/widgets/agent/assistant_attachment_strip.dart';
 import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
+import 'package:uwearis/features/widgets/common/overlays/app_dialog.dart';
 
 import '../../helpers/assistant_fakes.dart';
 import '../../helpers/fake_auth.dart';
@@ -376,6 +379,54 @@ void main() {
         await settle(tester);
         expect(fake.uploads, hasLength(2));
         expect(fake.sentAttachments.single.single.toJson()?['id'], 2);
+      });
+    });
+
+    testWidgets('failing to upload is not tried again with the next one', (
+      tester,
+    ) async {
+      await run(() async {
+        fake.onUpload = (n, path) async => path == '/tmp/picked.jpg'
+            ? throw Exception('PUT failed')
+            : AssistantPhotoAttachment.uploaded(id: n, path: path);
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await settle(tester);
+        for (final path in ['/tmp/2.jpg', '/tmp/3.jpg']) {
+          picker.next = path;
+          await addPhoto(tester);
+          await settle(tester);
+        }
+        expect(fake.uploads, ['/tmp/picked.jpg', '/tmp/2.jpg', '/tmp/3.jpg']);
+        expect(askedIds(), [null, 2, 3]);
+      });
+    });
+
+    testWidgets('whose upload ends the session asks nothing more', (
+      tester,
+    ) async {
+      await run(() async {
+        final first = Completer<AssistantPhotoAttachment>();
+        final second = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (n, _) => n == 1 ? first.future : second.future;
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        picker.next = '/tmp/second.jpg';
+        await addPhoto(tester);
+        await settle(tester);
+        // Up since the last read, so there would be something to ask.
+        first.complete(const AssistantPhotoAttachment.uploaded(id: 1));
+        await settle(tester);
+        final reads = fake.suggestionReads.length;
+        expect(askedIds(), [null, null]);
+
+        second.completeError(AuthExpiredException());
+        await settle(tester);
+        expect(find.text('Session Expired'), findsOneWidget);
+        await tester.tap(find.byKey(AppDialog.dismissButtonKey));
+        await settle(tester);
+        expect(find.byType(LoginPage), findsOneWidget);
+        expect(fake.suggestionReads, hasLength(reads));
       });
     });
 

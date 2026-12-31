@@ -12,6 +12,7 @@ import '../../data/assistant.dart';
 import '../services/api_exception.dart';
 import '../services/assistant_service.dart';
 import '../services/auth_handler.dart';
+import '../services/auth_storage.dart';
 import '../services/base_service.dart';
 import '../services/garment_service.dart';
 import '../services/outfit_service.dart';
@@ -199,7 +200,10 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
 
   // Photos being uploaded, by path: a message sent meanwhile waits for them
   // instead of uploading them again.
-  final Map<String, Future<AssistantPhotoAttachment>> _photoUploads = {};
+  final Map<String, Future<AssistantPhotoAttachment?>> _photoUploads = {};
+
+  // Completes with the last of them, whatever its outcome.
+  Future<void> _uploadQueue = Future.value();
 
   @override
   AssistantChatState build() {
@@ -208,6 +212,7 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
       _confirmKeys.clear();
       _watchedActions.clear();
       _photoUploads.clear();
+      _uploadQueue = Future.value();
       _epoch++;
       _reply?.cancel();
       _reply = null;
@@ -541,17 +546,35 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     unawaited(reply?.cancel());
   }
 
-  /// Uploads the photo at [path], or joins its upload under way.
-  Future<AssistantPhotoAttachment> uploadPhoto(String path) {
+  /// Uploads the photo at [path], or joins its upload under way. One at a
+  /// time, a draft's and a message's alike: each has its own time limit,
+  /// which photos sharing a slow connection would all miss. Null when it was
+  /// no longer [wanted] by its turn.
+  Future<AssistantPhotoAttachment?> uploadPhoto(
+    String path, {
+    required bool Function() wanted,
+  }) {
     final running = _photoUploads[path];
     if (running != null) return running;
-    late final Future<AssistantPhotoAttachment> upload;
-    upload = service().uploadPhoto(path).whenComplete(() {
+    late final Future<AssistantPhotoAttachment?> upload;
+    upload = _uploadInTurn(path, _uploadQueue, wanted).whenComplete(() {
       if (identical(_photoUploads[path], upload)) {
         unawaited(_photoUploads.remove(path));
       }
     });
+    _uploadQueue = upload.then((_) {}, onError: (_) {});
     return _photoUploads[path] = upload;
+  }
+
+  Future<AssistantPhotoAttachment?> _uploadInTurn(
+    String path,
+    Future<void> queue,
+    bool Function() wanted,
+  ) async {
+    final session = AuthStorage.sessionEpoch;
+    await queue;
+    if (AuthStorage.sessionEpoch != session) throw SessionChangedException();
+    return wanted() ? service().uploadPhoto(path) : null;
   }
 
   Future<void> _deliver(AssistantMessage local, int epoch) async {
@@ -633,14 +656,12 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
   static bool _needsUpload(AssistantAttachment a) =>
       a is AssistantPhotoAttachment && a.id == null;
 
-  /// Uploads [message]'s new photos, one at a time: each has its own time
-  /// limit, which photos sharing a slow connection would all miss. One
-  /// [underWay] is waited for, and tried again if that fails. The first
-  /// failure (the error) ends it; those that got through keep their ids, so
-  /// Retry doesn't send them again.
+  /// Uploads [message]'s new photos. One [underWay] is waited for, and tried
+  /// again if that fails. The first failure (the error) ends it; those that
+  /// got through keep their ids, so Retry doesn't send them again.
   Future<(AssistantMessage, Object?)> _uploadPhotos(
     AssistantMessage message,
-    Map<String, Future<AssistantPhotoAttachment>> underWay,
+    Map<String, Future<AssistantPhotoAttachment?>> underWay,
     int epoch,
   ) async {
     final attachments = [...message.attachments];
@@ -648,9 +669,15 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     for (final (i, a) in message.attachments.indexed) {
       if (a is! AssistantPhotoAttachment || a.id != null) continue;
       try {
-        final joined = await _landedUpload(underWay[a.path]);
-        if (!_isCurrent(epoch)) break;
-        attachments[i] = joined ?? await uploadPhoto(a.path!);
+        var uploaded = await _landedUpload(underWay[a.path]);
+        // Again when it joined one its draft gave up on.
+        while (uploaded == null && _isCurrent(epoch)) {
+          uploaded = await uploadPhoto(
+            a.path!,
+            wanted: () => _isCurrent(epoch),
+          );
+        }
+        if (uploaded != null) attachments[i] = uploaded;
       } catch (e) {
         error = e;
         break;
@@ -660,9 +687,9 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     return (message.copyWith(attachments: attachments), error);
   }
 
-  /// Null when there is none, or it failed.
+  /// Null when there is none, or it failed or was given up on.
   Future<AssistantPhotoAttachment?> _landedUpload(
-    Future<AssistantPhotoAttachment>? upload,
+    Future<AssistantPhotoAttachment?>? upload,
   ) async {
     try {
       return await upload;
