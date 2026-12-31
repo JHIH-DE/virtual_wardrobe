@@ -68,6 +68,27 @@ class _PendingCacheManager extends Fake implements BaseCacheManager {
   }) => StreamController<FileResponse>().stream;
 }
 
+/// Pumps with real time in between until [done], for flows that do real file
+/// I/O; gives up after about 10s, so assert the outcome afterwards.
+Future<void> pumpRealTimeUntil(
+  WidgetTester tester,
+  bool Function() done,
+) async {
+  for (var i = 0; i < 200 && !done(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Waits until Add to Closet has uploaded the garment and closed the page.
+Future<void> waitForUpload(WidgetTester tester) async {
+  final page = find.byType(GarmentDetailsPage);
+  await pumpRealTimeUntil(tester, () => page.evaluate().isEmpty);
+  expect(page, findsNothing);
+}
+
 void main() {
   setUp(() {
     setUpFakeAuth();
@@ -1049,13 +1070,7 @@ void main() {
           await closeAnalysisSheet(tester);
 
           await tester.tap(addToCloset());
-          for (var i = 0; i < 6; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 50)),
-            );
-            await tester.pump();
-          }
-          await tester.pump(const Duration(milliseconds: 500));
+          await waitForUpload(tester);
         }, () => client);
 
         expect(preview, {
@@ -1197,13 +1212,7 @@ void main() {
           await tester.pumpAndSettle();
 
           await tester.tap(addToCloset());
-          for (var i = 0; i < 6; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 50)),
-            );
-            await tester.pump();
-          }
-          await tester.pump(const Duration(milliseconds: 500));
+          await waitForUpload(tester);
         }, () => client);
 
         expect(complete, isNotNull);
@@ -1764,16 +1773,8 @@ void main() {
           'Preview Cache Tee',
         );
         await tester.pump();
-        // The upload spinner never settles, and the upload does real file
-        // I/O, so give it real time between pumps.
         await tester.tap(find.text('Add to Closet'));
-        for (var i = 0; i < 6; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 50)),
-          );
-          await tester.pump();
-        }
-        await tester.pump(const Duration(milliseconds: 500));
+        await waitForUpload(tester);
 
         expect(find.byType(GarmentDetailsPage), findsNothing);
         expect(saved?.id, 700501);
@@ -3450,12 +3451,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       final updated = find.text('Details Updated');
-      for (var i = 0; i < 200 && updated.evaluate().isEmpty; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pump();
-      }
+      await pumpRealTimeUntil(tester, () => updated.evaluate().isNotEmpty);
       expect(updated, findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
     }
