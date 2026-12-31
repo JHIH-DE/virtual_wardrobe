@@ -201,6 +201,66 @@ void main() {
         expect(fake.sends, hasLength(1));
       });
 
+      test(
+        'one already on its way is waited for, not uploaded twice',
+        () async {
+          final upload = Completer<AssistantPhotoAttachment>();
+          fake.onUpload = (_, _) => upload.future;
+          await notifier().ensureLoaded();
+          final early = notifier().uploadPhoto(first.path!);
+          final sending = notifier().sendMessage(
+            'Which one?',
+            attachments: const [first],
+          );
+          await pumpEventQueue();
+          expect(fake.sends, isEmpty);
+          upload.complete(const AssistantPhotoAttachment.uploaded(id: 7));
+          expect((await early).id, 7);
+          await sending;
+          expect(fake.uploads, ['/tmp/a.jpg']);
+          expect(fake.sentAttachments.single.single.toJson()?['id'], 7);
+        },
+      );
+
+      test('one landing before the message gets to it is still used', () async {
+        final device = Completer<AssistantDeviceContext>();
+        AssistantChatNotifier.readDeviceContext = () => device.future;
+        final upload = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (_, _) => upload.future;
+        await notifier().ensureLoaded();
+        final early = notifier().uploadPhoto(first.path!);
+        final sending = notifier().sendMessage(
+          'Which one?',
+          attachments: const [first],
+        );
+        upload.complete(const AssistantPhotoAttachment.uploaded(id: 7));
+        await early;
+        await pumpEventQueue();
+        device.complete((timezone: null, latitude: null, longitude: null));
+        await sending;
+        expect(fake.uploads, ['/tmp/a.jpg']);
+        expect(fake.sentAttachments.single.single.toJson()?['id'], 7);
+      });
+
+      test('one on its way that fails is uploaded again for the '
+          'message', () async {
+        final upload = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (n, path) => n == 1
+            ? upload.future
+            : Future.value(AssistantPhotoAttachment.uploaded(id: n));
+        await notifier().ensureLoaded();
+        final early = notifier().uploadPhoto(first.path!);
+        final sending = notifier().sendMessage(
+          'Which one?',
+          attachments: const [first],
+        );
+        upload.completeError(Exception('PUT failed'));
+        await expectLater(early, throwsException);
+        await sending;
+        expect(fake.uploads, ['/tmp/a.jpg', '/tmp/a.jpg']);
+        expect(fake.sentAttachments.single.single.toJson()?['id'], 2);
+      });
+
       test('a paused assistant refusing the upload pauses it here', () async {
         fake.onUpload = (_, _) async =>
             throw assistantApiError(503, 'FEATURE_DISABLED');

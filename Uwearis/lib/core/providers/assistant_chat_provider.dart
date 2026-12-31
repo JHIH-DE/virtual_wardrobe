@@ -197,12 +197,17 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
   // Actions whose run is being followed by re-reading the conversation.
   final Set<int> _watchedActions = {};
 
+  // Photos being uploaded, by path: a message sent meanwhile waits for them
+  // instead of uploading them again.
+  final Map<String, Future<AssistantPhotoAttachment>> _photoUploads = {};
+
   @override
   AssistantChatState build() {
     ref.onDispose(() {
       _generation++;
       _confirmKeys.clear();
       _watchedActions.clear();
+      _photoUploads.clear();
       _epoch++;
       _reply?.cancel();
       _reply = null;
@@ -378,7 +383,7 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
   /// Questions to offer about [attachments], or to open a conversation with.
   /// The backend words them in the profile's `locale`, so [apiLocale] (the
   /// displayed one's [LocaleNotifier.apiLocaleFor]) is pushed first.
-  Future<List<AssistantSuggestion>> getSuggestions(
+  Future<AssistantSuggestions> getSuggestions(
     List<AssistantAttachment> attachments, {
     required String apiLocale,
   }) async {
@@ -536,14 +541,29 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     unawaited(reply?.cancel());
   }
 
+  /// Uploads the photo at [path], or joins its upload under way.
+  Future<AssistantPhotoAttachment> uploadPhoto(String path) {
+    final running = _photoUploads[path];
+    if (running != null) return running;
+    late final Future<AssistantPhotoAttachment> upload;
+    upload = service().uploadPhoto(path).whenComplete(() {
+      if (identical(_photoUploads[path], upload)) {
+        unawaited(_photoUploads.remove(path));
+      }
+    });
+    return _photoUploads[path] = upload;
+  }
+
   Future<void> _deliver(AssistantMessage local, int epoch) async {
+    // Read now: one may land before this message gets to its photos.
+    final underWay = Map.of(_photoUploads);
     var conversationId = state.conversationId;
     var recreated = false;
     var busyRetried = false;
     final device = await readDeviceContext();
     if (!_isCurrent(epoch)) return;
     if (local.attachments.any(_needsUpload)) {
-      final (uploaded, error) = await _uploadPhotos(local, epoch);
+      final (uploaded, error) = await _uploadPhotos(local, underWay, epoch);
       if (error is SessionChangedException || !_isCurrent(epoch)) return;
       local = uploaded;
       if (error != null) {
@@ -614,11 +634,13 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
       a is AssistantPhotoAttachment && a.id == null;
 
   /// Uploads [message]'s new photos, one at a time: each has its own time
-  /// limit, which photos sharing a slow connection would all miss. The first
+  /// limit, which photos sharing a slow connection would all miss. One
+  /// [underWay] is waited for, and tried again if that fails. The first
   /// failure (the error) ends it; those that got through keep their ids, so
   /// Retry doesn't send them again.
   Future<(AssistantMessage, Object?)> _uploadPhotos(
     AssistantMessage message,
+    Map<String, Future<AssistantPhotoAttachment>> underWay,
     int epoch,
   ) async {
     final attachments = [...message.attachments];
@@ -626,7 +648,9 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     for (final (i, a) in message.attachments.indexed) {
       if (a is! AssistantPhotoAttachment || a.id != null) continue;
       try {
-        attachments[i] = await service().uploadPhoto(a.path!);
+        final joined = await _landedUpload(underWay[a.path]);
+        if (!_isCurrent(epoch)) break;
+        attachments[i] = joined ?? await uploadPhoto(a.path!);
       } catch (e) {
         error = e;
         break;
@@ -634,6 +658,19 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
       if (!_isCurrent(epoch)) break;
     }
     return (message.copyWith(attachments: attachments), error);
+  }
+
+  /// Null when there is none, or it failed.
+  Future<AssistantPhotoAttachment?> _landedUpload(
+    Future<AssistantPhotoAttachment>? upload,
+  ) async {
+    try {
+      return await upload;
+    } on SessionChangedException {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
   }
 
   static bool _isTransport(Object e) =>

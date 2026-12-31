@@ -2383,7 +2383,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiConsentBody(String provider) {
-    return 'To analyze your clothing, create try-on images, plan outfits and answer you in the assistant, Uwearis sends the photos you add (clothing, body and face reference photos, Match a Look photos, and photos you send to the assistant), the messages you send to the assistant, and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently $provider) for processing. You can delete your photos or your account in the app at any time.';
+    return 'To analyze your clothing, create try-on images, plan outfits and answer you in the assistant, Uwearis sends the photos you add (clothing, body and face reference photos, Match a Look photos, and photos you add to assistant messages, even before you send them), the messages you send to the assistant, and related details (clothing info, height and weight, temperature preference, and trip destinations, dates and weather) to a third-party AI service provider (currently $provider) for processing. You can delete your photos or your account in the app at any time.';
   }
 
   @override

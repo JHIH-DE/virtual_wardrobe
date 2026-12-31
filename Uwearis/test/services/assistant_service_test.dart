@@ -499,10 +499,11 @@ void main() {
   group('getSuggestions', () {
     late http.Request sent;
 
-    Future<List<AssistantSuggestion>> read({
+    Future<AssistantSuggestions> read({
       List<AssistantAttachment> attachments = const [],
       AssistantSuggestionWeather? weather,
       Object? suggestions = const [],
+      Object? imagesPending,
     }) => http.runWithClient(
       () => AssistantService().getSuggestions(
         attachments: attachments,
@@ -513,7 +514,12 @@ void main() {
       ),
       () => MockClient((request) async {
         sent = request;
-        return jsonResponse(envelope({'suggestions': suggestions}));
+        return jsonResponse(
+          envelope({
+            'suggestions': suggestions,
+            'images_pending': ?imagesPending,
+          }),
+        );
       }),
     );
 
@@ -545,25 +551,35 @@ void main() {
       });
     });
 
-    test('photos not uploaded yet count, each under its own id', () async {
+    test('an uploaded photo goes by its id; one not uploaded yet counts under '
+        'an id of its own', () async {
       await read(
         attachments: const [
           AssistantGarmentAttachment(AssistantGarment(id: 12)),
+          AssistantPhotoAttachment.uploaded(id: 7, path: '/c.jpg'),
           AssistantPhotoAttachment('/a.jpg'),
           AssistantPhotoAttachment('/b.jpg'),
         ],
       );
       expect((jsonDecode(sent.body) as Map)['attachments'], [
         {'type': 'garment', 'id': 12},
-        {'type': 'image', 'id': 2},
-        {'type': 'image', 'id': 3},
+        {'type': 'image', 'id': 7},
+        {'type': 'image', 'id': 0x7FFFFFFF - 2},
+        {'type': 'image', 'id': 0x7FFFFFFF - 3},
       ]);
+    });
+
+    test('says whether a photo is still being looked at; an older backend '
+        "doesn't", () async {
+      expect((await read(imagesPending: true)).imagesPending, isTrue);
+      expect((await read(imagesPending: false)).imagesPending, isFalse);
+      expect((await read()).imagesPending, isFalse);
     });
 
     test(
       'keeps an unknown kind, skips one without text, at most four',
       () async {
-        final suggestions = await read(
+        final (items: suggestions, imagesPending: _) = await read(
           suggestions: [
             {'kind': 'today_outfit', 'text': 'Q1'},
             {'kind': 'horoscope', 'text': 'Q2'},

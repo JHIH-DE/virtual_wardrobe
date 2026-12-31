@@ -1711,8 +1711,8 @@ void main() {
       }, backend);
     });
 
-    testWidgets('a photo is uploaded only when its message is sent, and the '
-        'sent one opens full screen', (tester) async {
+    testWidgets('a photo is uploaded once, as it is added; the sent one opens '
+        'full screen', (tester) async {
       await http.runWithClient(() async {
         fake.onSend = (_, _) => Stream.fromIterable(const [
           _reply,
@@ -1724,7 +1724,8 @@ void main() {
         ]);
         await pumpAssistant(tester);
         await addPhoto(tester);
-        expect(fake.uploads, isEmpty);
+        expect(fake.uploads, ['/tmp/picked.jpg']);
+        expect(fake.sends, isEmpty);
         await send(tester, 'Does this suit me?');
         await tester.pumpAndSettle();
         expect(fake.uploads, ['/tmp/picked.jpg']);

@@ -106,6 +106,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   static const _maxAttachments = AssistantChatNotifier.maxAttachments;
   static const _suggestionsDebounce = Duration(milliseconds: 300);
   static const _suggestionsTapGuardTime = Duration(milliseconds: 400);
+  static const _photoKindDelay = Duration(milliseconds: 1500);
 
   // Ask Uwearis can open a second assistant over a page the first one led
   // to; only the last to close leaves the assistant off screen.
@@ -134,6 +135,20 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   // only the latest reply is shown.
   int _suggestionsRequest = 0;
   Timer? _suggestionsDelay;
+
+  // The attachments [_suggestions] were last asked for; [_uploadPhotos] swaps
+  // in uploaded ones, which can get better questions.
+  List<AssistantAttachment>? _suggestionsFor;
+  bool _loadingSuggestions = false;
+
+  // Asks once more while the backend is still looking at a photo.
+  Timer? _photoKindTimer;
+
+  // Uploads the attached photos one after another.
+  bool _uploadingPhotos = false;
+
+  // AI consent was declined: photos wait until their message is sent.
+  bool _uploadOnSend = false;
 
   // Suggestions push the shortcuts down, or cover a message, as they appear:
   // a tap right after that was meant for what was there before.
@@ -195,6 +210,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   void dispose() {
     _suggestionsDelay?.cancel();
     _suggestionsTapGuard?.cancel();
+    _photoKindTimer?.cancel();
     _justFilledInTimer?.cancel();
     if (_chatEnabled) {
       routeObserver.unsubscribe(this);
@@ -796,7 +812,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         AssistantSuggestionKind.garmentOutfits => LucideIcons400.search,
         AssistantSuggestionKind.reviewOutfit ||
         AssistantSuggestionKind.pickOutfit ||
-        AssistantSuggestionKind.compareOutfits => LucideIcons400.star,
+        AssistantSuggestionKind.compareOutfits ||
+        AssistantSuggestionKind.photoReview ||
+        AssistantSuggestionKind.photoCompare => LucideIcons400.star,
+        AssistantSuggestionKind.photoLook => LucideIcons400.image,
+        AssistantSuggestionKind.photoSize => LucideIcons400.ruler,
         AssistantSuggestionKind.photoAdd => LucideIcons400.imagePlus,
         AssistantSuggestionKind.newOutfit ||
         AssistantSuggestionKind.styleGarment ||
@@ -804,6 +824,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         AssistantSuggestionKind.styleGarments ||
         AssistantSuggestionKind.improveOutfit ||
         AssistantSuggestionKind.photoPair ||
+        AssistantSuggestionKind.photoCombine ||
+        AssistantSuggestionKind.photoRecreate ||
         AssistantSuggestionKind.styleMixed => LucideIcons400.shirt,
         null => LucideIcons400.messageCircle,
       };
@@ -1053,8 +1075,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     if (open == true) await Geolocator.openAppSettings();
   }
 
-  /// Only puts it in the message being written: a photo is uploaded when that
-  /// is sent, and nothing is analysed or charged.
+  /// Only puts it in the message being written: nothing is charged.
   Future<void> _addAttachment() async {
     if (_addingAttachment) return;
     if (_attachments.length >= _maxAttachments) {
@@ -1088,6 +1109,73 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     final path = await pickPhotoFrom(context, source);
     if (path == null || !mounted) return;
     _setAttachments([..._attachments, AssistantPhotoAttachment(path)]);
+    unawaited(_uploadPhotos());
+  }
+
+  /// Uploads the attached photos ahead of their message, so the backend can
+  /// tell what they show and suggest fitting questions. A failure is silent:
+  /// sending the message uploads what is left.
+  Future<void> _uploadPhotos() async {
+    if (_uploadingPhotos ||
+        _uploadOnSend ||
+        ref.read(assistantChatProvider).disabled) {
+      return;
+    }
+    _uploadingPhotos = true;
+    final failed = <AssistantAttachment>{};
+    try {
+      final agreed = await ensureAiConsent(context);
+      if (!mounted) return;
+      if (!agreed) {
+        _uploadOnSend = true;
+        return;
+      }
+      final chat = ref.read(assistantChatProvider.notifier);
+      while (true) {
+        final photo = _attachments
+            .whereType<AssistantPhotoAttachment>()
+            .where((a) => a.id == null && !failed.contains(a))
+            .firstOrNull;
+        if (photo == null) return;
+        try {
+          final uploaded = await chat.uploadPhoto(photo.path!);
+          if (!mounted) return;
+          if (!_attachments.contains(photo)) continue;
+          setState(() {
+            _attachments = [
+              for (final a in _attachments) identical(a, photo) ? uploaded : a,
+            ];
+          });
+        } on AuthExpiredException {
+          if (!mounted) return;
+          await AuthExpiredHandler.handle(context);
+          return;
+        } on SessionChangedException {
+          return;
+        } catch (e) {
+          debugLog('assistant: photo upload failed (${e.runtimeType})');
+          if (!mounted) return;
+          failed.add(photo);
+        }
+      }
+    } finally {
+      _uploadingPhotos = false;
+      if (mounted) _refineSuggestions();
+    }
+  }
+
+  /// Asks again once photos got uploaded since the last time (what they show
+  /// counts only without other attachments). The questions on screen still
+  /// fit, so they stay until the new ones land.
+  void _refineSuggestions() {
+    if (_uploadingPhotos ||
+        _loadingSuggestions ||
+        (_suggestionsDelay?.isActive ?? false) ||
+        identical(_attachments, _suggestionsFor) ||
+        !_attachments.every((a) => a is AssistantPhotoAttachment)) {
+      return;
+    }
+    _loadSuggestions(refining: true);
   }
 
   Future<void> _viewPhoto(AssistantPhotoAttachment photo) =>
@@ -1159,15 +1247,21 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     _voice.cancel();
     final text = _inputController.text;
     if (text.trim().isEmpty) return;
-    final attachments = _attachments;
     _withAiConsent(() {
       // Cleared only once it goes: declining keeps what was typed.
       if (_inputController.text == text) _inputController.clear();
-      if (identical(_attachments, attachments)) _setAttachments(const []);
+      final attachments = _takeAttachments();
       return ref
           .read(assistantChatProvider.notifier)
           .sendMessage(text, attachments: attachments);
     });
+  }
+
+  /// The draft's attachments, as they are when its message goes.
+  List<AssistantAttachment> _takeAttachments() {
+    final attachments = _attachments;
+    _setAttachments(const []);
+    return attachments;
   }
 
   void _setAttachments(List<AssistantAttachment> attachments) {
@@ -1176,6 +1270,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       _suggestionsOutdated = true;
     });
     _suggestionsRequest++;
+    _loadingSuggestions = false;
+    _photoKindTimer?.cancel();
     _suggestionsDelay?.cancel();
     _suggestionsDelay = Timer(_suggestionsDebounce, _loadSuggestions);
   }
@@ -1184,21 +1280,32 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       chat.isRead && (chat.isEmpty || _attachments.isNotEmpty);
 
   /// Reads the questions, or clears them where none are wanted. A failure
-  /// shows none: they are only a shortcut.
-  Future<void> _loadSuggestions() async {
+  /// shows none: they are only a shortcut. [refining] replaces questions that
+  /// still fit, so a failure keeps those; [askAgain] allows one more read
+  /// while the backend is still looking at a photo.
+  Future<void> _loadSuggestions({
+    bool refining = false,
+    bool askAgain = true,
+  }) async {
     _suggestionsDelay?.cancel();
+    _photoKindTimer?.cancel();
     final request = ++_suggestionsRequest;
+    final attachments = _suggestionsFor = _attachments;
+    _loadingSuggestions = true;
     final chat = ref.read(assistantChatProvider.notifier);
     _suggestionsDay = chat.today;
-    var suggestions = const <AssistantSuggestion>[];
+    var suggestions = refining ? _suggestions : const <AssistantSuggestion>[];
+    var imagesPending = false;
     if (_wantsSuggestions(ref.read(assistantChatProvider))) {
       try {
-        suggestions = await chat.getSuggestions(
-          _attachments,
+        final read = await chat.getSuggestions(
+          attachments,
           apiLocale: LocaleNotifier.apiLocaleFor(
             Localizations.localeOf(context),
           ),
         );
+        suggestions = read.items;
+        imagesPending = read.imagesPending;
       } on AuthExpiredException {
         if (!mounted) return;
         await AuthExpiredHandler.handle(context);
@@ -1208,14 +1315,24 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       } catch (e) {
         debugLog('assistant: suggestions failed (${e.runtimeType})');
       }
+    } else {
+      suggestions = const [];
     }
     if (!mounted || request != _suggestionsRequest) return;
+    _loadingSuggestions = false;
     setState(() {
       _suggestions = suggestions;
       _suggestionsOutdated = false;
     });
     _suggestionsTapGuard?.cancel();
     _suggestionsTapGuard = Timer(_suggestionsTapGuardTime, () {});
+    if (imagesPending && askAgain) {
+      _photoKindTimer = Timer(
+        _photoKindDelay,
+        () => _loadSuggestions(refining: true, askAgain: false),
+      );
+    }
+    _refineSuggestions();
   }
 
   /// Whether they were from an earlier day, and are being read again.
@@ -1235,6 +1352,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   void _fillIn(AssistantSuggestion suggestion) {
     if (_suggestionsTapGuard?.isActive ?? false) return;
     _voice.cancel();
+    _photoKindTimer?.cancel();
     setState(() => _justFilledIn = true);
     _justFilledInTimer?.cancel();
     _justFilledInTimer = Timer(
@@ -1253,13 +1371,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     // Left open past midnight.
     if (_reloadSuggestionsOnNewDay()) return;
     _voice.stop();
-    final attachments = _attachments;
-    _withAiConsent(() {
-      if (identical(_attachments, attachments)) _setAttachments(const []);
-      return ref
+    _withAiConsent(
+      () => ref
           .read(assistantChatProvider.notifier)
-          .sendMessage(suggestion.text, attachments: attachments);
-    });
+          .sendMessage(suggestion.text, attachments: _takeAttachments()),
+    );
   }
 
   /// A message goes to the AI with the user's wardrobe, so the first one
@@ -1269,6 +1385,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     _sending = true;
     try {
       if (!await ensureAiConsent(context) || !mounted) return;
+      _uploadOnSend = false;
       unawaited(send());
     } finally {
       _sending = false;

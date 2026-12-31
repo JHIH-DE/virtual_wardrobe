@@ -754,7 +754,7 @@
   "openLinkFailed": "无法打开页面，请稍后再试。",
   "supportEmailCopied": "无法打开邮件 App。已复制客服邮箱 {email}，请粘贴到任意邮件 App 给我们发邮件。",
   "aiConsentTitle": "AI 功能的数据使用说明",
-  "aiConsentBody": "为了分析衣物、生成试穿图、规划穿搭和在助理中回复你，Uwearis 会把你提供的照片（衣物照、身形与脸部参考照、Match a Look 参考照、你发给助理的照片）、你发给助理的消息，以及相关数据（衣物信息、身高体重、温度偏好、行程的地点、日期与天气）发送给第三方 AI 服务供应商（目前为 {provider}）处理。你可以随时在 App 里删除照片或账号。",
+  "aiConsentBody": "为了分析衣物、生成试穿图、规划穿搭和在助理中回复你，Uwearis 会把你提供的照片（衣物照、身形与脸部参考照、Match a Look 参考照、你加入助理消息的照片，包括还没发送的）、你发给助理的消息，以及相关数据（衣物信息、身高体重、温度偏好、行程的地点、日期与天气）发送给第三方 AI 服务供应商（目前为 {provider}）处理。你可以随时在 App 里删除照片或账号。",
   "aiConsentAgree": "同意并继续",
   "aiConsentDecline": "暂不使用",
   "withdrawAiConsent": "撤回 AI 同意",

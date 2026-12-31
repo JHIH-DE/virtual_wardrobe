@@ -2258,7 +2258,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String aiConsentBody(String provider) {
-    return '为了分析衣物、生成试穿图、规划穿搭和在助理中回复你，Uwearis 会把你提供的照片（衣物照、身形与脸部参考照、Match a Look 参考照、你发给助理的照片）、你发给助理的消息，以及相关数据（衣物信息、身高体重、温度偏好、行程的地点、日期与天气）发送给第三方 AI 服务供应商（目前为 $provider）处理。你可以随时在 App 里删除照片或账号。';
+    return '为了分析衣物、生成试穿图、规划穿搭和在助理中回复你，Uwearis 会把你提供的照片（衣物照、身形与脸部参考照、Match a Look 参考照、你加入助理消息的照片，包括还没发送的）、你发给助理的消息，以及相关数据（衣物信息、身高体重、温度偏好、行程的地点、日期与天气）发送给第三方 AI 服务供应商（目前为 $provider）处理。你可以随时在 App 里删除照片或账号。';
   }
 
   @override
@@ -5424,7 +5424,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String aiConsentBody(String provider) {
-    return '為了分析衣物、生成試穿圖、規劃穿搭和在助理中回覆你，Uwearis 會把你提供的照片（衣物照、身形與臉部參考照、Match a Look 參考照、你傳給助理的照片）、你傳給助理的訊息，以及相關資料（衣物資訊、身高體重、溫度偏好、行程的地點、日期與天氣）傳送給第三方 AI 服務供應商（目前為 $provider）處理。你可以隨時在 App 裡刪除照片或帳號。';
+    return '為了分析衣物、生成試穿圖、規劃穿搭和在助理中回覆你，Uwearis 會把你提供的照片（衣物照、身形與臉部參考照、Match a Look 參考照、你加入助理訊息的照片，包括還沒送出的）、你傳給助理的訊息，以及相關資料（衣物資訊、身高體重、溫度偏好、行程的地點、日期與天氣）傳送給第三方 AI 服務供應商（目前為 $provider）處理。你可以隨時在 App 裡刪除照片或帳號。';
   }
 
   @override

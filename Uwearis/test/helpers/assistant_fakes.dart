@@ -127,17 +127,21 @@ class FakeAssistantService extends AssistantService {
   Future<List<AssistantSuggestion>> Function(int n) onSuggestions = (_) async =>
       const [];
 
+  /// Whether the n-th read says a photo is still being looked at.
+  bool Function(int n) imagesPending = (_) => false;
+
   @override
-  Future<List<AssistantSuggestion>> getSuggestions({
+  Future<AssistantSuggestions> getSuggestions({
     List<AssistantAttachment> attachments = const [],
     String? timezone,
     AssistantSuggestionWeather? weather,
     double? latitude,
     double? longitude,
-  }) {
+  }) async {
     suggestionReads.add(attachments);
     suggestionWeather.add(weather);
-    return onSuggestions(suggestionReads.length);
+    final n = suggestionReads.length;
+    return (items: await onSuggestions(n), imagesPending: imagesPending(n));
   }
 
   final draftReads = <int>[];

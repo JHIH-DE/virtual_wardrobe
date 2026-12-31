@@ -184,11 +184,14 @@ class AssistantService with BaseService {
   static const maxSuggestions = 4;
   static const _maxPlaceLength = 100;
 
+  // Out of reach of real image ids, one of which could be the user's own.
+  static const _photoStandInId = 0x7FFFFFFF;
+
   /// Questions to offer about [attachments], or without any to open a
   /// conversation with, in display order. Free,
   /// and works while the assistant is switched off. [weather] takes the
   /// position's place: with neither, the backend uses the profile's.
-  Future<List<AssistantSuggestion>> getSuggestions({
+  Future<AssistantSuggestions> getSuggestions({
     List<AssistantAttachment> attachments = const [],
     String? timezone,
     AssistantSuggestionWeather? weather,
@@ -202,11 +205,10 @@ class AssistantService with BaseService {
     final body = jsonEncode({
       if (attachments.isNotEmpty)
         'attachments': [
-          // Only types and distinct ids count here, and a photo has no id
-          // until its message is sent, so its position stands in.
+          // A photo not uploaded yet still counts, under an id of its own.
           for (final (i, a) in attachments.indexed)
-            if (a is AssistantPhotoAttachment)
-              {'type': AssistantPhotoAttachment.type, 'id': i + 1}
+            if (a is AssistantPhotoAttachment && a.id == null)
+              {'type': AssistantPhotoAttachment.type, 'id': _photoStandInId - i}
             else
               ?a.toJson(),
         ],
@@ -231,9 +233,13 @@ class AssistantService with BaseService {
           )
           .timeout(_timeout),
     );
-    return AssistantSuggestion.listFromJson(
-      _data(res, op: 'getSuggestions')['suggestions'],
-    ).take(maxSuggestions).toList();
+    final data = _data(res, op: 'getSuggestions');
+    return (
+      items: AssistantSuggestion.listFromJson(
+        data['suggestions'],
+      ).take(maxSuggestions).toList(),
+      imagesPending: data['images_pending'] == true,
+    );
   }
 
   static const garmentDraftNotFound = 'ASSISTANT_GARMENT_DRAFT_NOT_FOUND';

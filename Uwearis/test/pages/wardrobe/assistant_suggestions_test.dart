@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:uwearis/core/providers/assistant_chat_provider.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
@@ -15,6 +16,7 @@ import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 
 import '../../helpers/assistant_fakes.dart';
 import '../../helpers/fake_auth.dart';
+import '../../helpers/fake_image_picker.dart';
 import '../../helpers/mock_http.dart';
 import '../../helpers/seeded_notifiers.dart';
 import '../../helpers/text_scale_harness.dart';
@@ -213,6 +215,192 @@ void main() {
       expect(fake.sends, isEmpty);
       expect(find.byType(AssistantAttachmentStrip), findsOneWidget);
       expect(find.text('Q'), findsOneWidget);
+    });
+  });
+
+  group('a photo', () {
+    late FakeImagePicker picker;
+
+    setUp(() {
+      final original = ImagePickerPlatform.instance;
+      picker = FakeImagePicker()..next = '/tmp/picked.jpg';
+      ImagePickerPlatform.instance = picker;
+      addTearDown(() => ImagePickerPlatform.instance = original);
+      fake.onSuggestions = (n) async => [_suggestion('Q$n')];
+    });
+
+    Future<void> addPhoto(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Add to message'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos'));
+      // Short of the 300ms pause before asking.
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    }
+
+    List<int?> askedIds() => [
+      for (final a in fake.suggestionReads.last)
+        (a as AssistantPhotoAttachment).id,
+    ];
+
+    testWidgets('gets the general questions while it uploads, then ones about '
+        'it', (tester) async {
+      await run(() async {
+        final upload = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (_, _) => upload.future;
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await settle(tester);
+        expect(fake.uploads, ['/tmp/picked.jpg']);
+        expect(askedIds(), [null]);
+        expect(find.text('Q2'), findsOneWidget);
+
+        final about = Completer<List<AssistantSuggestion>>();
+        fake.onSuggestions = (_) => about.future;
+        upload.complete(
+          const AssistantPhotoAttachment.uploaded(
+            id: 7,
+            path: '/tmp/picked.jpg',
+          ),
+        );
+        await settle(tester);
+        expect(askedIds(), [7]);
+        expect(find.text('Q2'), findsOneWidget);
+
+        about.complete([_suggestion('Which size?')]);
+        await settle(tester);
+        expect(find.text('Q2'), findsNothing);
+        await tester.tap(find.text('Which size?'));
+        await settle(tester);
+        expect(fake.sentAttachments.single.single.toJson()?['id'], 7);
+        expect(fake.uploads, hasLength(1));
+      });
+    });
+
+    testWidgets('still being looked at asks once more, only once', (
+      tester,
+    ) async {
+      await run(() async {
+        fake.imagesPending = (n) => n > 1;
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        expect(askedIds(), [1]);
+        expect(fake.suggestionReads, hasLength(2));
+        expect(find.text('Q2'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 1100));
+        expect(fake.suggestionReads, hasLength(2));
+
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(fake.suggestionReads, hasLength(3));
+        expect(askedIds(), [1]);
+        expect(find.text('Q3'), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 10));
+        expect(fake.suggestionReads, hasLength(3));
+      });
+    });
+
+    testWidgets("asking once more that fails keeps the questions", (
+      tester,
+    ) async {
+      await run(() async {
+        fake.imagesPending = (n) => n == 2;
+        fake.onSuggestions = (n) async =>
+            n == 3 ? throw Exception('offline') : [_suggestion('Q$n')];
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await settle(tester);
+        await settle(tester);
+        expect(fake.suggestionReads, hasLength(3));
+        expect(find.text('Q2'), findsOneWidget);
+      });
+    });
+
+    testWidgets('sending or removing it asks no more about it', (tester) async {
+      await run(() async {
+        fake.imagesPending = (n) => n > 1;
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 500));
+        removeAttachment(tester);
+        await settle(tester);
+        await settle(tester);
+        expect(fake.suggestionReads.map((a) => a.length), [0, 1, 0, 0]);
+
+        await addPhoto(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 500));
+        final reads = fake.suggestionReads.length;
+        await tester.tap(find.text('Q$reads'));
+        await settle(tester);
+        await settle(tester);
+        expect(fake.sends, hasLength(1));
+        expect(fake.suggestionReads, hasLength(reads));
+      });
+    });
+
+    testWidgets('removed while it uploads stays out', (tester) async {
+      await run(() async {
+        final upload = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (_, _) => upload.future;
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        removeAttachment(tester);
+        upload.complete(const AssistantPhotoAttachment.uploaded(id: 7));
+        await settle(tester);
+        expect(find.byType(AssistantAttachmentStrip), findsNothing);
+        expect(fake.suggestionReads.last, isEmpty);
+      });
+    });
+
+    testWidgets('failing to upload says nothing, and goes with its message', (
+      tester,
+    ) async {
+      await run(() async {
+        fake.onUpload = (n, path) async => n == 1
+            ? throw Exception('PUT failed')
+            : AssistantPhotoAttachment.uploaded(id: n, path: path);
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await settle(tester);
+        expect(fake.uploads, hasLength(1));
+        expect(fake.suggestionReads, hasLength(2));
+        expect(find.byType(AssistantAttachmentStrip), findsOneWidget);
+
+        await tester.tap(find.text('Q2'));
+        await settle(tester);
+        expect(fake.uploads, hasLength(2));
+        expect(fake.sentAttachments.single.single.toJson()?['id'], 2);
+      });
+    });
+
+    testWidgets("isn't uploaded once AI consent is declined, nor asked about "
+        'again, until its message is sent', (tester) async {
+      UserAcknowledgement.debugGrantedOverride = false;
+      addTearDown(() => UserAcknowledgement.debugGrantedOverride = true);
+      await run(() async {
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await settle(tester);
+        await tester.tap(find.text('Not Now'));
+        await settle(tester);
+        await addPhoto(tester);
+        await settle(tester);
+        expect(find.text('Not Now'), findsNothing);
+        expect(fake.uploads, isEmpty);
+        expect(askedIds(), [null, null]);
+
+        UserAcknowledgement.debugGrantedOverride = true;
+        await tester.tap(find.text('Q${fake.suggestionReads.length}'));
+        await settle(tester);
+        expect(fake.uploads, hasLength(2));
+        expect(fake.sentAttachments.single, hasLength(2));
+      });
     });
   });
 

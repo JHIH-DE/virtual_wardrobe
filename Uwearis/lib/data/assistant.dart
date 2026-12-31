@@ -352,8 +352,9 @@ sealed class AssistantAttachment {
   }
 }
 
-/// A photo from the camera or the album. It stays on this device until its
-/// message is sent; the backend then keeps it for a limited time.
+/// A photo from the camera or the album. Uploaded once it is added (with AI
+/// consent), else when its message is sent; the backend keeps it for a
+/// limited time.
 class AssistantPhotoAttachment extends AssistantAttachment {
   static const type = 'image';
 
@@ -488,8 +489,14 @@ enum AssistantSuggestionKind {
   improveOutfit('improve_outfit'),
   pickOutfit('pick_outfit'),
   compareOutfits('compare_outfits'),
+  photoLook('photo_look'),
   photoPair('photo_pair'),
+  photoSize('photo_size'),
   photoAdd('photo_add'),
+  photoCombine('photo_combine'),
+  photoReview('photo_review'),
+  photoRecreate('photo_recreate'),
+  photoCompare('photo_compare'),
   styleMixed('style_mixed');
 
   final String apiValue;
@@ -521,6 +528,14 @@ class AssistantSuggestion {
         ),
   ];
 }
+
+/// [imagesPending]: the backend is still working out what an attached photo
+/// shows, so [items] are the general questions; asking again soon gets better
+/// ones.
+typedef AssistantSuggestions = ({
+  List<AssistantSuggestion> items,
+  bool imagesPending,
+});
 
 /// Today's weather as the app shows it, for the suggested questions.
 typedef AssistantSuggestionWeather = ({
