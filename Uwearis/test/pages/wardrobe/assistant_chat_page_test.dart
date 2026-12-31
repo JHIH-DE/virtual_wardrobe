@@ -1678,26 +1678,6 @@ void main() {
       }, backend);
     });
 
-    testWidgets('a photo without any text goes with a default question', (
-      tester,
-    ) async {
-      await http.runWithClient(() async {
-        await pumpAssistant(tester);
-        await addPhoto(tester);
-        await tester.pump(lateTapGuard);
-        await tester.tap(find.byTooltip('Send'));
-        await tester.pumpAndSettle();
-        expect(fake.uploads, [picker.next]);
-        expect(fake.sends.single.text, 'Can you take a look at this?');
-        expect(
-          fake.sentAttachments.single.single,
-          isA<AssistantPhotoAttachment>(),
-        );
-        expect(find.text('Can you take a look at this?'), findsOneWidget);
-        expect(removeButtons(), findsNothing);
-      }, backend);
-    });
-
     testWidgets('photos are added one after another, keep the typed text, and '
         'only the tapped one is removed', (tester) async {
       await http.runWithClient(() async {

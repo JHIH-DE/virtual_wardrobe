@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +18,7 @@ import 'assistant_attachment_strip.dart';
 typedef AssistantMessagePrice = ({String label, String description, bool free});
 
 /// The assistant's message field: the mic, Send in its place once there is
-/// text (beside it with only attachments), Stop while a reply is streaming, and nothing to send while [enabled]
+/// text, Stop while a reply is streaming, and nothing to send while [enabled]
 /// is false. Given a maximum height, the text scrolls in less space instead
 /// of overflowing. Floats over the page on glass.
 class AssistantInputBar extends StatelessWidget {
@@ -72,6 +73,25 @@ class AssistantInputBar extends StatelessWidget {
 
   static const double _discSize = 36;
   static const Duration _sendAnimation = Duration(milliseconds: 260);
+
+  /// The height it needs for its attachments and one line of text; with less,
+  /// the text shrinks away.
+  static double heightWithAttachments(BuildContext context) {
+    final line = TextPainter(
+      text: const TextSpan(text: ' ', style: AppTextStyle.medium16),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    // A dense field pads its line by 4 above and below.
+    final field = math.max(AppDimens.minTouchTarget, line.height + 8);
+    line.dispose();
+    const margins = 8.0 + 6 + 6;
+    const strip = 6 + AssistantAttachmentThumbnail.size + 4;
+    return margins +
+        strip +
+        field +
+        math.max(12, MediaQuery.paddingOf(context).bottom);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,16 +196,12 @@ class AssistantInputBar extends StatelessWidget {
                               ? Duration.zero
                               : _sendAnimation;
                           final hasText = value.text.trim().isNotEmpty;
-                          final canSend =
-                              enabled && (hasText || attachments.isNotEmpty);
                           // Send / Stop takes the mic's place, except while it
-                          // listens (the mic is how to stop it) and while a
-                          // question about the attachments can still be spoken.
+                          // listens: the mic is how to stop it.
                           final micBeside =
                               onVoice != null &&
-                              (listening
-                                  ? replying || canSend
-                                  : !replying && canSend && !hasText);
+                              listening &&
+                              (replying || (enabled && hasText));
                           final Widget trailing;
                           if (replying) {
                             trailing = _buildRoundButton(
@@ -194,7 +210,7 @@ class AssistantInputBar extends StatelessWidget {
                               icon: LucideIcons400.square,
                               onPressed: onStop,
                             );
-                          } else if (canSend) {
+                          } else if (enabled && hasText) {
                             trailing = _buildRoundButton(
                               key: const ValueKey('send'),
                               tooltip: l10n.assistantSend,

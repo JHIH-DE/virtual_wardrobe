@@ -11,6 +11,7 @@ import 'package:uwearis/core/utils/user_acknowledgement.dart';
 import 'package:uwearis/data/assistant.dart';
 import 'package:uwearis/features/pages/wardrobe/assistant_page.dart';
 import 'package:uwearis/features/widgets/agent/assistant_attachment_strip.dart';
+import 'package:uwearis/features/widgets/common/buttons/pill_button.dart';
 
 import '../../helpers/assistant_fakes.dart';
 import '../../helpers/fake_auth.dart';
@@ -213,6 +214,182 @@ void main() {
       expect(find.byType(AssistantAttachmentStrip), findsOneWidget);
       expect(find.text('Q'), findsOneWidget);
     });
+  });
+
+  group('in a conversation with messages', () {
+    final question = find.widgetWithText(PillButton, 'What goes with this?');
+
+    String typed(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    setUp(() {
+      fake.conversations.add(const AssistantConversation(id: 5));
+      fake.stored[5] = [assistantMessage(1, AssistantRole.user)];
+      fake.onSuggestions = (_) async => [_suggestion('What goes with this?')];
+    });
+
+    testWidgets('an attachment offers questions; a tap fills the field, and '
+        'only Send sends it', (tester) async {
+      await run(() async {
+        await pumpAssistant(tester, attachment: _garment);
+        expect(fake.suggestionReads, [
+          [_garment],
+        ]);
+        expect(find.byTooltip('Send'), findsNothing);
+
+        await tester.tap(question);
+        await settle(tester);
+        expect(typed(tester), 'What goes with this?');
+        expect(question, findsNothing);
+        expect(fake.sends, isEmpty);
+
+        await tester.tap(find.byTooltip('Send'));
+        await settle(tester);
+        expect(fake.sends.single.text, 'What goes with this?');
+        expect(fake.sentAttachments.single, [_garment]);
+        expect(question, findsNothing);
+        expect(fake.suggestionReads, hasLength(1));
+      });
+    });
+
+    testWidgets('typed text hides them, so a tap never replaces it', (
+      tester,
+    ) async {
+      await run(() async {
+        await pumpAssistant(tester, attachment: _garment);
+        await tester.enterText(find.byType(TextField), 'draft');
+        await settle(tester);
+        expect(question, findsNothing);
+        await tester.enterText(find.byType(TextField), '');
+        await settle(tester);
+        expect(question, findsOneWidget);
+      });
+    });
+
+    testWidgets('removing the attachment removes them without asking again', (
+      tester,
+    ) async {
+      await run(() async {
+        await pumpAssistant(tester, attachment: _garment);
+        removeAttachment(tester);
+        await tester.pump();
+        expect(question, findsNothing);
+        await settle(tester);
+        expect(question, findsNothing);
+        expect(fake.suggestionReads, hasLength(1));
+      });
+    });
+
+    testWidgets('a tap just as they appear fills nothing in, and the messages '
+        "don't move", (tester) async {
+      await run(() async {
+        final reply = Completer<List<AssistantSuggestion>>();
+        fake.onSuggestions = (_) => reply.future;
+        await pumpAssistant(tester, attachment: _garment);
+        final message = tester.getRect(find.text('text'));
+
+        reply.complete([_suggestion('What goes with this?')]);
+        await tester.pump();
+        await tester.pump();
+        expect(tester.getRect(find.text('text')), message);
+        await tester.tap(question);
+        await settle(tester);
+        expect(typed(tester), isEmpty);
+
+        await tester.tap(question);
+        await settle(tester);
+        expect(typed(tester), 'What goes with this?');
+        expect(tester.getRect(find.text('text')), message);
+      });
+    });
+
+    testWidgets("a double tap's second tap doesn't reach the message behind", (
+      tester,
+    ) async {
+      await run(() async {
+        fake.stored[5] = [
+          for (var i = 1; i <= 40; i++)
+            assistantMessage(i, AssistantRole.user, text: 'Message $i'),
+        ];
+        await pumpAssistant(tester, attachment: _garment);
+        final spot = tester.getCenter(question);
+        bool reachesList() => tester
+            .hitTestOnBinding(spot)
+            .path
+            .any(
+              (e) =>
+                  e.target == tester.renderObject(find.byType(ListView).first),
+            );
+        await tester.tapAt(spot);
+        await tester.pump();
+        expect(question, findsNothing);
+        expect(reachesList(), isFalse);
+        await settle(tester);
+        expect(reachesList(), isTrue);
+      });
+    });
+
+    testWidgets('attaching keeps the field focused', (tester) async {
+      await run(() async {
+        await pumpAssistant(tester, attachment: _garment);
+        await tester.showKeyboard(find.byType(TextField));
+        removeAttachment(tester);
+        await settle(tester);
+        expect(tester.testTextInput.isVisible, isTrue);
+      });
+    });
+
+    for (final (size, keyboard) in const [
+      (Size(932, 430), 200.0),
+      (Size(956, 440), 209.0),
+      (Size(667, 375), 162.0),
+    ]) {
+      testWidgets('they give way to the field in landscape with the keyboard '
+          'up: ${size.width.toInt()}×${size.height.toInt()}', (tester) async {
+        await run(() async {
+          final reply = Completer<List<AssistantSuggestion>>();
+          fake.onSuggestions = (_) => reply.future;
+          await pumpAssistant(tester, attachment: _garment, settled: false);
+          tester.view.physicalSize = size * 3;
+          await settle(tester);
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboard * 3);
+          await settle(tester);
+          final field = tester.getSize(find.byType(TextField));
+          expect(field.height, greaterThan(20));
+
+          reply.complete([_suggestion('What goes with this?')]);
+          await settle(tester);
+          expect(question, findsNothing);
+          expect(tester.getSize(find.byType(TextField)), field);
+
+          tester.view.viewInsets = FakeViewPadding.zero;
+          await settle(tester);
+          expect(question, findsOneWidget);
+        });
+      });
+    }
+
+    for (final c in layoutCases) {
+      testWidgets('they fit above the bar with the keyboard up: '
+          '${describeCase(c)}', (tester) async {
+        await run(() async {
+          await pumpAssistant(tester, attachment: _garment, settled: false);
+          applyLayoutCase(tester, c, height: 667);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 260 * 3);
+          await settle(tester);
+          expect(isTruncated(tester, find.text('What goes with this?')), false);
+          expect(
+            tester.getRect(question).bottom,
+            lessThanOrEqualTo(
+              tester.getRect(find.byType(AssistantAttachmentStrip)).top,
+            ),
+          );
+          await tester.tap(question);
+          await settle(tester);
+          expect(typed(tester), 'What goes with this?');
+        });
+      });
+    }
   });
 
   group('questions from an earlier day', () {

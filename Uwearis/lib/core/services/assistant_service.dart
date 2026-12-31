@@ -184,7 +184,8 @@ class AssistantService with BaseService {
   static const maxSuggestions = 4;
   static const _maxPlaceLength = 100;
 
-  /// Questions to start a blank conversation with, in display order. Free,
+  /// Questions to offer about [attachments], or without any to open a
+  /// conversation with, in display order. Free,
   /// and works while the assistant is switched off. [weather] takes the
   /// position's place: with neither, the backend uses the profile's.
   Future<List<AssistantSuggestion>> getSuggestions({

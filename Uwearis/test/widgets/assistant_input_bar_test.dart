@@ -113,6 +113,17 @@ void main() {
       }
     });
 
+    testWidgets('heightWithAttachments is what it takes: '
+        '${describeCase(c)}', (tester) async {
+      applyLayoutCase(tester, c);
+      await pumpBar(tester);
+      final bar = find.byType(AssistantInputBar);
+      expect(
+        AssistantInputBar.heightWithAttachments(tester.element(bar)),
+        moreOrLessEquals(tester.getSize(bar).height, epsilon: 2),
+      );
+    });
+
     testWidgets('the "+" menu: ${describeCase(c)}', (tester) async {
       applyLayoutCase(tester, c, height: 667);
       await pumpApp(
@@ -231,28 +242,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(mic, findsOneWidget);
     expect(send, findsNothing);
-  });
-
-  testWidgets('attachments alone can be sent, with the mic still beside', (
-    tester,
-  ) async {
-    var sent = 0;
-    final controller = await pumpBar(tester, onSend: () => sent++);
-    expect(find.byTooltip('Voice input'), findsOneWidget);
-    await tester.tap(find.byTooltip('Send'));
-    expect(sent, 1);
-
-    controller.text = 'Hi';
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Voice input'), findsNothing);
-    expect(find.byTooltip('Send'), findsOneWidget);
-  });
-
-  testWidgets('a paused assistant offers no Send for attachments', (
-    tester,
-  ) async {
-    await pumpBar(tester, enabled: false);
-    expect(find.byTooltip('Send'), findsNothing);
   });
 
   testWidgets('while listening the mic stays beside Send, to stop it', (

@@ -832,9 +832,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantSend => 'Send';
 
   @override
-  String get assistantAttachmentOnlyMessage => 'Can you take a look at this?';
-
-  @override
   String get assistantVoiceInput => 'Voice input';
 
   @override

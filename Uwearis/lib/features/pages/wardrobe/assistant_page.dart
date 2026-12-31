@@ -38,6 +38,7 @@ import '../../widgets/agent/assistant_card_list.dart';
 import '../../widgets/agent/assistant_input_bar.dart';
 import '../../widgets/agent/assistant_message_bubble.dart';
 import '../../widgets/common/buttons/action_disc_button.dart';
+import '../../widgets/common/buttons/pill_button.dart';
 import '../../widgets/common/buttons/text_action_bar.dart';
 import '../../widgets/common/images/app_image.dart';
 import '../../widgets/common/images/app_spinner.dart';
@@ -120,7 +121,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   // Attached to the message being written.
   late List<AssistantAttachment> _attachments = [?widget.initialAttachment];
 
-  // Questions for a blank conversation, about [_attachments].
+  // Questions about [_attachments], or without any to open a conversation.
   List<AssistantSuggestion> _suggestions = const [];
 
   // [_suggestions] are about earlier attachments; new ones are on the way.
@@ -129,14 +130,19 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   // The day [_suggestions] were asked for: they name today's temperatures.
   DateTime? _suggestionsDay;
 
-  // Bumped by every request and by leaving the blank conversation, so only
-  // the latest reply is shown.
+  // Bumped by every request and change of attachments or conversation, so
+  // only the latest reply is shown.
   int _suggestionsRequest = 0;
   Timer? _suggestionsDelay;
 
-  // Suggestions push the shortcuts down as they appear: a tap right after
-  // that was meant for what was there before.
+  // Suggestions push the shortcuts down, or cover a message, as they appear:
+  // a tap right after that was meant for what was there before.
   Timer? _suggestionsTapGuard;
+
+  // A question was just put in the field and its row is gone: a double tap's
+  // second tap must not reach the message behind it.
+  bool _justFilledIn = false;
+  Timer? _justFilledInTimer;
 
   // One menu, camera, album or picker at a time.
   bool _addingAttachment = false;
@@ -189,6 +195,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   void dispose() {
     _suggestionsDelay?.cancel();
     _suggestionsTapGuard?.cancel();
+    _justFilledInTimer?.cancel();
     if (_chatEnabled) {
       routeObserver.unsubscribe(this);
       WidgetsBinding.instance.removeObserver(this);
@@ -233,7 +240,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         : const AssistantChatState(loaded: true);
     if (_chatEnabled) {
       ref.listen(assistantChatProvider, (previous, next) {
-        if (next.isBlank != (previous?.isBlank ?? false)) _loadSuggestions();
+        if (next.isBlank != (previous?.isBlank ?? false) ||
+            _wantsSuggestions(next) !=
+                (previous != null && _wantsSuggestions(previous))) {
+          _loadSuggestions();
+        }
         final error = next.sendError ?? next.loadError;
         final before = previous?.sendError ?? previous?.loadError;
         final actionExpired = next.actionErrors.values.any(
@@ -259,7 +270,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       body: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
-        bottomNavigationBar: _chatEnabled ? _buildInputBar(chat) : null,
+        bottomNavigationBar: _chatEnabled ? _buildBottomBar(chat) : null,
         body: Builder(
           builder: (bodyContext) => _buildBody(
             status,
@@ -268,6 +279,80 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
           ),
         ),
       ),
+    );
+  }
+
+  /// In a conversation, questions about what is attached, to put in the empty
+  /// field. A blank one lists its questions in the page instead. Their row
+  /// keeps its height all the while something is attached, so the messages
+  /// (and an action's Confirm) don't move under a finger as they come and go;
+  /// it gives way where the bar needs the room.
+  Widget _buildAttachmentQuestions(AssistantChatState chat) {
+    return ValueListenableBuilder(
+      valueListenable: _inputController,
+      builder: (context, value, _) {
+        final showing = _suggestions.isNotEmpty && value.text.trim().isEmpty;
+        return Stack(
+          children: [
+            // Only for its height.
+            const Visibility(
+              visible: false,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: PillButton(icon: LucideIcons400.shirt, label: ''),
+            ),
+            if (showing)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    for (final (i, suggestion) in _suggestions.indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      PillButton(
+                        icon: _suggestionIcon(suggestion.kind),
+                        label: suggestion.text,
+                        enabled: !_suggestionsOutdated,
+                        onPressed: () => _fillIn(suggestion),
+                      ),
+                    ],
+                  ],
+                ),
+              )
+            else if (_justFilledIn)
+              const Positioned.fill(
+                child: AbsorbPointer(child: SizedBox.expand()),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomBar(AssistantChatState chat) {
+    final wanted = !chat.isEmpty && !chat.disabled && _attachments.isNotEmpty;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final questions = math.max(
+          AppDimens.minTouchTarget,
+          scaler.scale(PillButton.pillHeight),
+        );
+        final fits =
+            wanted &&
+            constraints.maxHeight >=
+                questions + AssistantInputBar.heightWithAttachments(context);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (fits) _buildAttachmentQuestions(chat),
+            // Keyed, so the field keeps its focus as the row comes and goes.
+            Flexible(key: const ValueKey('bar'), child: _buildInputBar(chat)),
+          ],
+        );
+      },
     );
   }
 
@@ -1070,22 +1155,18 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     ]);
   }
 
-  /// Attachments alone go with a default question: the backend needs a text,
-  /// and answers in its language.
   void _sendMessage() {
     _voice.cancel();
     final text = _inputController.text;
+    if (text.trim().isEmpty) return;
     final attachments = _attachments;
-    final blank = text.trim().isEmpty;
-    if (blank && attachments.isEmpty) return;
-    final message = blank ? _l10n.assistantAttachmentOnlyMessage : text;
     _withAiConsent(() {
       // Cleared only once it goes: declining keeps what was typed.
       if (_inputController.text == text) _inputController.clear();
       if (identical(_attachments, attachments)) _setAttachments(const []);
       return ref
           .read(assistantChatProvider.notifier)
-          .sendMessage(message, attachments: attachments);
+          .sendMessage(text, attachments: attachments);
     });
   }
 
@@ -1099,15 +1180,18 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     _suggestionsDelay = Timer(_suggestionsDebounce, _loadSuggestions);
   }
 
-  /// Reads the questions for a blank conversation, and clears them in any
-  /// other. A failure shows none: they are only a shortcut.
+  bool _wantsSuggestions(AssistantChatState chat) =>
+      chat.isRead && (chat.isEmpty || _attachments.isNotEmpty);
+
+  /// Reads the questions, or clears them where none are wanted. A failure
+  /// shows none: they are only a shortcut.
   Future<void> _loadSuggestions() async {
     _suggestionsDelay?.cancel();
     final request = ++_suggestionsRequest;
     final chat = ref.read(assistantChatProvider.notifier);
     _suggestionsDay = chat.today;
     var suggestions = const <AssistantSuggestion>[];
-    if (ref.read(assistantChatProvider).isBlank) {
+    if (_wantsSuggestions(ref.read(assistantChatProvider))) {
       try {
         suggestions = await chat.getSuggestions(
           _attachments,
@@ -1145,6 +1229,22 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     setState(() => _suggestionsOutdated = true);
     _loadSuggestions();
     return true;
+  }
+
+  /// Puts the question in the field, to be edited or sent.
+  void _fillIn(AssistantSuggestion suggestion) {
+    if (_suggestionsTapGuard?.isActive ?? false) return;
+    _voice.cancel();
+    setState(() => _justFilledIn = true);
+    _justFilledInTimer?.cancel();
+    _justFilledInTimer = Timer(
+      _suggestionsTapGuardTime,
+      () => setState(() => _justFilledIn = false),
+    );
+    _inputController.value = TextEditingValue(
+      text: suggestion.text,
+      selection: TextSelection.collapsed(offset: suggestion.text.length),
+    );
   }
 
   /// Sent as if typed, with the attachments; what is typed stays.

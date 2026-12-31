@@ -1563,12 +1563,6 @@ abstract class AppLocalizations {
   /// **'Send'**
   String get assistantSend;
 
-  /// No description provided for @assistantAttachmentOnlyMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Can you take a look at this?'**
-  String get assistantAttachmentOnlyMessage;
-
   /// No description provided for @assistantVoiceInput.
   ///
   /// In en, this message translates to:

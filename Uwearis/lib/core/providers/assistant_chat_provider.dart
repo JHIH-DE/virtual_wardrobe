@@ -92,8 +92,10 @@ class AssistantChatState {
 
   bool get isEmpty => messages.isEmpty;
 
-  /// Known to have no messages, not just none read yet.
-  bool get isBlank => loaded && !loading && isEmpty;
+  /// Its messages have been read, so [isEmpty] is known.
+  bool get isRead => loaded && !loading;
+
+  bool get isBlank => isRead && isEmpty;
 
   AssistantChatState copyWith({
     bool? loaded,
@@ -373,7 +375,7 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
 
   DateTime get today => DateUtils.dateOnly(now());
 
-  /// Questions to offer in a blank conversation, about [attachments] if any.
+  /// Questions to offer about [attachments], or to open a conversation with.
   /// The backend words them in the profile's `locale`, so [apiLocale] (the
   /// displayed one's [LocaleNotifier.apiLocaleFor]) is pushed first.
   Future<List<AssistantSuggestion>> getSuggestions(
