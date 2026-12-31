@@ -17,7 +17,7 @@ import 'assistant_attachment_strip.dart';
 typedef AssistantMessagePrice = ({String label, String description, bool free});
 
 /// The assistant's message field: the mic, Send in its place once there is
-/// text, Stop while a reply is streaming, and nothing to send while [enabled]
+/// text (beside it with only attachments), Stop while a reply is streaming, and nothing to send while [enabled]
 /// is false. Given a maximum height, the text scrolls in less space instead
 /// of overflowing. Floats over the page on glass.
 class AssistantInputBar extends StatelessWidget {
@@ -176,12 +176,16 @@ class AssistantInputBar extends StatelessWidget {
                               ? Duration.zero
                               : _sendAnimation;
                           final hasText = value.text.trim().isNotEmpty;
+                          final canSend =
+                              enabled && (hasText || attachments.isNotEmpty);
                           // Send / Stop takes the mic's place, except while it
-                          // listens: the mic is how to stop it.
+                          // listens (the mic is how to stop it) and while a
+                          // question about the attachments can still be spoken.
                           final micBeside =
                               onVoice != null &&
-                              listening &&
-                              (replying || (enabled && hasText));
+                              (listening
+                                  ? replying || canSend
+                                  : !replying && canSend && !hasText);
                           final Widget trailing;
                           if (replying) {
                             trailing = _buildRoundButton(
@@ -190,7 +194,7 @@ class AssistantInputBar extends StatelessWidget {
                               icon: LucideIcons400.square,
                               onPressed: onStop,
                             );
-                          } else if (enabled && hasText) {
+                          } else if (canSend) {
                             trailing = _buildRoundButton(
                               key: const ValueKey('send'),
                               tooltip: l10n.assistantSend,

@@ -779,6 +779,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantSend => '傳送';
 
   @override
+  String get assistantAttachmentOnlyMessage => '幫我看看這個';
+
+  @override
   String get assistantVoiceInput => '語音輸入';
 
   @override
@@ -3943,6 +3946,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get assistantSend => '傳送';
+
+  @override
+  String get assistantAttachmentOnlyMessage => '幫我看看這個';
 
   @override
   String get assistantVoiceInput => '語音輸入';

@@ -1070,18 +1070,22 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     ]);
   }
 
+  /// Attachments alone go with a default question: the backend needs a text,
+  /// and answers in its language.
   void _sendMessage() {
     _voice.cancel();
     final text = _inputController.text;
-    if (text.trim().isEmpty) return;
     final attachments = _attachments;
+    final blank = text.trim().isEmpty;
+    if (blank && attachments.isEmpty) return;
+    final message = blank ? _l10n.assistantAttachmentOnlyMessage : text;
     _withAiConsent(() {
       // Cleared only once it goes: declining keeps what was typed.
       if (_inputController.text == text) _inputController.clear();
       if (identical(_attachments, attachments)) _setAttachments(const []);
       return ref
           .read(assistantChatProvider.notifier)
-          .sendMessage(text, attachments: attachments);
+          .sendMessage(message, attachments: attachments);
     });
   }
 

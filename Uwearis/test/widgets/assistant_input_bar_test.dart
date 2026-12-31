@@ -233,6 +233,28 @@ void main() {
     expect(send, findsNothing);
   });
 
+  testWidgets('attachments alone can be sent, with the mic still beside', (
+    tester,
+  ) async {
+    var sent = 0;
+    final controller = await pumpBar(tester, onSend: () => sent++);
+    expect(find.byTooltip('Voice input'), findsOneWidget);
+    await tester.tap(find.byTooltip('Send'));
+    expect(sent, 1);
+
+    controller.text = 'Hi';
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Voice input'), findsNothing);
+    expect(find.byTooltip('Send'), findsOneWidget);
+  });
+
+  testWidgets('a paused assistant offers no Send for attachments', (
+    tester,
+  ) async {
+    await pumpBar(tester, enabled: false);
+    expect(find.byTooltip('Send'), findsNothing);
+  });
+
   testWidgets('while listening the mic stays beside Send, to stop it', (
     tester,
   ) async {
