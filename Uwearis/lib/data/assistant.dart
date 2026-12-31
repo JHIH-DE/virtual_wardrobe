@@ -471,6 +471,64 @@ enum AssistantScreen {
   }
 }
 
+/// What a suggested question is about. Picks its icon only: the backend words
+/// the question.
+enum AssistantSuggestionKind {
+  todayOutfit('today_outfit'),
+  tripPacking('trip_packing'),
+  newOutfit('new_outfit'),
+  closetGaps('closet_gaps'),
+  styleGarment('style_garment'),
+  garmentTemperature('garment_temperature'),
+  garmentOutfits('garment_outfits'),
+  combineGarments('combine_garments'),
+  styleGarments('style_garments'),
+  reviewOutfit('review_outfit'),
+  outfitToday('outfit_today'),
+  improveOutfit('improve_outfit'),
+  pickOutfit('pick_outfit'),
+  compareOutfits('compare_outfits'),
+  photoPair('photo_pair'),
+  photoAdd('photo_add'),
+  styleMixed('style_mixed');
+
+  final String apiValue;
+  const AssistantSuggestionKind(this.apiValue);
+
+  static AssistantSuggestionKind? fromApiValue(Object? value) {
+    for (final kind in values) {
+      if (kind.apiValue == value) return kind;
+    }
+    return null;
+  }
+}
+
+/// A question the user can send with one tap.
+class AssistantSuggestion {
+  /// Null for a kind added after this build.
+  final AssistantSuggestionKind? kind;
+  final String text;
+
+  const AssistantSuggestion({this.kind, required this.text});
+
+  /// Skips one without text.
+  static List<AssistantSuggestion> listFromJson(Object? json) => [
+    for (final item in _maps(json))
+      if (_nonEmpty(item['text']) case final text?)
+        AssistantSuggestion(
+          kind: AssistantSuggestionKind.fromApiValue(item['kind']),
+          text: text,
+        ),
+  ];
+}
+
+/// Today's weather as the app shows it, for the suggested questions.
+typedef AssistantSuggestionWeather = ({
+  String? place,
+  double minC,
+  double maxC,
+});
+
 enum AssistantActionKind {
   tryOn('try_on'),
   outfitAdvice('outfit_advice'),

@@ -17,6 +17,9 @@ import 'retry_policy.dart';
 
 class WeatherData {
   final String location;
+
+  /// The place as the backend named it; null when [location] is a stand-in.
+  final String? backendPlace;
   final double temp;
   final int high;
   final int low;
@@ -37,6 +40,7 @@ class WeatherData {
 
   const WeatherData({
     required this.location,
+    this.backendPlace,
     required this.temp,
     required this.high,
     required this.low,
@@ -138,6 +142,7 @@ class WeatherData {
     final name = locationNameIn(data);
     return WeatherData(
       location: name ?? fallbackLocation,
+      backendPlace: name,
       temp: temp,
       high: (days.isEmpty ? temp : weeklyHighs.first).round(),
       low: (days.isEmpty ? temp : weeklyLows.first).round(),
@@ -162,6 +167,7 @@ class WeatherData {
 
   factory WeatherData.fromJson(Map<String, dynamic> json) => WeatherData(
     location: json['location'] as String,
+    backendPlace: json['backendPlace'] as String?,
     temp: (json['temp'] as num).toDouble(),
     high: json['high'] as int,
     low: json['low'] as int,
@@ -181,6 +187,7 @@ class WeatherData {
 
   Map<String, dynamic> toJson() => {
     'location': location,
+    'backendPlace': backendPlace,
     'temp': temp,
     'high': high,
     'low': low,

@@ -119,6 +119,27 @@ class FakeAssistantService extends AssistantService {
   Future<AssistantPhotoAttachment> Function(int n, String path) onUpload =
       (n, path) async => AssistantPhotoAttachment.uploaded(id: n, path: path);
 
+  /// The attachments of each suggestions read.
+  final suggestionReads = <List<AssistantAttachment>>[];
+  final suggestionWeather = <AssistantSuggestionWeather?>[];
+
+  /// The answer to the n-th suggestions read (1-based); none by default.
+  Future<List<AssistantSuggestion>> Function(int n) onSuggestions = (_) async =>
+      const [];
+
+  @override
+  Future<List<AssistantSuggestion>> getSuggestions({
+    List<AssistantAttachment> attachments = const [],
+    String? timezone,
+    AssistantSuggestionWeather? weather,
+    double? latitude,
+    double? longitude,
+  }) {
+    suggestionReads.add(attachments);
+    suggestionWeather.add(weather);
+    return onSuggestions(suggestionReads.length);
+  }
+
   final draftReads = <int>[];
   Future<AssistantGarmentDraftDetail> Function(int draftId)? onGetDraft;
 

@@ -122,6 +122,8 @@ void main() {
       });
 
       expect(w.location, '臺北市');
+      expect(w.backendPlace, '臺北市');
+      expect(WeatherData.fromJson(w.toJson()).backendPlace, '臺北市');
       expect(w.temp, 28.1);
       expect(w.currentCode, 53);
       expect(w.condition, 'Rain');
@@ -141,6 +143,7 @@ void main() {
         'daily': const [],
       });
       expect(w.location, 'Unknown location');
+      expect(w.backendPlace, isNull);
     });
 
     test('null fields fall back without breaking the forecast lists', () {

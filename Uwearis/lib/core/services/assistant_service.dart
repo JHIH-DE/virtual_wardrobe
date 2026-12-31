@@ -181,6 +181,60 @@ class AssistantService with BaseService {
     return photo;
   }
 
+  static const maxSuggestions = 4;
+  static const _maxPlaceLength = 100;
+
+  /// Questions to start a blank conversation with, in display order. Free,
+  /// and works while the assistant is switched off. [weather] takes the
+  /// position's place: with neither, the backend uses the profile's.
+  Future<List<AssistantSuggestion>> getSuggestions({
+    List<AssistantAttachment> attachments = const [],
+    String? timezone,
+    AssistantSuggestionWeather? weather,
+    double? latitude,
+    double? longitude,
+  }) async {
+    debugLog('--- getSuggestions: attachments=${attachments.length} ---');
+    final place = weather?.place;
+    final hasPosition =
+        weather == null && latitude != null && longitude != null;
+    final body = jsonEncode({
+      if (attachments.isNotEmpty)
+        'attachments': [
+          // Only types and distinct ids count here, and a photo has no id
+          // until its message is sent, so its position stands in.
+          for (final (i, a) in attachments.indexed)
+            if (a is AssistantPhotoAttachment)
+              {'type': AssistantPhotoAttachment.type, 'id': i + 1}
+            else
+              ?a.toJson(),
+        ],
+      'timezone': ?timezone,
+      if (weather != null)
+        'weather': {
+          'place': place != null && place.runes.length <= _maxPlaceLength
+              ? place
+              : null,
+          'min_c': weather.minC,
+          'max_c': weather.maxC,
+        },
+      if (hasPosition) 'latitude': _round2(latitude),
+      if (hasPosition) 'longitude': _round2(longitude),
+    });
+    final res = await withAuth(
+      (token) => http
+          .post(
+            Uri.parse('$_baseUrl/suggestions'),
+            headers: authHeaders(token),
+            body: body,
+          )
+          .timeout(_timeout),
+    );
+    return AssistantSuggestion.listFromJson(
+      _data(res, op: 'getSuggestions')['suggestions'],
+    ).take(maxSuggestions).toList();
+  }
+
   static const garmentDraftNotFound = 'ASSISTANT_GARMENT_DRAFT_NOT_FOUND';
   static const garmentDraftExpired = 'ASSISTANT_GARMENT_DRAFT_EXPIRED';
 

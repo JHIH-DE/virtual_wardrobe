@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:geolocator/geolocator.dart';
@@ -21,6 +22,7 @@ import 'garments_provider.dart';
 import 'outfit_pins_provider.dart';
 import 'outfits_provider.dart';
 import 'trip_detail_provider.dart';
+import 'weather_provider.dart';
 
 /// What the phone tells the backend about "today" and the weather's place.
 typedef AssistantDeviceContext = ({
@@ -88,6 +90,9 @@ class AssistantChatState {
   });
 
   bool get isEmpty => messages.isEmpty;
+
+  /// Known to have no messages, not just none read yet.
+  bool get isBlank => loaded && !loading && isEmpty;
 
   AssistantChatState copyWith({
     bool? loaded,
@@ -362,6 +367,38 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     state = state.copyWith(
       messages: [...older, ...fresh, ...unsent],
       hasOlder: older.isNotEmpty ? state.hasOlder : page.hasMore,
+    );
+  }
+
+  /// Questions to offer in a blank conversation, about [attachments] if any.
+  Future<List<AssistantSuggestion>> getSuggestions(
+    List<AssistantAttachment> attachments,
+  ) async {
+    final device = await readDeviceContext();
+    return service().getSuggestions(
+      attachments: attachments,
+      timezone: device.timezone,
+      weather: attachments.isEmpty ? _todayWeather() : null,
+      latitude: device.latitude,
+      longitude: device.longitude,
+    );
+  }
+
+  /// The reading Home already has, never a new one; null unless it was taken
+  /// today.
+  AssistantSuggestionWeather? _todayWeather() {
+    if (!ref.exists(weatherProvider)) return null;
+    final reading = ref.read(weatherProvider);
+    // While loading or failed, the value may be the previous account's.
+    if (reading.isLoading || reading.hasError) return null;
+    final weather = reading.value;
+    if (weather == null || !weather.hasWeeklyData) return null;
+    final takenAt = DateTime.fromMillisecondsSinceEpoch(weather.timestamp);
+    if (!DateUtils.isSameDay(takenAt, now())) return null;
+    return (
+      place: weather.backendPlace,
+      minC: weather.weeklyLows.first,
+      maxC: weather.weeklyHighs.first,
     );
   }
 

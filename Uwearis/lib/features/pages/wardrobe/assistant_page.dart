@@ -19,7 +19,9 @@ import '../../../core/providers/garments_provider.dart';
 import '../../../core/providers/outfits_provider.dart';
 import '../../../core/providers/points_provider.dart';
 import '../../../core/services/auth_handler.dart';
+import '../../../core/services/base_service.dart';
 import '../../../core/utils/api_error_text.dart';
+import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/route_observer.dart';
 import '../../../core/utils/voice_dictation.dart';
 import '../../../data/assistant.dart';
@@ -100,6 +102,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     with WidgetsBindingObserver, RouteAware {
   static const double _avatarSize = 58;
   static const _maxAttachments = AssistantChatNotifier.maxAttachments;
+  static const _suggestionsDebounce = Duration(milliseconds: 300);
+  static const _suggestionsTapGuardTime = Duration(milliseconds: 400);
 
   // Ask Uwearis can open a second assistant over a page the first one led
   // to; only the last to close leaves the assistant off screen.
@@ -114,6 +118,21 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
 
   // Attached to the message being written.
   late List<AssistantAttachment> _attachments = [?widget.initialAttachment];
+
+  // Questions for a blank conversation, about [_attachments].
+  List<AssistantSuggestion> _suggestions = const [];
+
+  // [_suggestions] are about earlier attachments; new ones are on the way.
+  bool _suggestionsOutdated = false;
+
+  // Bumped by every request and by leaving the blank conversation, so only
+  // the latest reply is shown.
+  int _suggestionsRequest = 0;
+  Timer? _suggestionsDelay;
+
+  // Suggestions push the shortcuts down as they appear: a tap right after
+  // that was meant for what was there before.
+  Timer? _suggestionsTapGuard;
 
   // One menu, camera, album or picker at a time.
   bool _addingAttachment = false;
@@ -148,6 +167,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       ref.read(assistantChatProvider.notifier)
         ..clearPause()
         ..ensureLoaded();
+      // One already open and blank; else the listener in build asks.
+      _loadSuggestions();
     });
   }
 
@@ -162,6 +183,8 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
 
   @override
   void dispose() {
+    _suggestionsDelay?.cancel();
+    _suggestionsTapGuard?.cancel();
     if (_chatEnabled) {
       routeObserver.unsubscribe(this);
       WidgetsBinding.instance.removeObserver(this);
@@ -202,6 +225,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         : const AssistantChatState(loaded: true);
     if (_chatEnabled) {
       ref.listen(assistantChatProvider, (previous, next) {
+        if (next.isBlank != (previous?.isBlank ?? false)) _loadSuggestions();
         final error = next.sendError ?? next.loadError;
         final before = previous?.sendError ?? previous?.loadError;
         final actionExpired = next.actionErrors.values.any(
@@ -253,12 +277,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         onAddAttachment: AppConfig.enableAssistantAttachments
             ? _addAttachment
             : null,
-        onRemoveAttachment: (attachment) => setState(
-          () => _attachments = [
-            for (final a in _attachments)
-              if (!identical(a, attachment)) a,
-          ],
-        ),
+        onRemoveAttachment: (attachment) => _setAttachments([
+          for (final a in _attachments)
+            if (!identical(a, attachment)) a,
+        ]),
         onSend: _sendMessage,
         onStop: () => ref.read(assistantChatProvider.notifier).stopReply(),
         listening: _voice.active,
@@ -334,6 +356,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         ],
         _buildGreeting(status),
         const SizedBox(height: AppDimens.titleGap),
+        if (_suggestions.isNotEmpty && !chat.disabled) ...[
+          _buildSuggestions(),
+          const SizedBox(height: AppDimens.titleGap),
+        ],
         _buildShortcutGrid(_shortcuts()),
         const SizedBox(height: AppDimens.titleGap),
         _buildInsightsSection(_insights(hasOutfits: hasOutfits)),
@@ -565,12 +591,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         .takeForEditing(message);
     if (question == null) return;
     _inputController.text = question.text;
-    setState(
-      () => _attachments = [
-        for (final a in question.attachments)
-          if (a is! AssistantDeletedAttachment) a,
-      ],
-    );
+    _setAttachments([
+      for (final a in question.attachments)
+        if (a is! AssistantDeletedAttachment) a,
+    ]);
   }
 
   /// The last confirm / cancel failure, else a failed run's stored error.
@@ -646,6 +670,50 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       ],
     );
   }
+
+  Widget _buildSuggestions() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, suggestion) in _suggestions.indexed) ...[
+          if (i > 0) const SizedBox(height: AppDimens.cardSpacing),
+          AppListCard(
+            enabled: !_suggestionsOutdated,
+            onTap: () => _sendSuggestion(suggestion),
+            leading: Icon(
+              _suggestionIcon(suggestion.kind),
+              size: AppListCard.leadingIconSize,
+              color: AppColors.icon,
+            ),
+            child: Text(suggestion.text, style: AppTextStyle.medium16),
+          ),
+        ],
+      ],
+    );
+  }
+
+  static IconData _suggestionIcon(AssistantSuggestionKind? kind) =>
+      switch (kind) {
+        AssistantSuggestionKind.todayOutfit ||
+        AssistantSuggestionKind.outfitToday => LucideIcons400.cloudSun,
+        AssistantSuggestionKind.tripPacking => LucideIcons400.luggage,
+        AssistantSuggestionKind.garmentTemperature =>
+          LucideIcons400.thermometer,
+        AssistantSuggestionKind.closetGaps ||
+        AssistantSuggestionKind.garmentOutfits => LucideIcons400.search,
+        AssistantSuggestionKind.reviewOutfit ||
+        AssistantSuggestionKind.pickOutfit ||
+        AssistantSuggestionKind.compareOutfits => LucideIcons400.star,
+        AssistantSuggestionKind.photoAdd => LucideIcons400.imagePlus,
+        AssistantSuggestionKind.newOutfit ||
+        AssistantSuggestionKind.styleGarment ||
+        AssistantSuggestionKind.combineGarments ||
+        AssistantSuggestionKind.styleGarments ||
+        AssistantSuggestionKind.improveOutfit ||
+        AssistantSuggestionKind.photoPair ||
+        AssistantSuggestionKind.styleMixed => LucideIcons400.shirt,
+        null => LucideIcons400.messageCircle,
+      };
 
   List<_Shortcut> _shortcuts() => [
     _Shortcut(
@@ -858,7 +926,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       showAppSnackBar(context, _l10n.assistantAttachmentLimit(_maxAttachments));
       return;
     }
-    setState(() => _attachments = [..._attachments, attachment]);
+    _setAttachments([..._attachments, attachment]);
   }
 
   String _outfitTitle(Outfit outfit, {String? groupName}) => outfitDisplayTitle(
@@ -926,8 +994,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   Future<void> _attachPhoto(ImageSource source) async {
     final path = await pickPhotoFrom(context, source);
     if (path == null || !mounted) return;
-    final photo = AssistantPhotoAttachment(path);
-    setState(() => _attachments = [..._attachments, photo]);
+    _setAttachments([..._attachments, AssistantPhotoAttachment(path)]);
   }
 
   Future<void> _viewPhoto(AssistantPhotoAttachment photo) =>
@@ -988,13 +1055,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
         if (a is! T || ids.contains(idOf(a))) a,
     ];
     final keptIds = kept.whereType<T>().map(idOf).toSet();
-    setState(
-      () => _attachments = [
-        ...kept,
-        for (final a in picked)
-          if (!keptIds.contains(idOf(a))) a,
-      ],
-    );
+    _setAttachments([
+      ...kept,
+      for (final a in picked)
+        if (!keptIds.contains(idOf(a))) a,
+    ]);
   }
 
   void _sendMessage() {
@@ -1005,12 +1070,63 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     _withAiConsent(() {
       // Cleared only once it goes: declining keeps what was typed.
       if (_inputController.text == text) _inputController.clear();
-      if (identical(_attachments, attachments)) {
-        setState(() => _attachments = const []);
-      }
+      if (identical(_attachments, attachments)) _setAttachments(const []);
       return ref
           .read(assistantChatProvider.notifier)
           .sendMessage(text, attachments: attachments);
+    });
+  }
+
+  void _setAttachments(List<AssistantAttachment> attachments) {
+    setState(() {
+      _attachments = attachments;
+      _suggestionsOutdated = true;
+    });
+    _suggestionsRequest++;
+    _suggestionsDelay?.cancel();
+    _suggestionsDelay = Timer(_suggestionsDebounce, _loadSuggestions);
+  }
+
+  /// Reads the questions for a blank conversation, and clears them in any
+  /// other. A failure shows none: they are only a shortcut.
+  Future<void> _loadSuggestions() async {
+    _suggestionsDelay?.cancel();
+    final request = ++_suggestionsRequest;
+    var suggestions = const <AssistantSuggestion>[];
+    if (ref.read(assistantChatProvider).isBlank) {
+      try {
+        suggestions = await ref
+            .read(assistantChatProvider.notifier)
+            .getSuggestions(_attachments);
+      } on AuthExpiredException {
+        if (!mounted) return;
+        await AuthExpiredHandler.handle(context);
+        return;
+      } on SessionChangedException {
+        return;
+      } catch (e) {
+        debugLog('assistant: suggestions failed (${e.runtimeType})');
+      }
+    }
+    if (!mounted || request != _suggestionsRequest) return;
+    setState(() {
+      _suggestions = suggestions;
+      _suggestionsOutdated = false;
+    });
+    _suggestionsTapGuard?.cancel();
+    _suggestionsTapGuard = Timer(_suggestionsTapGuardTime, () {});
+  }
+
+  /// Sent as if typed, with the attachments; what is typed stays.
+  void _sendSuggestion(AssistantSuggestion suggestion) {
+    if (_suggestionsTapGuard?.isActive ?? false) return;
+    _voice.stop();
+    final attachments = _attachments;
+    _withAiConsent(() {
+      if (identical(_attachments, attachments)) _setAttachments(const []);
+      return ref
+          .read(assistantChatProvider.notifier)
+          .sendMessage(suggestion.text, attachments: attachments);
     });
   }
 

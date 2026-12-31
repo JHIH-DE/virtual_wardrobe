@@ -495,4 +495,88 @@ void main() {
       expect(conversation.title, isNull);
     });
   });
+
+  group('getSuggestions', () {
+    late http.Request sent;
+
+    Future<List<AssistantSuggestion>> read({
+      List<AssistantAttachment> attachments = const [],
+      AssistantSuggestionWeather? weather,
+      Object? suggestions = const [],
+    }) => http.runWithClient(
+      () => AssistantService().getSuggestions(
+        attachments: attachments,
+        timezone: 'Asia/Taipei',
+        weather: weather,
+        latitude: 25.0339,
+        longitude: 121.5645,
+      ),
+      () => MockClient((request) async {
+        sent = request;
+        return jsonResponse(envelope({'suggestions': suggestions}));
+      }),
+    );
+
+    test('sends the weather instead of the position', () async {
+      await read(weather: (place: '台北市', minC: 14.2, maxC: 21.6));
+      expect(sent.method, 'POST');
+      expect(sent.url.path, endsWith('/assistant/suggestions'));
+      expect(jsonDecode(sent.body), {
+        'timezone': 'Asia/Taipei',
+        'weather': {'place': '台北市', 'min_c': 14.2, 'max_c': 21.6},
+      });
+    });
+
+    test('without weather sends the rounded position', () async {
+      await read();
+      expect(jsonDecode(sent.body), {
+        'timezone': 'Asia/Taipei',
+        'latitude': 25.03,
+        'longitude': 121.56,
+      });
+    });
+
+    test('a place name the backend would refuse is left out', () async {
+      await read(weather: (place: 'x' * 101, minC: 1, maxC: 2));
+      expect((jsonDecode(sent.body) as Map)['weather'], {
+        'place': null,
+        'min_c': 1,
+        'max_c': 2,
+      });
+    });
+
+    test('photos not uploaded yet count, each under its own id', () async {
+      await read(
+        attachments: const [
+          AssistantGarmentAttachment(AssistantGarment(id: 12)),
+          AssistantPhotoAttachment('/a.jpg'),
+          AssistantPhotoAttachment('/b.jpg'),
+        ],
+      );
+      expect((jsonDecode(sent.body) as Map)['attachments'], [
+        {'type': 'garment', 'id': 12},
+        {'type': 'image', 'id': 2},
+        {'type': 'image', 'id': 3},
+      ]);
+    });
+
+    test(
+      'keeps an unknown kind, skips one without text, at most four',
+      () async {
+        final suggestions = await read(
+          suggestions: [
+            {'kind': 'today_outfit', 'text': 'Q1'},
+            {'kind': 'horoscope', 'text': 'Q2'},
+            {'kind': 'new_outfit', 'text': ''},
+            {'kind': 'new_outfit', 'text': 'Q3'},
+            {'kind': 'closet_gaps', 'text': 'Q4'},
+            {'kind': 'closet_gaps', 'text': 'Q5'},
+          ],
+        );
+        expect(suggestions.map((s) => s.text), ['Q1', 'Q2', 'Q3', 'Q4']);
+        expect(suggestions.first.kind, AssistantSuggestionKind.todayOutfit);
+        expect(suggestions[1].kind, isNull);
+      },
+    );
+  });
 }
