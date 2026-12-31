@@ -215,6 +215,72 @@ void main() {
     });
   });
 
+  group('questions from an earlier day', () {
+    late DateTime now;
+
+    setUp(() {
+      now = DateTime(2026, 12, 31, 22);
+      AssistantChatNotifier.now = () => now;
+      addTearDown(() => AssistantChatNotifier.now = DateTime.now);
+      fake.onSuggestions = (n) async => [_suggestion('Day $n')];
+    });
+
+    Future<void> resume(WidgetTester tester) async {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await settle(tester);
+    }
+
+    testWidgets('are read again on resume, the same day\'s are not', (
+      tester,
+    ) async {
+      await run(() async {
+        await pumpAssistant(tester);
+        await resume(tester);
+        expect(fake.suggestionReads, hasLength(1));
+
+        now = DateTime(2027, 1, 1, 8);
+        await resume(tester);
+        expect(find.text('Day 1'), findsNothing);
+        expect(find.text('Day 2'), findsOneWidget);
+      });
+    });
+
+    testWidgets('are read again on return from another page', (tester) async {
+      await run(() async {
+        await pumpAssistant(tester);
+        await tester.tap(find.text('Wardrobe Insights'));
+        await settle(tester);
+        now = DateTime(2027, 1, 1, 8);
+        await tester.tap(find.byTooltip('Back'));
+        await settle(tester);
+        expect(find.text('Day 2'), findsOneWidget);
+        expect(fake.suggestionReads, hasLength(2));
+      });
+    });
+
+    testWidgets('are read again instead of sent', (tester) async {
+      await run(() async {
+        await pumpAssistant(tester);
+        now = DateTime(2027, 1, 1, 0, 5);
+        await tester.tap(find.text('Day 1'));
+        await settle(tester);
+        expect(fake.sends, isEmpty);
+        await tester.tap(find.text('Day 2'));
+        await settle(tester);
+        expect(fake.sends.single.text, 'Day 2');
+      });
+    });
+  });
+
   group('enlarged text', () {
     for (final c in layoutCases) {
       testWidgets('questions stay whole: ${describeCase(c)}', (tester) async {

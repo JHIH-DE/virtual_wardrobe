@@ -19,6 +19,7 @@ import '../utils/debug_log.dart';
 import '../utils/idempotency_key.dart';
 import 'daily_outfit_provider.dart';
 import 'garments_provider.dart';
+import 'locale_provider.dart';
 import 'outfit_pins_provider.dart';
 import 'outfits_provider.dart';
 import 'trip_detail_provider.dart';
@@ -370,10 +371,16 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     );
   }
 
+  DateTime get today => DateUtils.dateOnly(now());
+
   /// Questions to offer in a blank conversation, about [attachments] if any.
+  /// The backend words them in the profile's `locale`, so [apiLocale] (the
+  /// displayed one's [LocaleNotifier.apiLocaleFor]) is pushed first.
   Future<List<AssistantSuggestion>> getSuggestions(
-    List<AssistantAttachment> attachments,
-  ) async {
+    List<AssistantAttachment> attachments, {
+    required String apiLocale,
+  }) async {
+    await ref.read(localeProvider.notifier).ensureBackendLocale(apiLocale);
     final device = await readDeviceContext();
     return service().getSuggestions(
       attachments: attachments,

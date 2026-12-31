@@ -16,6 +16,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/providers/agent_status_provider.dart';
 import '../../../core/providers/assistant_chat_provider.dart';
 import '../../../core/providers/garments_provider.dart';
+import '../../../core/providers/locale_provider.dart';
 import '../../../core/providers/outfits_provider.dart';
 import '../../../core/providers/points_provider.dart';
 import '../../../core/services/auth_handler.dart';
@@ -125,6 +126,9 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   // [_suggestions] are about earlier attachments; new ones are on the way.
   bool _suggestionsOutdated = false;
 
+  // The day [_suggestions] were asked for: they name today's temperatures.
+  DateTime? _suggestionsDay;
+
   // Bumped by every request and by leaving the blank conversation, so only
   // the latest reply is shown.
   int _suggestionsRequest = 0;
@@ -204,7 +208,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   }
 
   @override
-  void didPopNext() => _agentStatus.setAssistantVisible(true);
+  void didPopNext() {
+    _agentStatus.setAssistantVisible(true);
+    _reloadSuggestionsOnNewDay();
+  }
 
   /// A reply cut off while the app was in the background is stored by then.
   @override
@@ -214,6 +221,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       ref.read(assistantChatProvider.notifier)
         ..clearPause()
         ..syncConversation();
+      _reloadSuggestionsOnNewDay();
     }
   }
 
@@ -1092,12 +1100,17 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   Future<void> _loadSuggestions() async {
     _suggestionsDelay?.cancel();
     final request = ++_suggestionsRequest;
+    final chat = ref.read(assistantChatProvider.notifier);
+    _suggestionsDay = chat.today;
     var suggestions = const <AssistantSuggestion>[];
     if (ref.read(assistantChatProvider).isBlank) {
       try {
-        suggestions = await ref
-            .read(assistantChatProvider.notifier)
-            .getSuggestions(_attachments);
+        suggestions = await chat.getSuggestions(
+          _attachments,
+          apiLocale: LocaleNotifier.apiLocaleFor(
+            Localizations.localeOf(context),
+          ),
+        );
       } on AuthExpiredException {
         if (!mounted) return;
         await AuthExpiredHandler.handle(context);
@@ -1117,9 +1130,24 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     _suggestionsTapGuard = Timer(_suggestionsTapGuardTime, () {});
   }
 
+  /// Whether they were from an earlier day, and are being read again.
+  bool _reloadSuggestionsOnNewDay() {
+    final day = _suggestionsDay;
+    if (day == null ||
+        day == ref.read(assistantChatProvider.notifier).today ||
+        !ref.read(assistantChatProvider).isBlank) {
+      return false;
+    }
+    setState(() => _suggestionsOutdated = true);
+    _loadSuggestions();
+    return true;
+  }
+
   /// Sent as if typed, with the attachments; what is typed stays.
   void _sendSuggestion(AssistantSuggestion suggestion) {
     if (_suggestionsTapGuard?.isActive ?? false) return;
+    // Left open past midnight.
+    if (_reloadSuggestionsOnNewDay()) return;
     _voice.stop();
     final attachments = _attachments;
     _withAiConsent(() {
