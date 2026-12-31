@@ -107,6 +107,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   static const _suggestionsDebounce = Duration(milliseconds: 300);
   static const _suggestionsTapGuardTime = Duration(milliseconds: 400);
   static const _photoKindDelay = Duration(milliseconds: 1500);
+  static const _photoUploadWait = Duration(seconds: 4);
 
   // Ask Uwearis can open a second assistant over a page the first one led
   // to; only the last to close leaves the assistant off screen.
@@ -135,6 +136,9 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
   // only the latest reply is shown.
   int _suggestionsRequest = 0;
   Timer? _suggestionsDelay;
+
+  // [_suggestionsDelay] is holding the questions back for photos to upload.
+  bool _awaitingUpload = false;
 
   // The attachments [_suggestions] were last asked for; [_uploadPhotos] swaps
   // in uploaded ones, which can get better questions.
@@ -1133,6 +1137,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       if (!mounted) return;
       if (!agreed) {
         _uploadOnSend = true;
+        finished = true;
         return;
       }
       final chat = ref.read(assistantChatProvider.notifier);
@@ -1171,14 +1176,39 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
       }
     } finally {
       _uploadingPhotos = false;
-      if (finished && mounted) _refineSuggestions();
+      if (finished && mounted) {
+        _refineSuggestions();
+      } else {
+        // The session ended, or the page is gone.
+        _suggestionsDelay?.cancel();
+      }
     }
   }
 
-  /// Asks again once photos got uploaded since the last time (what they show
-  /// counts only without other attachments). The questions on screen still
-  /// fit, so they stay until the new ones land.
+  /// Holds the questions back while photos upload, since what they show
+  /// decides them, but not for long: a slow upload gets the general ones
+  /// first.
+  void _loadSuggestionsOnceUploaded() {
+    final waits =
+        _uploadingPhotos &&
+        _attachments.every((a) => a is AssistantPhotoAttachment) &&
+        _attachments.any((a) => a.toJson() == null);
+    if (!waits) {
+      _loadSuggestions();
+      return;
+    }
+    _awaitingUpload = true;
+    _suggestionsDelay = Timer(_photoUploadWait, _loadSuggestions);
+  }
+
+  /// Asks once the photos are up, or again if they got uploaded since the
+  /// last time (what they show counts only without other attachments). The
+  /// questions on screen then still fit, so they stay until the new ones land.
   void _refineSuggestions() {
+    if (_awaitingUpload) {
+      _loadSuggestions();
+      return;
+    }
     if (_uploadingPhotos ||
         _loadingSuggestions ||
         (_suggestionsDelay?.isActive ?? false) ||
@@ -1284,7 +1314,11 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     _loadingSuggestions = false;
     _photoKindTimer?.cancel();
     _suggestionsDelay?.cancel();
-    _suggestionsDelay = Timer(_suggestionsDebounce, _loadSuggestions);
+    _awaitingUpload = false;
+    _suggestionsDelay = Timer(
+      _suggestionsDebounce,
+      _loadSuggestionsOnceUploaded,
+    );
   }
 
   bool _wantsSuggestions(AssistantChatState chat) =>
@@ -1299,6 +1333,7 @@ class _AssistantPageState extends ConsumerState<AssistantPage>
     bool askAgain = true,
   }) async {
     _suggestionsDelay?.cancel();
+    _awaitingUpload = false;
     _photoKindTimer?.cancel();
     final request = ++_suggestionsRequest;
     final attachments = _suggestionsFor = _attachments;

@@ -9,6 +9,7 @@ import 'package:uwearis/core/providers/assistant_chat_provider.dart';
 import 'package:uwearis/core/providers/garments_provider.dart';
 import 'package:uwearis/core/providers/outfits_provider.dart';
 import 'package:uwearis/core/services/auth_handler.dart';
+import 'package:uwearis/core/services/base_service.dart';
 import 'package:uwearis/core/utils/user_acknowledgement.dart';
 import 'package:uwearis/data/assistant.dart';
 import 'package:uwearis/features/pages/common/login_page.dart';
@@ -247,13 +248,39 @@ void main() {
         (a as AssistantPhotoAttachment).id,
     ];
 
-    testWidgets('gets the general questions while it uploads, then ones about '
-        'it', (tester) async {
+    testWidgets('is asked about once, when it is up', (tester) async {
       await run(() async {
         final upload = Completer<AssistantPhotoAttachment>();
         fake.onUpload = (_, _) => upload.future;
         await pumpAssistant(tester);
         await addPhoto(tester);
+        await settle(tester);
+        expect(fake.uploads, hasLength(1));
+        expect(fake.suggestionReads, hasLength(1));
+        // The opening ones no longer fit, and can't be sent.
+        await tester.tap(find.text('Q1'));
+        await settle(tester);
+        expect(fake.sends, isEmpty);
+
+        upload.complete(const AssistantPhotoAttachment.uploaded(id: 7));
+        await settle(tester);
+        expect(askedIds(), [7]);
+        expect(find.text('Q2'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+        expect(fake.suggestionReads, hasLength(2));
+      });
+    });
+
+    testWidgets('slow to upload gets the general questions first, then ones '
+        'about it', (tester) async {
+      await run(() async {
+        final upload = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (_, _) => upload.future;
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await settle(tester);
+        expect(fake.suggestionReads, hasLength(1));
+        await tester.pump(const Duration(seconds: 4));
         await settle(tester);
         expect(fake.uploads, ['/tmp/picked.jpg']);
         expect(askedIds(), [null]);
@@ -382,6 +409,20 @@ void main() {
       });
     });
 
+    testWidgets('whose upload ends the session while the questions wait for '
+        'it asks nothing', (tester) async {
+      await run(() async {
+        final upload = Completer<AssistantPhotoAttachment>();
+        fake.onUpload = (_, _) => upload.future;
+        await pumpAssistant(tester);
+        await addPhoto(tester);
+        await settle(tester);
+        upload.completeError(SessionChangedException());
+        await tester.pump(const Duration(seconds: 10));
+        expect(fake.suggestionReads, hasLength(1));
+      });
+    });
+
     testWidgets('failing to upload is not tried again with the next one', (
       tester,
     ) async {
@@ -413,6 +454,8 @@ void main() {
         await addPhoto(tester);
         picker.next = '/tmp/second.jpg';
         await addPhoto(tester);
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 4));
         await settle(tester);
         // Up since the last read, so there would be something to ask.
         first.complete(const AssistantPhotoAttachment.uploaded(id: 1));
